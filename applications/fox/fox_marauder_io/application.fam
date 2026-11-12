@@ -1,0 +1,16 @@
+App(
+    appid="fox_marauder_io",
+    name="Fox Marauder IO",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_fox_generic_14x14",
+    entry_point="fox_marauder_io_app",
+    requires=[
+        "gui",
+    ],
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_category="Fox",
+    fap_author="Valkyrie",
+    fap_version="1.0",
+    fap_description="Headless Marauder relay for the FoxFW companion app. Launched over RPC with the path to a command file ('<command>\\n<captureMs>\\n'); sends the command to a BFFB v2 / ESP32 on the GPIO UART (pin 13=TX, 14=RX, 115200 8N1), captures the reply for captureMs, and writes it to /ext/apps_data/fox_companion/mar_out.txt. Lets the app drive Marauder with the board on the Flipper (no USB cable).",
+)

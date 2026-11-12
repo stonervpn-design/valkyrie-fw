@@ -1,0 +1,77 @@
+﻿	CC	lib\subghz\protocols\datsun_lada.c
+cmd : lib\subghz\protocols\datsun_lada.c: In function 'subghz_protocol_decoder_datsun_lada_get_string':
+At line:2 char:1
++ cmd /c "cd /d C:\Users\stone\foxfw-firmware-current && C:\Users\stone ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (lib\subghz\prot...da_get_string'::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+lib\subghz\protocols\datsun_lada.c:493:9: error: implicit declaration of function 'subghz_custom_btn_has_original'; 
+did you mean 'subghz_custom_btn_set_original'? [-Werror=implicit-function-declaration]
+  493 |     if(!subghz_custom_btn_has_original()) subghz_custom_btn_set_original(instance->generic.btn);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |         subghz_custom_btn_set_original
+	CC	lib\subghz\protocols\mercedes_v1.c
+	CC	lib\subghz\protocols\protocol_items.c
+cc1.exe: all warnings being treated as errors
+lib\subghz\protocols\mercedes_v1.c: In function 'mercedes_v1_parse_fields':
+lib\subghz\protocols\mercedes_v1.c:191:13: error: 'SubGhzBlockGeneric' has no member named 'extra'
+  191 |     instance->extra = mercedes_v1_get_bit(hi, lo, 13) ? 0 : 1;
+      |             ^~
+lib\subghz\protocols\mercedes_v1.c:198:15: error: 'SubGhzBlockGeneric' has no member named 'data_3'; did you mean 
+'data_2'?
+  198 |     instance->data_3 = hop & MERCEDES_V1_HOP_MASK;
+      |               ^~~~~~
+      |               data_2
+lib\subghz\protocols\mercedes_v1.c:199:13: error: 'SubGhzBlockGeneric' has no member named 'te'
+  199 |     instance->te = MERCEDES_V1_TE_US;
+      |             ^~
+lib\subghz\protocols\mercedes_v1.c: In function 'mercedes_v1_rebuild_payload':
+lib\subghz\protocols\mercedes_v1.c:212:49: error: 'SubGhzBlockGeneric' has no member named 'extra'
+  212 |     mercedes_v1_set_bit(&hi, &lo, 13, !(instance->extra & 1U));
+      |                                                 ^~
+lib\subghz\protocols\mercedes_v1.c:219:13: error: 'SubGhzBlockGeneric' has no member named 'te'
+  219 |     instance->te = MERCEDES_V1_TE_US;
+      |             ^~
+lib\subghz\protocols\mercedes_v1.c: In function 'mercedes_v1_get_btn_code':
+lib\subghz\protocols\mercedes_v1.c:227:5: error: unknown type name 'SubGhzCustomButtonMapItem'
+  227 |     SubGhzCustomButtonMapItem item;
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~
+lib\subghz\protocols\mercedes_v1.c:228:8: error: implicit declaration of function 'subghz_custom_btn_map_get'; did you 
+mean 'subghz_custom_btn_get'? [-Werror=implicit-function-declaration]
+  228 |     if(subghz_custom_btn_map_get(subghz_custom_btn_get(), &item)) {
+      |        ^~~~~~~~~~~~~~~~~~~~~~~~~
+      |        subghz_custom_btn_get
+lib\subghz\protocols\mercedes_v1.c:229:20: error: request for member 'code' in something not a structure or union
+  229 |         return item.code & 1U;
+      |                    ^
+lib\subghz\protocols\mercedes_v1.c: In function 'mercedes_v1_get_upload':
+lib\subghz\protocols\mercedes_v1.c:280:9: error: implicit declaration of function 'subghz_custom_btn_has_original'; 
+did you mean 'subghz_custom_btn_set_original'? [-Werror=implicit-function-declaration]
+  280 |     if(!subghz_custom_btn_has_original()) {
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |         subghz_custom_btn_set_original
+lib\subghz\protocols\mercedes_v1.c: In function 'subghz_protocol_decoder_mercedes_v1_get_hash_data':
+lib\subghz\protocols\mercedes_v1.c:548:90: error: 'SubGhzBlockGeneric' has no member named 'data_3'; did you mean 
+'data_2'?
+  548 |     uint64_t mix = instance->generic.data ^ instance->generic.data_2 ^ instance->generic.data_3;
+      |                                                                                          ^~~~~~
+      |                                                                                          data_2
+lib\subghz\protocols\mercedes_v1.c: In function 'subghz_protocol_decoder_mercedes_v1_get_string':
+lib\subghz\protocols\mercedes_v1.c:602:41: error: 'SubGhzBlockGeneric' has no member named 'extra'
+  602 |         (unsigned long)instance->generic.extra,
+      |                                         ^
+lib\subghz\protocols\mercedes_v1.c:604:47: error: 'SubGhzBlockGeneric' has no member named 'data_3'; did you mean 
+'data_2'?
+  604 |         (unsigned long long)instance->generic.data_3);
+      |                                               ^~~~~~
+      |                                               data_2
+cc1.exe: all warnings being treated as errors
+	SDKCHK	targets\f7\api_symbols.csv
+scons: *** [build\f7-firmware-C\subghz\protocols\datsun_lada.o] Error 1
+scons: *** [build\f7-firmware-C\subghz\protocols\mercedes_v1.o] Error 1
+[32mAPI version 88.7 is up to date[0m
+
+[91m[1m********** FBT ERRORS **********[0m[0m
+[33mbuild\f7-firmware-C\subghz\protocols\datsun_lada.o[0m: Error 1
+[33mbuild\f7-firmware-C\subghz\protocols\mercedes_v1.o[0m: Error 1

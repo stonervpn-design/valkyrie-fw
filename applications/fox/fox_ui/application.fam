@@ -1,0 +1,6 @@
+
+App(
+    appid="fox_ui",
+    name="Fox UI Helpers (reference only — copy files into each app)",
+    apptype=FlipperAppType.METAPACKAGE,
+)

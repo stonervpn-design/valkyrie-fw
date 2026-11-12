@@ -1,0 +1,33 @@
+#pragma once
+
+#include "../rolljam.h"
+
+// Resolve + begin the capture/replay radio (internal or external) per
+// app->cap_radio_index. Sets app->radio_device and app->radio_is_external.
+void rolljam_radio_open(RollJamApp* app);
+void rolljam_radio_close(RollJamApp* app);
+
+// RollJam capture: targets signal_first, then signal_second.
+void rolljam_capture_start(RollJamApp* app);
+void rolljam_capture_stop(RollJamApp* app);
+
+// RollingPWN capture: targets app->pwn_seq[slot].
+void rolljam_pwn_capture_start(RollJamApp* app, uint8_t slot);
+// Replay app->pwn_seq[0..pwn_captured-1] back-to-back, in capture order.
+void rolljam_pwn_replay(RollJamApp* app);
+
+bool rolljam_signal_is_valid(RawSignal* signal);
+
+// RSSI squelch support. Call sample_rssi periodically from the capture scene's
+// timer (outside the RX ISR) so is_valid can reject weak noise/ambient; get_rssi
+// returns the current peak-hold for on-screen display.
+void rolljam_capture_sample_rssi(RollJamApp* app);
+float rolljam_capture_get_rssi(void);
+// True once the jammer-peak seed window has completed for the current capture.
+bool rolljam_capture_seed_ready(void);
+
+void rolljam_signal_cleanup(RawSignal* signal);
+void rolljam_transmit_signal(RollJamApp* app, RawSignal* signal);
+void rolljam_save_signal(RollJamApp* app, RawSignal* signal);
+// Save every captured RollingPWN code as its own numbered .sub.
+void rolljam_pwn_save_all(RollJamApp* app);

@@ -1,0 +1,16 @@
+App(
+    appid="hue_remote",
+    name="Hue Remote",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_fox_generic_14x14",
+    entry_point="hue_remote_app",
+    requires=[
+        "gui",
+    ],
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_category="Fox",
+    fap_author="Valkyrie",
+    fap_version="1.0",
+    fap_description="Control Philips Hue lights through the CYD Hue proxy, via an ESP32 Wi-Fi bridge on the GPIO UART (pin 13=TX, 14=RX, 115200 8N1). On/off, brightness and colour with live state readback. OK=toggle, left/right=brightness, hold OK=colour, up/down=pick bulb.",
+)

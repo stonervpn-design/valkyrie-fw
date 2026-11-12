@@ -1,0 +1,153 @@
+#include "settings_view.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static App* s_settings_view_app = NULL;
+
+#define SETTINGS_ROW_COUNT 2
+#define SETTINGS_ROW_TOP   13
+#define SETTINGS_ROW_H     22
+#define SETTINGS_ROW_GAP   4
+#define SETTINGS_BOX_X     4
+#define SETTINGS_BOX_W     120
+#define SETTINGS_BOX_R     4
+
+static void settings_draw_row(
+    Canvas* canvas,
+    int32_t y,
+    const char* label,
+    bool value,
+    const char* caption,
+    bool selected) {
+    char row_text[28];
+    snprintf(row_text, sizeof(row_text), "%s: %s", label, value ? "ON" : "OFF");
+
+    canvas_set_color(canvas, ColorBlack);
+    if(selected) {
+        canvas_draw_rbox(canvas, SETTINGS_BOX_X, y, SETTINGS_BOX_W, SETTINGS_ROW_H, SETTINGS_BOX_R);
+        canvas_set_color(canvas, ColorWhite);
+    } else {
+        canvas_draw_rframe(canvas, SETTINGS_BOX_X, y, SETTINGS_BOX_W, SETTINGS_ROW_H, SETTINGS_BOX_R);
+    }
+
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str_aligned(canvas, 64, y + 7, AlignCenter, AlignCenter, row_text);
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str_aligned(canvas, 64, y + 16, AlignCenter, AlignCenter, caption);
+
+    if(selected) {
+        canvas_draw_str_aligned(
+            canvas, SETTINGS_BOX_X + 7, y + SETTINGS_ROW_H / 2, AlignLeft, AlignCenter, "<");
+        canvas_draw_str_aligned(
+            canvas,
+            SETTINGS_BOX_X + SETTINGS_BOX_W - 7,
+            y + SETTINGS_ROW_H / 2,
+            AlignRight,
+            AlignCenter,
+            ">");
+    }
+
+    canvas_set_color(canvas, ColorBlack);
+}
+
+static void settings_draw_cb(Canvas* canvas, void* model) {
+    UNUSED(model);
+    App* app = s_settings_view_app;
+    if(app == NULL) return;
+
+    canvas_clear(canvas);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str_aligned(canvas, 64, 2, AlignCenter, AlignTop, "Settings");
+
+    int32_t y0 = SETTINGS_ROW_TOP;
+    int32_t y1 = y0 + SETTINGS_ROW_H + SETTINGS_ROW_GAP;
+
+    settings_draw_row(
+        canvas,
+        y0,
+        "Attacks",
+        app->attacks_enabled,
+        "Adds WiFi/BLE attacks",
+        app->settings_selected == 0);
+    settings_draw_row(
+        canvas,
+        y1,
+        "Expert Mode",
+        app->expert_mode,
+        "Adds Terminal Cmd item",
+        app->settings_selected == 1);
+}
+
+static void settings_apply_attacks(App* app) {
+    with_view_model(app->settings_view, uint8_t * _m, { UNUSED(_m); }, true);
+    esp_at_send(app->esp_at, app->attacks_enabled ? "SETTINGS:ATTACKS:ON" : "SETTINGS:ATTACKS:OFF");
+    EspAtMsg msg;
+    esp_at_receive(app->esp_at, &msg, 1500);
+}
+
+static void settings_apply_expert_mode(App* app) {
+    with_view_model(app->settings_view, uint8_t * _m, { UNUSED(_m); }, true);
+    esp_at_send(
+        app->esp_at, app->expert_mode ? "SETTINGS:EXPERTMODE:ON" : "SETTINGS:EXPERTMODE:OFF");
+    EspAtMsg msg;
+    esp_at_receive(app->esp_at, &msg, 1500);
+}
+
+static bool settings_input_cb(InputEvent* event, void* context) {
+    App* app = context;
+    if(event->type != InputTypeShort && event->type != InputTypeRepeat) return false;
+
+    switch(event->key) {
+    case InputKeyUp:
+        app->settings_selected = 0;
+        with_view_model(app->settings_view, uint8_t * _m, { UNUSED(_m); }, true);
+        return true;
+    case InputKeyDown:
+        app->settings_selected = 1;
+        with_view_model(app->settings_view, uint8_t * _m, { UNUSED(_m); }, true);
+        return true;
+    case InputKeyLeft:
+    case InputKeyRight:
+        if(app->settings_selected == 0) {
+            app->attacks_enabled = !app->attacks_enabled;
+            settings_apply_attacks(app);
+        } else {
+            app->expert_mode = !app->expert_mode;
+            settings_apply_expert_mode(app);
+        }
+        return true;
+    case InputKeyBack:
+        return false;
+    default:
+        return false;
+    }
+}
+
+View* settings_view_alloc(App* app) {
+    s_settings_view_app = app;
+    View* view = view_alloc();
+    view_set_draw_callback(view, settings_draw_cb);
+    view_set_input_callback(view, settings_input_cb);
+    view_set_context(view, app);
+    view_allocate_model(view, ViewModelTypeLocking, sizeof(uint8_t));
+    return view;
+}
+
+void settings_view_free(View* view) {
+    s_settings_view_app = NULL;
+    view_free(view);
+}
+
+void settings_view_refresh(App* app) {
+    esp_at_send(app->esp_at, "SETTINGS");
+    EspAtMsg msg;
+    for(int i = 0; i < 3; i++) {
+        if(!esp_at_receive(app->esp_at, &msg, 1500)) break;
+        if(strncmp(msg.line, "ATTACKS:", 8) == 0) {
+            app->attacks_enabled = (strcmp(msg.line, "ATTACKS:ON") == 0);
+        } else if(strncmp(msg.line, "EXPERTMODE:", 11) == 0) {
+            app->expert_mode = (strcmp(msg.line, "EXPERTMODE:ON") == 0);
+        }
+    }
+}
