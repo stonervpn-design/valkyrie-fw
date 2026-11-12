@@ -1,0 +1,15 @@
+App(
+    appid="fox_portal",
+    name="Fox Portal",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
+    entry_point="fox_portal_main",
+    stack_size=8 * 1024,
+    fap_category="Fox/ESP32",
+    fap_version="0.1",
+    fap_author="Valkyrie",
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_file_assets="apps_data/fox_portal",
+    fap_description="Fox Portal - lead-capture captive portal via an ESP32 running Fox ESP32 Firmware",
+)

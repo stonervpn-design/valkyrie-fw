@@ -1,0 +1,190 @@
+#pragma once
+
+#include <furi.h>
+#include <furi_hal.h>
+#include <gui/gui.h>
+#include <gui/view_dispatcher.h>
+#include <gui/scene_manager.h>
+#include <gui/modules/submenu.h>
+#include <gui/modules/popup.h>
+#include <gui/modules/variable_item_list.h>
+#include <gui/modules/widget.h>
+#include <gui/modules/dialog_ex.h>
+#include <notification/notification.h>
+#include <notification/notification_messages.h>
+#include <storage/storage.h>
+#include <stdlib.h>
+#include <string.h>
+#include <lib/subghz/devices/devices.h>
+
+#define TAG "RollJam"
+
+#define RAW_SIGNAL_MAX_SIZE 4096
+#define ROLLJAM_PWN_MAX     5
+
+typedef enum {
+    FreqIndex_300_00 = 0,
+    FreqIndex_303_87,
+    FreqIndex_315_00,
+    FreqIndex_318_00,
+    FreqIndex_390_00,
+    FreqIndex_433_07,
+    FreqIndex_433_92,
+    FreqIndex_434_42,
+    FreqIndex_438_90,
+    FreqIndex_868_35,
+    FreqIndex_915_00,
+    FreqIndex_COUNT,
+} FreqIndex;
+
+extern const uint32_t freq_values[];
+extern const char* freq_names[];
+
+typedef enum {
+    ModIndex_AM650 = 0,
+    ModIndex_AM270,
+    ModIndex_FM238,
+    ModIndex_FM476,
+    ModIndex_COUNT,
+} ModIndex;
+
+extern const char* mod_names[];
+
+typedef enum {
+    JamOffIndex_100k = 0,
+    JamOffIndex_150k,
+    JamOffIndex_200k,
+    JamOffIndex_300k,
+    JamOffIndex_500k,
+    JamOffIndex_700k,
+    JamOffIndex_1000k,
+    JamOffIndex_COUNT,
+} JamOffIndex;
+
+extern const uint32_t jam_offset_values[];
+extern const char* jam_offset_names[];
+
+typedef enum {
+    HwIndex_CC1101 = 0,    // generic external CC1101 on the standard pinout (CS PA4,
+                           // SCK PB3, MISO PA6, MOSI PA7, GDO0 PB2)
+    HwIndex_BFFB,          // JustCallMeKoko BFFB v2 — 400MHz CC1101 on the Flipper SPI
+                           // bus (set the upper switch to 400MHz / CC1101). Bare chip.
+    HwIndex_Pingequa,      // pingequa 2-in-1 RF module — CC1101 (CS PA4) + nRF24 sharing
+                           // the SPI bus; firmware drives the CC1101 CS. Bare chip.
+    HwIndex_AIO,           // 3-in-1 AIO v1.4 (ESP32 + CC1101 + nRF24) — CC1101 on the
+                           // standard Flipper ext pinout. Bare chip.
+    HwIndex_FluxCapacitor, // external CC1101 + PA/LNA, amplifier enable on PC3
+    HwIndex_COUNT,
+} HwIndex;
+
+extern const char* hw_names[];
+
+// Which attack the app runs.
+typedef enum {
+    AttackMode_RollJam = 0, // jam + capture 2 codes + replay the 1st
+    AttackMode_RollingPwn, // capture N consecutive codes, replay them in order
+    AttackMode_COUNT,
+} AttackMode;
+
+extern const char* attack_mode_names[];
+
+// Which CC1101 performs RX capture / replay TX. The jammer always runs on the
+// other radio, so these are never the same chip at once.
+typedef enum {
+    CapRadio_Internal = 0,
+    CapRadio_External,
+    CapRadio_COUNT,
+} CapRadioIndex;
+
+extern const char* cap_radio_names[];
+
+// How many consecutive codes RollingPWN captures before replaying.
+typedef enum {
+    PwnCountIndex_2 = 0,
+    PwnCountIndex_3,
+    PwnCountIndex_4,
+    PwnCountIndex_5,
+    PwnCountIndex_COUNT,
+} PwnCountIndex;
+
+extern const uint8_t pwn_count_values[];
+extern const char* pwn_count_names[];
+
+typedef enum {
+    RollJamSceneMenu,
+    RollJamSceneAttackPhase1,
+    RollJamSceneAttackPhase2,
+    RollJamSceneAttackPhase3,
+    RollJamSceneResult,
+    RollJamSceneRollingPwnCapture,
+    RollJamSceneRollingPwnReplay,
+    RollJamSceneCount,
+} RollJamScene;
+
+typedef enum {
+    RollJamViewVarItemList,
+    RollJamViewWidget,
+    RollJamViewDialogEx,
+    RollJamViewPopup,
+} RollJamView;
+
+typedef enum {
+    RollJamEventStartAttack = 100,
+    RollJamEventSignalCaptured,
+    RollJamEventPhase3Done,
+    RollJamEventReplayNow,
+    RollJamEventSaveSignal,
+    RollJamEventBack,
+    RollJamEventPwnCaptured,
+    RollJamEventPwnReplayDone,
+} RollJamEvent;
+
+typedef struct {
+    int16_t data[RAW_SIGNAL_MAX_SIZE];
+    size_t size;
+    bool valid;
+} RawSignal;
+
+typedef struct {
+    Gui* gui;
+    ViewDispatcher* view_dispatcher;
+    SceneManager* scene_manager;
+    NotificationApp* notification;
+    Storage* storage;
+
+    VariableItemList* var_item_list;
+    Widget* widget;
+    DialogEx* dialog_ex;
+    Popup* popup;
+
+    FreqIndex freq_index;
+    ModIndex mod_index;
+    JamOffIndex jam_offset_index;
+    HwIndex hw_index;
+    AttackMode attack_mode;
+    CapRadioIndex cap_radio_index;
+    PwnCountIndex pwn_count_index;
+    uint32_t frequency;
+    uint32_t jam_frequency;
+    uint32_t jam_offset_hz;
+
+    RawSignal signal_first;
+    RawSignal signal_second;
+
+    // RollingPWN sequence buffer (heap, ROLLJAM_PWN_MAX slots).
+    RawSignal* pwn_seq;
+    uint8_t pwn_target; // how many consecutive codes to capture
+    uint8_t pwn_captured; // how many captured so far
+
+    // Selected RX/TX radio for capture + replay (resolved on attack start).
+    const SubGhzDevice* radio_device;
+    bool radio_is_external;
+
+    bool jamming_active;
+    FuriThread* jam_thread;
+    volatile bool jam_thread_running;
+    volatile bool int_jam_active; // internal-radio jammer (when capture=External)
+
+    volatile bool raw_capture_active;
+
+} RollJamApp;

@@ -1,0 +1,45 @@
+﻿	SDKCHK	targets\f7\api_symbols.csv
+[32mAPI version 88.7 is up to date[0m
+	CC	applications\main\subghz\helpers\subghz_txrx.c
+	CC	applications\main\subghz\helpers\subghz_txrx_create_protocol_key.c
+	CC	applications\main\subghz\scenes\subghz_scene_counter_bf.c
+	CC	applications\main\subghz\scenes\subghz_scene_fiat_v1_recover.c
+	CC	applications\main\subghz\scenes\subghz_scene_fiat_v1_recover_bt.c
+	CC	applications\main\subghz\scenes\subghz_scene_receiver_info.c
+	CC	applications\main\subghz\scenes\subghz_scene_rpc.c
+	CC	applications\main\subghz\scenes\subghz_scene_transmitter.c
+	LINK	build\f7-firmware-C\firmware.elf
+	INFO	
+Loaded 546 app definitions.
+[1;32mFirmware modules configuration:[0m
+[32mService:
+	[0m cli_vcp, bt, dialogs, desktop, gui, input, loader, notification, power, storage
+[32mSystem:
+	[0m updater_app
+[32mApp:
+	[0m subghz
+[32mSettings:
+	[0m power_settings, storage_settings, system_settings
+[32mStartupHook:
+	[0m cli, rpc_start, gps_start, network_start, crypto_start, bt_start, power_start, storage_start, locale, loader_start, updater_start, expansion_start, subghz_load_dangerous_settings, clock_settings_start, gpio_remap, screen_color, namechanger_srv
+[32mMenuExternal:
+	[0m foxhub, nfc, subghz_randomattack, lfrfid, infrared, ibutton, rolljam, gpio
+[32mExtSettings:
+	[0m desktop_settings, about, bt_settings, clock_settings, expansion_settings, input_settings, notification_settings, fox_setup
+[32mPackage:
+	[0m main_apps, settings_apps, system_apps, foxapps, main_apps_on_start, basic_services
+Firmware size
+.text         701472 (685.03 K)
+.rodata       156652 (152.98 K)
+.data            816 (  0.80 K)
+.bss            7288 (  7.12 K)
+.free_flash   189300 (184.86 K)
+	BIN	build\f7-firmware-C\firmware.bin
+	HEX	build\f7-firmware-C\firmware.hex
+[33mfirmware.bin:  210 flash pages (last page 78.42% full)[0m
+	DFU	build\f7-firmware-C\firmware.dfu
+	CDB	build\f7-firmware-C\compile_commands.json
+[32mLinking build\f7-firmware-C as latest built dir (./build/latest/)[0m
+	DIST	dist_fw_dist
+2026-11-06 18:33:45,197 [INFO] [1;32mFirmware binaries can be found at:
+	dist\f7-C[0m

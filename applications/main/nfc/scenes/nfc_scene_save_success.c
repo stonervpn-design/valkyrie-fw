@@ -1,0 +1,72 @@
+#include "../nfc_app_i.h"
+#include "nfc_icons.h"
+
+void nfc_scene_save_success_popup_callback(void* context) {
+    NfcApp* nfc = context;
+    view_dispatcher_send_custom_event(nfc->view_dispatcher, NfcCustomEventViewExit);
+}
+
+void nfc_scene_save_success_on_enter(void* context) {
+    NfcApp* nfc = context;
+
+    Popup* popup = nfc->popup;
+
+    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_header(popup, "Saved", 96, 32, AlignCenter, AlignCenter);
+    popup_set_timeout(popup, 1500);
+    popup_set_context(popup, nfc);
+    popup_set_callback(popup, nfc_scene_save_success_popup_callback);
+    popup_enable_timeout(popup);
+    view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewPopup);
+}
+
+bool nfc_scene_save_success_on_event(void* context, SceneManagerEvent event) {
+    NfcApp* nfc = context;
+    bool consumed = false;
+
+    if(event.type == SceneManagerEventTypeCustom) {
+        if(event.event == NfcCustomEventViewExit) {
+            if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneMfClassicKeys)) {
+                consumed = scene_manager_search_and_switch_to_previous_scene(
+                    nfc->scene_manager, NfcSceneMfClassicKeys);
+            } else if(scene_manager_has_previous_scene(
+                          nfc->scene_manager, NfcSceneMfUltralightCKeys)) {
+                consumed = scene_manager_search_and_switch_to_previous_scene(
+                    nfc->scene_manager, NfcSceneMfUltralightCKeys);
+            } else if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneSaveConfirm)) {
+                NfcSceneSaveConfirmState scene_state =
+                    scene_manager_get_scene_state(nfc->scene_manager, NfcSceneSaveConfirm);
+
+                if(scene_state == NfcSceneSaveConfirmStateCrackNonces) {
+                    scene_manager_next_scene(nfc->scene_manager, NfcSceneMfClassicMfkeyComplete);
+                } else {
+                    nfc_run_mfkey_collector_with_card(nfc);
+                }
+                consumed = true;
+            } else if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneSetType)) {
+                consumed = scene_manager_search_and_switch_to_another_scene(
+                    nfc->scene_manager, NfcSceneFileSelect);
+            } else if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneReadSuccess)) {
+                consumed = scene_manager_search_and_switch_to_another_scene(
+                    nfc->scene_manager, NfcSceneFileSelect);
+            } else if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneFileSelect)) {
+                consumed = scene_manager_search_and_switch_to_previous_scene(
+                    nfc->scene_manager, NfcSceneFileSelect);
+            } else if(scene_manager_has_previous_scene(nfc->scene_manager, NfcSceneSavedMenu)) {
+                consumed = scene_manager_search_and_switch_to_previous_scene(
+                    nfc->scene_manager, NfcSceneSavedMenu);
+            } else {
+                consumed = scene_manager_search_and_switch_to_another_scene(
+                    nfc->scene_manager, NfcSceneFileSelect);
+            }
+        }
+    }
+
+    return consumed;
+}
+
+void nfc_scene_save_success_on_exit(void* context) {
+    NfcApp* nfc = context;
+
+    popup_reset(nfc->popup);
+}

@@ -1,0 +1,120 @@
+*~
+*.swp
+*.swo
+*.gdb_history
+*.old
+*.bak
+
+# Personal dev-machine scripts - hardcoded local paths, not usable by
+# anyone else, not part of the buildable firmware
+/DIRLIST.bat
+/assets/DIRLIST.bat
+/clean_build.bat
+/clean_build.sh
+/clean_build.txt
+/clean_build_size_report.ps1
+/fbt_build_size.txt
+/clean_git_locks.bat
+
+# Claude-owned working docs moved to D:\CLAUDE\ on 2026-09-29
+# (CLAUDE.md, PROJECT_HANDOVER.md, FOX_RELEASE_PROCESS.md, CLAUDE_COMMENTS,
+#  gap-analysis, outputs). See D:\CLAUDE\README.md. Kept ignored below as a
+# safety net in case one is ever recreated at the repo root by mistake:
+/Claude outputs
+
+
+# LSP
+.cache
+compile_commands.json
+
+# JetBrains IDEs
+.idea/
+.claude/
+# Sublime Text
+.sublime-project.sublime-workspace
+
+# Python VirtEnvironments
+.env
+.venv
+env/
+venv/
+
+# Python Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+*.pickle
+
+.obj/
+bindings/
+.DS_Store
+.mxproject
+Brewfile.lock.json
+
+# Kate
+.kateproject
+.kateconfig
+
+# kde
+.directory
+null.d
+
+# SCons
+.sconsign.dblite
+
+
+# bundle output
+/dist
+/artifacts-default
+/artifacts-ofw-anims
+/artifacts-rgb-patch
+/artifacts-extra-apps
+/artifacts-clean
+
+# SCons build dir
+/build
+
+# clean_build.bat's timestamped compile-log copies (root-level, not
+# build/logs, so they survive the rmdir /s /q build/ that several of its
+# menu options run before compiling)
+/logs
+
+# Toolchain
+/toolchain
+
+# openocd output file
+openocd.log
+
+# PVS Studio temporary files
+.PVS-Studio/
+PVS-Studio.log
+*.PVS-Studio.*
+
+.gdbinit
+
+/fbt_options_local.py
+
+# JS packages
+node_modules/
+
+# cli_perf script output in case of errors
+/block.bin
+/return_block.bin
+/RE-mario-full
+
+#companion app
+/companion
+/Flipper-Android-App
+
+#WIP not ready to push protocols
+
+lib/subghz/protocols/subghz_protocol_honda_pandora.c
+lib/subghz/protocols/honda_rolling.c
+lib/subghz/protocols/honda_rolling.h
+lib/subghz/protocols/honda_pandora.c
+lib/subghz/protocols/honda_pandora.h
+scripts/deploy_esp32_boards.py
+scripts/deploy_flipper_docs.py
+clean_build_output.tmp.log
+/_to_delete
+
