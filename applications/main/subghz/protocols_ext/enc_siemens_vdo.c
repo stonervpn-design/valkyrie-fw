@@ -1,4 +1,4 @@
-/* enc_siemens_vdo.fal : SD encoder for siemens_vdo (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_siemens_vdo.fal : SD encoder for siemens_vdo (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_siemens_vdo enc_siemens_vdo__subghz_protocol_siemens_vdo
 #include <lib/subghz/encode_plugin.h>

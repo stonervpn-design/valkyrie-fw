@@ -1,4 +1,4 @@
-/* FoxFW2.0 config-externalization Stage 3 (2026-10-31).
+/* Valkyrie2.0 config-externalization Stage 3 (2026-10-31).
  * Receiver config scene (the main sub-GHz Read config) as an on-demand .fal.
  * Reaches SubGhz/txrx/hopper/speaker/predefined/lock state ONLY through
  * SubGhzConfigHostApi; never includes subghz_i.h. Faithful port of the former

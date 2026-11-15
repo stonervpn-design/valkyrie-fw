@@ -1,7 +1,7 @@
 #pragma once
 
 /*
- * FoxFW: MFKey Nonce Collector — standalone external app.
+ * Valkyrie: MFKey Nonce Collector — standalone external app.
  *
  * This app is the externalized "Extract MFC Keys" (Mfkey32 reader-attack)
  * nonce-collection feature, moved out of the NFC app (nfc.fap) so that nfc.fap

@@ -32,7 +32,7 @@ App(
     sources=["subghz_cli.c", "helpers/subghz_chat.c"],
 )
 
-# === FoxFW2.0 2026-10-31: config-externalization — scene config screens as
+# === Valkyrie2.0 2026-10-31: config-externalization — scene config screens as
 # on-demand .fal plugins (config_ext/). Resident loader: helpers/subghz_config_scene_loader.c. ===
 App(
     appid="subghz_config_dual",
@@ -78,7 +78,7 @@ App(
     order=650,
 )
 
-# === FoxFW2.0 v2.1 2026-10-22: no Level-2 groups. Every protocol is registered live
+# === Valkyrie2.0 v2.1 2026-10-22: no Level-2 groups. Every protocol is registered live
 # (lib/subghz/protocols/protocol_items.c); only its detector is internal. Each one's
 # get_string is decode_<p>.fal and its encoder enc_<p>.fal (App blocks below), loaded
 # on demand from /ext/apps_data/subghz/plugins/. The old subghz_ext_auto_g1..g3 groups
@@ -103,7 +103,7 @@ App(
 )
 
 
-# === FoxFW2.0 2026-10-21: per-protocol SD decode plugins (full split) ===
+# === Valkyrie2.0 2026-10-21: per-protocol SD decode plugins (full split) ===
 App(
     appid="decode_tesla_charge",
     apptype=FlipperAppType.PLUGIN,
@@ -980,7 +980,7 @@ App(
     sources=["protocols_ext/decode_renault_v1.c"],
 )
 
-# === FoxFW2.0 v2.1 2026-10-21: encoder (TX) plugins. Loaded by libsubghz's transmitter
+# === Valkyrie2.0 v2.1 2026-10-21: encoder (TX) plugins. Loaded by libsubghz's transmitter
 # === when a protocol's encoder is an SD placeholder (lib/subghz/encode_plugin.h).
 
 App(

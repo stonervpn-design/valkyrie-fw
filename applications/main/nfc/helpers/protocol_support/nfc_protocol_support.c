@@ -377,7 +377,7 @@ static void nfc_protocol_support_scene_read_on_enter(NfcApp* instance) {
         return;
     }
 
-    popup_set_icon(instance->popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(instance->popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(instance->popup, "Don't move\nthe Tag!", 96, 32, AlignCenter, AlignCenter);
 
     view_dispatcher_switch_to_view(instance->view_dispatcher, NfcViewPopup);
@@ -566,7 +566,7 @@ static void nfc_protocol_support_scene_read_saved_menu_on_exit(NfcApp* instance)
 static void nfc_protocol_support_scene_read_success_on_enter(NfcApp* instance) {
     Widget* widget = instance->widget;
 
-    popup_set_icon(instance->popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(instance->popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(instance->popup, "Parsing", 96, 32, AlignCenter, AlignCenter);
     view_dispatcher_switch_to_view(instance->view_dispatcher, NfcViewPopup);
 
@@ -869,7 +869,7 @@ static void nfc_protocol_support_scene_emulate_on_enter(NfcApp* instance) {
         }
     }
 
-    widget_add_icon_element(widget, 0, 0, &I_fox_64x64);
+    widget_add_icon_element(widget, 0, 0, &I_valkyrie_64x64);
     widget_add_text_box_element(
         widget, 66, 4, 60, 56, AlignCenter, AlignCenter, furi_string_get_cstr(temp_str), false);
 

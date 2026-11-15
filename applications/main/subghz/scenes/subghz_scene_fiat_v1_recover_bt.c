@@ -7,9 +7,9 @@
 #define FIAT_V1_BT_EV_DONE (0xF2)
 
 /* Dedicated BT/ESP32 offload: the whole 95-key Hitag2 recovery runs on a connected
- * companion (the Fox app over BLE), not on the Flipper. Requires a live BT link; with
+ * companion (the Valkyrie app over BLE), not on the Flipper. Requires a live BT link; with
  * none, nothing is started and a Retry screen is shown. Companion protocol matches
- * Fox_ESP32_FW/fox_fiat_bf.cpp (FoxFiatBf::onBleData), little-endian:
+ * Valkyrie_ESP32_FW/valkyrie_fiat_bf.cpp (ValkyrieFiatBf::onBleData), little-endian:
  *   REQUEST  [0]=0x20 [1..4]=uid [5]=button [6..7]=control [8..11]=hop [12]=key_start [13]=key_end (14 bytes)
  *   PROGRESS [0]=0x21 [1]=pct [2..5]=combos_tested                                     (>=6 bytes)
  *   RESULT   [0]=0x22 [1]=found [2..7]=key[6] [8..11]=epoch                            (>=12 bytes)
@@ -147,7 +147,7 @@ static void fiat_v1_bt_draw_connect_error(SubGhz* subghz) {
         44,
         AlignCenter,
         AlignTop,
-        "\e#No BT Companion\e#\nPair the Fox app over\nBluetooth, then Retry.",
+        "\e#No BT Companion\e#\nPair the Valkyrie app over\nBluetooth, then Retry.",
         true);
     widget_add_button_element(
         subghz->widget, GuiButtonTypeCenter, "Retry", fiat_v1_bt_widget_callback, subghz);

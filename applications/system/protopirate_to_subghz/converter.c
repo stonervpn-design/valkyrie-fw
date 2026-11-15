@@ -31,7 +31,7 @@ const P2sNameEntry p2s_name_table[] = {
     {"Kia V2", "KIA/HYU V2", "Kia_Hyundai"},
     {"Kia V3", "KIA/HYU V3/V4", "Kia_Hyundai"},
     {"Kia V4", "KIA/HYU V3/V4", "Kia_Hyundai"},
-    // [FOXFW_FIX] Our own ProtoPirate fork's Kia V3/V4 decoder always writes
+    // [VALKYRIE_FIX] Our own ProtoPirate fork's Kia V3/V4 decoder always writes
     // the merged literal "Kia V3/V4" (see kia_v3_v4.h's _NAME define) - it
     // never writes bare "Kia V3" or "Kia V4" to a .psf file. Those two rows
     // above are unreachable for real captures from our fork (they only exist

@@ -68,7 +68,7 @@ if not os.environ.get("DIST_SUFFIX"):
     # a real env var, not just this file's Python variable, for VERSION to
     # actually pick up the computed value below.
     os.environ["DIST_SUFFIX"] = DIST_SUFFIX
-# FIRMWARE_ORIGIN (below) is what qFlipper shows as "FIRMWARE" - it stays "FoxFW"
+# FIRMWARE_ORIGIN (below) is what qFlipper shows as "FIRMWARE" - it stays "Valkyrie"
 # regardless of DIST_SUFFIX. DIST_SUFFIX only feeds VERSION, used by the
 # in-app update checker and dist/output file naming.
 
@@ -123,8 +123,8 @@ FIRMWARE_APPS = {
         "system_apps",
         # Settings
         "settings_apps",
-        # Fox custom apps promoted into the main menu (e.g. FoxHub)
-        "foxapps",
+        # Valkyrie custom apps promoted into the main menu (e.g. ValkyrieHub)
+        "valkyrieapps",
     ],
 }
 

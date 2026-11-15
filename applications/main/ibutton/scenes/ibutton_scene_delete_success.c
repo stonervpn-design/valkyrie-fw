@@ -9,7 +9,7 @@ void ibutton_scene_delete_success_on_enter(void* context) {
     iButton* ibutton = context;
     Popup* popup = ibutton->popup;
 
-    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(popup, "Deleted", 96, 32, AlignCenter, AlignCenter);
     popup_set_callback(popup, ibutton_scene_delete_success_popup_callback);
     popup_set_context(popup, ibutton);

@@ -345,7 +345,7 @@ static CliVcp* cli_vcp_alloc(void) {
         "CliExtPreload", 2048, cli_vcp_ext_cmds_preload_thread, cli_vcp);
     furi_thread_start(cli_vcp->ext_cmds_preload_thread);
 
-    /* FoxFW: hold the first USB enumeration until desktop boot settles, so
+    /* Valkyrie: hold the first USB enumeration until desktop boot settles, so
      * qFlipper's RPC lands high/transient instead of stranding the low heap.
      * Armed only here (cli_vcp_srv suspends in non-normal boot modes);
      * released by desktop before view_dispatcher_run, with an 8 s safety

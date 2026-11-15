@@ -8,5 +8,5 @@ App(
     fap_icon="icon.png",
     fap_version=(1, 0),
     fap_description="Detects sustained RF carrier waves indicating SubGHz jamming attacks",
-    fap_author="PentestSuite - Then I Fixed it and ported to Fox",
+    fap_author="PentestSuite - Then I Fixed it and ported to Valkyrie",
 )

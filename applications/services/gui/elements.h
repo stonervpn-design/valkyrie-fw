@@ -124,7 +124,7 @@ void elements_text_box(
     const char* text,
     bool strip_to_dots);
 
-void elements_fox_horizontal_menu_item(
+void elements_valkyrie_horizontal_menu_item(
     Canvas* canvas,
     int32_t x,
     int32_t y,

@@ -471,18 +471,18 @@ dist_env.PhonyTarget(
     "@echo $( ${UFBT_API_VERSION} $)",
 )
 
-# Fox animation builder. Expects "external" directory in current dir
+# Valkyrie animation builder. Expects "external" directory in current dir
 # with animation sources & manifests. Builds & uploads them to connected Flipper
-fox_src_dir = original_app_dir.Dir("external")
-if fox_src_dir.exists():
-    fox_dir = ufbt_build_dir.Dir("fox")
-    fox_external = dist_env.FoxExtBuilder(
-        ufbt_build_dir.Dir("fox"),
+valkyrie_src_dir = original_app_dir.Dir("external")
+if valkyrie_src_dir.exists():
+    valkyrie_dir = ufbt_build_dir.Dir("valkyrie")
+    valkyrie_external = dist_env.ValkyrieExtBuilder(
+        ufbt_build_dir.Dir("valkyrie"),
         original_app_dir,
-        FOX_RES_TYPE="external",
+        VALKYRIE_RES_TYPE="external",
     )
     dist_env.PhonyTarget(
-        "fox_ext",
+        "valkyrie_ext",
         [
             [
                 "${PYTHON3}",
@@ -491,18 +491,18 @@ if fox_src_dir.exists():
                 "${FLIP_PORT}",
                 "send",
                 "${SOURCE}",
-                "/ext/fox",
+                "/ext/valkyrie",
                 "${ARGS}",
             ]
         ],
-        source=ufbt_build_dir.Dir("fox"),
+        source=ufbt_build_dir.Dir("valkyrie"),
     )
 else:
 
-    def missing_fox_folder(**kw):
-        raise UserError(f"Fox folder not found: {fox_src_dir}")
+    def missing_valkyrie_folder(**kw):
+        raise UserError(f"Valkyrie folder not found: {valkyrie_src_dir}")
 
-    dist_env.PhonyTarget("fox_ext", Action(missing_fox_folder, None))
+    dist_env.PhonyTarget("valkyrie_ext", Action(missing_valkyrie_folder, None))
 
 # print(env.Dump())
 dist_env.PhonyTarget(

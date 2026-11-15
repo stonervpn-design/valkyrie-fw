@@ -312,7 +312,7 @@ static void
     furi_mutex_release(app->mutex);
 }
 
-/* FoxFW: FAAC SLH lives in the garage app, not the internal subghz registry (gate
+/* Valkyrie: FAAC SLH lives in the garage app, not the internal subghz registry (gate
  * protocols are routed there), so the firmware-global subghz_protocol_registry does
  * not carry it. Build a local two-entry registry with exactly the decoders this app
  * needs - FAAC SLH (covers FAAC SLH + Genius) and KeeLoq (Erreka) - so all three

@@ -58,7 +58,7 @@ static void lfrfid_wipe_t5577_show_result(LfRfid* app, bool wiped) {
     popup_reset(popup);
 
     if(wiped) {
-        popup_set_icon(popup, 0, 0, &I_fox_64x64);
+        popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
         popup_set_header(popup, "Wiped!", 96, 32, AlignCenter, AlignCenter);
 
         notification_message(app->notifications, &sequence_single_vibro);

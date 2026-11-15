@@ -821,7 +821,7 @@ typedef struct SubGhzProtocolEncoderVAG {
 void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderVAG* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): AUT64 decrypt uses the runtime-loaded
+    // Detect/decode split (Valkyrie2.0 v2.1): AUT64 decrypt uses the runtime-loaded
     // key table, so it stays internal; the SD plugin only formats.
     if(!instance->decrypted && instance->data_count_bit >= 80) {
         vag_parse_data(instance);

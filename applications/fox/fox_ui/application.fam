@@ -1,6 +1,0 @@
-
-App(
-    appid="fox_ui",
-    name="Valkyrie UI Helpers (reference only — copy files into each app)",
-    apptype=FlipperAppType.METAPACKAGE,
-)

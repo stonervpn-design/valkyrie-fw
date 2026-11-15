@@ -1,4 +1,4 @@
-/* enc_hyundai_kia_rio.fal : SD encoder for hyundai_kia_rio (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_hyundai_kia_rio.fal : SD encoder for hyundai_kia_rio (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define hyundai_kia_rio_protocol enc_hyundai_kia_rio__hyundai_kia_rio_protocol
 #define subghz_protocol_encoder_hyundai_kia_rio_alloc enc_hyundai_kia_rio__subghz_protocol_encoder_hyundai_kia_rio_alloc

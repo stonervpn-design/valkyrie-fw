@@ -1,0 +1,26 @@
+App(
+    appid="valkyrie_mp3_usb",
+    name="Valkyrie MP3 USB",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="valkyrie_mp3_usb_app",
+    requires=[
+        "gui",
+        "storage",
+        "dialogs",
+    ],
+    stack_size=8 * 1024,
+    fap_description="Serves /MP3/ as a read-only USB drive (VALKYRIE) for speakers and TVs",
+    fap_version="1.0",
+    fap_author="Valkyrie",
+    fap_icon="assets/valkyrie_mp3_usb_10px.png",
+    fap_icon_assets="assets",
+    fap_category="USB",
+    fap_private_libs=[
+        Lib(
+            name="fatfs",
+            fap_include_paths=["."],
+            sources=["*.c"],
+            cflags=["-Wno-error", "-Wno-misleading-indentation"],
+        ),
+    ],
+)

@@ -22,17 +22,17 @@ typedef enum {
 } AlarmEditField;
 
 static const uint8_t day_bit[7] = {
-    FOX_ALARM_DAY_SUN,
-    FOX_ALARM_DAY_MON,
-    FOX_ALARM_DAY_TUE,
-    FOX_ALARM_DAY_WED,
-    FOX_ALARM_DAY_THU,
-    FOX_ALARM_DAY_FRI,
-    FOX_ALARM_DAY_SAT};
+    VALKYRIE_ALARM_DAY_SUN,
+    VALKYRIE_ALARM_DAY_MON,
+    VALKYRIE_ALARM_DAY_TUE,
+    VALKYRIE_ALARM_DAY_WED,
+    VALKYRIE_ALARM_DAY_THU,
+    VALKYRIE_ALARM_DAY_FRI,
+    VALKYRIE_ALARM_DAY_SAT};
 static const char* const day_letters[7] = {"S", "M", "T", "W", "T", "F", "S"};
 
 typedef struct {
-    FoxAlarm alarm;
+    ValkyrieAlarm alarm;
     uint8_t field;
 } AlarmEditModel;
 
@@ -57,7 +57,7 @@ static void move_field(AlarmEditModel* model, int8_t dir) {
 }
 
 static void change_field(AlarmEditModel* model, int8_t dir) {
-    FoxAlarm* a = &model->alarm;
+    ValkyrieAlarm* a = &model->alarm;
     if(model->field == FieldHour) {
         a->hour = (uint8_t)((a->hour + dir + 24) % 24);
     } else if(model->field == FieldMinute) {
@@ -217,7 +217,7 @@ View* desktop_settings_view_alarm_edit_get_view(DesktopSettingsViewAlarmEdit* in
 }
 
 void desktop_settings_view_alarm_edit_set_alarm(
-    DesktopSettingsViewAlarmEdit* instance, const FoxAlarm* alarm) {
+    DesktopSettingsViewAlarmEdit* instance, const ValkyrieAlarm* alarm) {
     furi_assert(instance);
     with_view_model(
         instance->view,
@@ -230,7 +230,7 @@ void desktop_settings_view_alarm_edit_set_alarm(
 }
 
 void desktop_settings_view_alarm_edit_get_alarm(
-    DesktopSettingsViewAlarmEdit* instance, FoxAlarm* out) {
+    DesktopSettingsViewAlarmEdit* instance, ValkyrieAlarm* out) {
     furi_assert(instance);
     with_view_model(
         instance->view, AlarmEditModel* model, { *out = model->alarm; }, false);

@@ -33,7 +33,7 @@
 #include "views/subratt_attack_mode_view.h"
 
 #define SUB_RATT_VERSION "SubRATT 1.0"
-#define SUB_RATT_APP_TITLE "Fox SubRATT"
+#define SUB_RATT_APP_TITLE "Valkyrie SubRATT"
 
 #ifdef FURI_DEBUG
 

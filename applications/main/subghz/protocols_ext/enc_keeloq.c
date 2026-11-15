@@ -1,4 +1,4 @@
-/* enc_keeloq.fal : SD encoder for keeloq (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_keeloq.fal : SD encoder for keeloq (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_yield enc_keeloq__subghz_protocol_encoder_common_yield
 #define subghz_protocol_encoder_keeloq_alloc enc_keeloq__subghz_protocol_encoder_keeloq_alloc
@@ -1131,7 +1131,7 @@ void subghz_protocol_encoder_keeloq_free(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_keeloq_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

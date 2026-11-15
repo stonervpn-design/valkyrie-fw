@@ -102,7 +102,7 @@
 #include "toyota_pwm.h"
 #include "x10.h"
 #include "ducato_v0.h"
-// --- FoxFW2.0 2026-10 protocol port batch (decode-only; KeeLoq-RX arke ports) ---
+// --- Valkyrie2.0 2026-10 protocol port batch (decode-only; KeeLoq-RX arke ports) ---
 #include "jeep_v0.h"
 #include "ldv_v0.h"
 #include "renault_v2.h"
@@ -135,7 +135,7 @@
 #include "mazda_infinity.h"
 #include "audi.h"
 #include "hundai.h"
-// === FoxFW2.0 v2.1 2026-10-21: formerly-externalized autos brought LIVE ===
+// === Valkyrie2.0 v2.1 2026-10-21: formerly-externalized autos brought LIVE ===
 // Moved from applications/main/subghz/protocols_ext/ into lib; the three
 // subghz_ext_auto_g1/g2/g3 .fal groups are DISABLED in application.fam.
 // To re-externalize a brand, see UNEXTERNALIZE_PROCEDURE doc.
@@ -161,16 +161,16 @@
 #include "audiovox.h"
 #include "compustar.h"
 
-// SubRATT-only protocols promoted into main registry (FoxFW2.0 v2.1 2026-10-21)
+// SubRATT-only protocols promoted into main registry (Valkyrie2.0 v2.1 2026-10-21)
 #include "allstar_firefly.h"
 
-// Remaining in-tree protocols brought LIVE (FoxFW2.0 v2.1 2026-10-22): detector internal,
+// Remaining in-tree protocols brought LIVE (Valkyrie2.0 v2.1 2026-10-22): detector internal,
 // decode_*.fal + enc_*.fal on SD. mercedes_fob stays shelved (#if 0 placeholder timings).
 #include "ditec_gol4.h"
 #include "nord_ice.h"
 #include "psa2.h"
 
-// Ported from doctor-firmware (FoxFW2.0 v2.1 2026-10-22): detector internal, decode/encode on SD.
+// Ported from doctor-firmware (Valkyrie2.0 v2.1 2026-10-22): detector internal, decode/encode on SD.
 #include "urmet.h"
 #include "keyfinder2.h"
 #include "doorbell32.h"

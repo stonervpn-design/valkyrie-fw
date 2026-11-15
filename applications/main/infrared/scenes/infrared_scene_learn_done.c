@@ -4,7 +4,7 @@ void infrared_scene_learn_done_on_enter(void* context) {
     InfraredApp* infrared = context;
     Popup* popup = infrared->popup;
 
-    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
     if(infrared->app_state.is_learning_new_remote) {
         popup_set_header(popup, "Success!", 96, 32, AlignCenter, AlignCenter);
     } else {

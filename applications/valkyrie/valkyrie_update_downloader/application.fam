@@ -1,0 +1,20 @@
+App(
+    appid="valkyrie_update_downloader",
+    name="Valkyrie Update Downloader",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    entry_point="valkyrie_update_downloader_main",
+    requires=[
+        "gui",
+        "storage",
+        "dialogs",
+        "loader",
+    ],
+    stack_size=8 * 1024,
+    fap_category="Valkyrie/ESP32",
+    fap_version="0.1",
+    fap_author="Valkyrie",
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_description="Valkyrie Update Downloader - checks GitHub for newer Valkyrie2.0 and Valkyrie ESP32 Firmware releases, downloads them over the ESP32 bridge, and hands off to install",
+)

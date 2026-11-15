@@ -7,7 +7,7 @@ static void spi_mem_scene_success_popup_callback(void* context) {
 
 void spi_mem_scene_success_on_enter(void* context) {
     SPIMemApp* app = context;
-    popup_set_icon(app->popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(app->popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(app->popup, "Success!", 96, 26, AlignCenter, AlignCenter);
     popup_set_callback(app->popup, spi_mem_scene_success_popup_callback);
     popup_set_context(app->popup, app);

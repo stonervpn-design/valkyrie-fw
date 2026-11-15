@@ -1,4 +1,4 @@
-/* enc_alutech_at_4n.fal : SD encoder for alutech_at_4n (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_alutech_at_4n.fal : SD encoder for alutech_at_4n (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_alutech_at_4n enc_alutech_at_4n__subghz_protocol_alutech_at_4n
 #define subghz_protocol_encoder_alutech_at_4n_alloc enc_alutech_at_4n__subghz_protocol_encoder_alutech_at_4n_alloc
@@ -543,7 +543,7 @@ void* subghz_protocol_encoder_alutech_at_4n_alloc(SubGhzEnvironment* environment
 SubGhzProtocolStatus subghz_protocol_encoder_alutech_at_4n_deserialize(
     void* context,
     FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

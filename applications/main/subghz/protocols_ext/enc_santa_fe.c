@@ -1,4 +1,4 @@
-/* enc_santa_fe.fal : SD encoder for santa_fe (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_santa_fe.fal : SD encoder for santa_fe (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define santa_fe_protocol enc_santa_fe__santa_fe_protocol
 #define subghz_protocol_encoder_santa_fe_alloc enc_santa_fe__subghz_protocol_encoder_santa_fe_alloc

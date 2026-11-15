@@ -940,9 +940,9 @@ int32_t pandora_esp32_app(void* p) {
             }
         }
 
-        /* Keepalive for the Fox_ESP32_FW integration: once past link-wait, send
-         * a PING every ~2s so Fox's pandora-mode idle timeout never drops a
-         * connected-but-idle session (Fox leaves the mode ~10s after the LAST
+        /* Keepalive for the Valkyrie_ESP32_FW integration: once past link-wait, send
+         * a PING every ~2s so Valkyrie's pandora-mode idle timeout never drops a
+         * connected-but-idle session (Valkyrie leaves the mode ~10s after the LAST
          * inbound byte, which is how a crashed/closed companion is detected).
          * Reuses next_ping, which the link-probe block above no longer touches
          * once the phase has advanced past PhaseLinkWait. */

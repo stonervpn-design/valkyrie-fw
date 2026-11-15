@@ -1,4 +1,4 @@
-/* enc_kia_v7.fal : SD encoder for kia_v7 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_kia_v7.fal : SD encoder for kia_v7 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define kia_protocol_encoder_v7_alloc enc_kia_v7__kia_protocol_encoder_v7_alloc
 #define kia_protocol_encoder_v7_deserialize enc_kia_v7__kia_protocol_encoder_v7_deserialize

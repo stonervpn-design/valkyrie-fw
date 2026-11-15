@@ -35,21 +35,21 @@ typedef enum {
 
 typedef enum {
     MenuThemeClassic  = 0,
-    MenuThemeFox      = 1,
+    MenuThemeValkyrie      = 1,
     MenuThemeCarousel = 2,
     MenuThemeSlider   = 3,
     MenuThemeTiny     = 4,
 } MenuTheme;
 
-#define FOX_ALARM_MAX_COUNT 8
+#define VALKYRIE_ALARM_MAX_COUNT 8
 
-#define FOX_ALARM_DAY_SUN (1 << 0)
-#define FOX_ALARM_DAY_MON (1 << 1)
-#define FOX_ALARM_DAY_TUE (1 << 2)
-#define FOX_ALARM_DAY_WED (1 << 3)
-#define FOX_ALARM_DAY_THU (1 << 4)
-#define FOX_ALARM_DAY_FRI (1 << 5)
-#define FOX_ALARM_DAY_SAT (1 << 6)
+#define VALKYRIE_ALARM_DAY_SUN (1 << 0)
+#define VALKYRIE_ALARM_DAY_MON (1 << 1)
+#define VALKYRIE_ALARM_DAY_TUE (1 << 2)
+#define VALKYRIE_ALARM_DAY_WED (1 << 3)
+#define VALKYRIE_ALARM_DAY_THU (1 << 4)
+#define VALKYRIE_ALARM_DAY_FRI (1 << 5)
+#define VALKYRIE_ALARM_DAY_SAT (1 << 6)
 
 typedef struct {
     uint8_t hour;
@@ -58,7 +58,7 @@ typedef struct {
     uint8_t active;
     uint8_t recurring;
 
-} FoxAlarm;
+} ValkyrieAlarm;
 
 typedef struct {
     uint32_t auto_lock_delay_ms;
@@ -85,7 +85,7 @@ typedef struct {
     uint8_t statusbar_show_icons;
     uint8_t clock_midnight_zero;
 
-    FoxAlarm alarms[FOX_ALARM_MAX_COUNT];
+    ValkyrieAlarm alarms[VALKYRIE_ALARM_MAX_COUNT];
     uint8_t alarm_count;
     uint8_t alarm_keep_backlight_all_night;
 

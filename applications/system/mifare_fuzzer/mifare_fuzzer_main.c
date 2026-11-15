@@ -1,5 +1,5 @@
 /*
- * FoxFW: standalone entry point for the externalized MIFARE Fuzzer.
+ * Valkyrie: standalone entry point for the externalized MIFARE Fuzzer.
  *
  * This feature used to live inside nfc.fap (the "Fuzzer" item on the NFC start
  * menu). It was moved to its own .fap to cut nfc.fap's resident RAM footprint:

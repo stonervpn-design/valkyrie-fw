@@ -432,7 +432,7 @@ void desktop_settings_load(DesktopSettings* settings) {
                 settings->lock_disconnect_ble     = s->lock_disconnect_ble;
                 settings->lock_disconnect_gpio    = s->lock_disconnect_gpio;
                 settings->lock_usb_level          = s->lock_usb_level;
-                settings->menu_theme              = MenuThemeFox;
+                settings->menu_theme              = MenuThemeValkyrie;
                 settings->wifi_icon_hidden        = 0;
                 settings->wallpaper_filename[0]   = '\0';
                 settings->allow_poweroff_locked   = 0;
@@ -477,14 +477,14 @@ void desktop_settings_load(DesktopSettings* settings) {
                     settings->lock_disconnect_ble   = 1;
                     settings->lock_disconnect_gpio  = 0;
                     settings->lock_usb_level        = LockUsbLevelFullDisconnect;
-                    settings->menu_theme            = MenuThemeFox;
+                    settings->menu_theme            = MenuThemeValkyrie;
                 } else {
                     settings->lock_on_lock_enabled  = 0;
                     settings->lock_disconnect_ble   = 0;
                     settings->lock_disconnect_gpio  = 0;
                     settings->lock_usb_level        = LockUsbLevelOff;
                 }
-                settings->menu_theme            = MenuThemeFox;
+                settings->menu_theme            = MenuThemeValkyrie;
                 settings->wifi_icon_hidden      = 0;
                 settings->wallpaper_filename[0] = '\0';
                 settings->allow_poweroff_locked = 0;
@@ -527,7 +527,7 @@ void desktop_settings_load(DesktopSettings* settings) {
                 settings->lock_disconnect_ble     = 0;
                 settings->lock_disconnect_gpio    = 0;
                 settings->lock_usb_level          = LockUsbLevelOff;
-                settings->menu_theme              = MenuThemeFox;
+                settings->menu_theme              = MenuThemeValkyrie;
                 settings->wifi_icon_hidden        = 0;
                 settings->wallpaper_filename[0]   = '\0';
                 settings->allow_poweroff_locked   = 0;
@@ -570,7 +570,7 @@ void desktop_settings_load(DesktopSettings* settings) {
                 settings->lock_disconnect_ble     = 0;
                 settings->lock_disconnect_gpio    = 0;
                 settings->lock_usb_level          = LockUsbLevelOff;
-                settings->menu_theme              = MenuThemeFox;
+                settings->menu_theme              = MenuThemeValkyrie;
                 settings->wifi_icon_hidden        = 0;
                 settings->wallpaper_filename[0]   = '\0';
                 settings->allow_poweroff_locked   = 0;
@@ -613,7 +613,7 @@ void desktop_settings_load(DesktopSettings* settings) {
                 settings->lock_disconnect_ble     = 0;
                 settings->lock_disconnect_gpio    = 0;
                 settings->lock_usb_level          = LockUsbLevelOff;
-                settings->menu_theme              = MenuThemeFox;
+                settings->menu_theme              = MenuThemeValkyrie;
                 settings->wifi_icon_hidden        = 0;
                 settings->wallpaper_filename[0]   = '\0';
                 settings->allow_poweroff_locked   = 0;
@@ -639,7 +639,7 @@ void desktop_settings_load(DesktopSettings* settings) {
     if(!success) {
         FURI_LOG_W(TAG, "Failed to load file, using defaults");
         memset(settings, 0, sizeof(DesktopSettings));
-        settings->menu_theme = MenuThemeFox;
+        settings->menu_theme = MenuThemeValkyrie;
         settings->lock_show_statusbar = 1;
         settings->lock_unlock_prompt = 1;
         settings->statusbar_show_icons  = 1;
@@ -647,7 +647,7 @@ void desktop_settings_load(DesktopSettings* settings) {
         settings->alarm_beep_enabled    = 1;
         settings->alarm_vibrate_enabled = 1;
 
-        const char ffv_path[] = "/ext/apps/Fox/ffb.fap";
+        const char ffv_path[] = "/ext/apps/Valkyrie/ffb.fap";
         strlcpy(settings->favorite_apps[FavoriteAppLeftShort].name_or_path,
                 ffv_path, sizeof(settings->favorite_apps[0].name_or_path));
         strlcpy(settings->favorite_apps[FavoriteAppLeftLong].name_or_path,

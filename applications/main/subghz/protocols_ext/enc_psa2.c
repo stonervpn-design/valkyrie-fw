@@ -1,4 +1,4 @@
-/* enc_psa2.fal : SD encoder for psa2 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_psa2.fal : SD encoder for psa2 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_psa2_alloc enc_psa2__subghz_protocol_encoder_psa2_alloc
 #define subghz_protocol_encoder_psa2_deserialize enc_psa2__subghz_protocol_encoder_psa2_deserialize
@@ -290,7 +290,7 @@ void subghz_protocol_encoder_psa2_free(void* context) {
 
 SubGhzProtocolStatus subghz_protocol_encoder_psa2_deserialize(
     void* context, FlipperFormat* ff) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(ff);
         bool _ff_match = flipper_format_read_string(ff, "Protocol", _ff_proto) &&

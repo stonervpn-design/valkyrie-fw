@@ -481,7 +481,7 @@ static int16_t
 void subghz_protocol_decoder_fiat_marelli_get_string(void* context, FuriString* output) {
     furi_check(context);
     SubGhzProtocolDecoderFiatMarelli* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): the epoch-0 dictionary check uses the
+    // Detect/decode split (Valkyrie2.0 v2.1): the epoch-0 dictionary check uses the
     // Fiat V1 cipher (not exported), so it stays internal, same condition and
     // caching as before; nothing it computes is displayed.
     if(instance->bit_count >= 104 && !instance->hitag2_checked &&

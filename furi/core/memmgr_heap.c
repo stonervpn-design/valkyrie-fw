@@ -126,109 +126,109 @@ DICT_DEF2(
 static MemmgrHeapThreadDict_t memmgr_heap_thread_dict = {0};
 static volatile uint32_t memmgr_heap_thread_trace_depth = 0;
 
-/* ===== FOX_HI_TRACE (DIAGNOSTIC -- REMOVE BEFORE RELEASE) ====================
- * Records every allocation whose user pointer lands at/above FOX_HI_TRACE_ADDR
+/* ===== VALKYRIE_HI_TRACE (DIAGNOSTIC -- REMOVE BEFORE RELEASE) ====================
+ * Records every allocation whose user pointer lands at/above VALKYRIE_HI_TRACE_ADDR
  * (thread that made it + size + tick) and drops it again on free, so the table
  * holds only the SURVIVORS living high in the heap. Dumped in the fragmentation
  * map as "High-heap survivors" to name the owners of the first-boot stranded
  * comb and show WHEN each was born (boot vs the wizard/slideshow window). Pure
  * observability: static storage, no heap use, runs under the existing trace
  * depth guard. Comment the #define to compile out. */
-/* #define FOX_HI_TRACE 1 */ /* stripped for release: reclaims ~12KB .bss */
-#ifdef FOX_HI_TRACE
-#define FOX_HI_TRACE_ADDR 0x20020000u /* raised: chase mid-heap app-use strands, not boot band */
-#define FOX_HI_TRACE_MAX  192
+/* #define VALKYRIE_HI_TRACE 1 */ /* stripped for release: reclaims ~12KB .bss */
+#ifdef VALKYRIE_HI_TRACE
+#define VALKYRIE_HI_TRACE_ADDR 0x20020000u /* raised: chase mid-heap app-use strands, not boot band */
+#define VALKYRIE_HI_TRACE_MAX  192
 typedef struct {
     uint32_t addr; /* user pointer; 0 = empty slot */
     uint32_t size;
     uint32_t tick;
     uint32_t caller; /* return addr of the malloc caller (addr2line this) */
     char thread[16];
-} FoxHiEntry;
-static FoxHiEntry fox_hi_tbl[FOX_HI_TRACE_MAX];
-static uint32_t fox_hi_dropped = 0;
+} ValkyrieHiEntry;
+static ValkyrieHiEntry valkyrie_hi_tbl[VALKYRIE_HI_TRACE_MAX];
+static uint32_t valkyrie_hi_dropped = 0;
 
-static void fox_hi_record(void* pointer, size_t size, void* caller) {
+static void valkyrie_hi_record(void* pointer, size_t size, void* caller) {
     uint32_t a = (uint32_t)pointer;
-    if(a < FOX_HI_TRACE_ADDR) return;
-    for(uint32_t i = 0; i < FOX_HI_TRACE_MAX; i++) {
-        if(fox_hi_tbl[i].addr == 0) {
-            fox_hi_tbl[i].addr = a;
-            fox_hi_tbl[i].size = (uint32_t)size;
-            fox_hi_tbl[i].tick = (uint32_t)furi_get_tick();
-            fox_hi_tbl[i].caller = (uint32_t)caller;
+    if(a < VALKYRIE_HI_TRACE_ADDR) return;
+    for(uint32_t i = 0; i < VALKYRIE_HI_TRACE_MAX; i++) {
+        if(valkyrie_hi_tbl[i].addr == 0) {
+            valkyrie_hi_tbl[i].addr = a;
+            valkyrie_hi_tbl[i].size = (uint32_t)size;
+            valkyrie_hi_tbl[i].tick = (uint32_t)furi_get_tick();
+            valkyrie_hi_tbl[i].caller = (uint32_t)caller;
             const char* nm = furi_thread_get_name(furi_thread_get_current_id());
             uint32_t k = 0;
             if(nm != NULL) {
-                for(; nm[k] != '\0' && k < sizeof(fox_hi_tbl[i].thread) - 1; k++) {
-                    fox_hi_tbl[i].thread[k] = nm[k];
+                for(; nm[k] != '\0' && k < sizeof(valkyrie_hi_tbl[i].thread) - 1; k++) {
+                    valkyrie_hi_tbl[i].thread[k] = nm[k];
                 }
             }
-            fox_hi_tbl[i].thread[k] = '\0';
+            valkyrie_hi_tbl[i].thread[k] = '\0';
             return;
         }
     }
-    fox_hi_dropped++;
+    valkyrie_hi_dropped++;
 }
 
-static void fox_hi_forget(void* pointer) {
+static void valkyrie_hi_forget(void* pointer) {
     uint32_t a = (uint32_t)pointer;
-    if(a < FOX_HI_TRACE_ADDR) return;
-    for(uint32_t i = 0; i < FOX_HI_TRACE_MAX; i++) {
-        if(fox_hi_tbl[i].addr == a) {
-            fox_hi_tbl[i].addr = 0;
+    if(a < VALKYRIE_HI_TRACE_ADDR) return;
+    for(uint32_t i = 0; i < VALKYRIE_HI_TRACE_MAX; i++) {
+        if(valkyrie_hi_tbl[i].addr == a) {
+            valkyrie_hi_tbl[i].addr = 0;
             return;
         }
     }
 }
 
-/* Append-only log of allocations >= FOX_HI_TRACE_ADDR made during the boot
+/* Append-only log of allocations >= VALKYRIE_HI_TRACE_ADDR made during the boot
  * window, NEVER removed on free. Entries here that are NOT live survivors are
  * the TRANSIENTS that churned the high band during boot -- e.g. the first-boot-
  * only allocation that pushes desktop's permanent blocks high. addr2line the
  * caller to name them. */
-#define FOX_BOOT_WINDOW 6000u
-#define FOX_BOOT_BIG    2048u /* also capture big allocs (the spike buffer), any address */
-#define FOX_BOOT_MAX    192
+#define VALKYRIE_BOOT_WINDOW 6000u
+#define VALKYRIE_BOOT_BIG    2048u /* also capture big allocs (the spike buffer), any address */
+#define VALKYRIE_BOOT_MAX    192
 typedef struct {
     uint32_t addr;
     uint32_t size;
     uint32_t tick;
     uint32_t caller;
     char thread[16];
-} FoxBootEntry;
-static FoxBootEntry fox_boot_tbl[FOX_BOOT_MAX];
-static uint32_t fox_boot_count = 0;
-static uint32_t fox_boot_dropped = 0;
+} ValkyrieBootEntry;
+static ValkyrieBootEntry valkyrie_boot_tbl[VALKYRIE_BOOT_MAX];
+static uint32_t valkyrie_boot_count = 0;
+static uint32_t valkyrie_boot_dropped = 0;
 
-static void fox_boot_record(void* pointer, size_t size, void* caller) {
+static void valkyrie_boot_record(void* pointer, size_t size, void* caller) {
     uint32_t a = (uint32_t)pointer;
     /* Record high-address allocs (footprint growth) OR any big alloc (a spike
      * buffer, which may land LOW and push everything above it up, then free).
      * The first-boot RAM spike that strands the permanent blocks can be either
      * shape, so catch both. */
-    if(a < FOX_HI_TRACE_ADDR && size < FOX_BOOT_BIG) return;
+    if(a < VALKYRIE_HI_TRACE_ADDR && size < VALKYRIE_BOOT_BIG) return;
     uint32_t t = (uint32_t)furi_get_tick();
-    if(t >= FOX_BOOT_WINDOW) return;
-    if(fox_boot_count >= FOX_BOOT_MAX) {
-        fox_boot_dropped++;
+    if(t >= VALKYRIE_BOOT_WINDOW) return;
+    if(valkyrie_boot_count >= VALKYRIE_BOOT_MAX) {
+        valkyrie_boot_dropped++;
         return;
     }
-    uint32_t i = fox_boot_count++;
-    fox_boot_tbl[i].addr = a;
-    fox_boot_tbl[i].size = (uint32_t)size;
-    fox_boot_tbl[i].tick = t;
-    fox_boot_tbl[i].caller = (uint32_t)caller;
+    uint32_t i = valkyrie_boot_count++;
+    valkyrie_boot_tbl[i].addr = a;
+    valkyrie_boot_tbl[i].size = (uint32_t)size;
+    valkyrie_boot_tbl[i].tick = t;
+    valkyrie_boot_tbl[i].caller = (uint32_t)caller;
     const char* nm = furi_thread_get_name(furi_thread_get_current_id());
     uint32_t k = 0;
     if(nm != NULL) {
-        for(; nm[k] != '\0' && k < sizeof(fox_boot_tbl[i].thread) - 1; k++) {
-            fox_boot_tbl[i].thread[k] = nm[k];
+        for(; nm[k] != '\0' && k < sizeof(valkyrie_boot_tbl[i].thread) - 1; k++) {
+            valkyrie_boot_tbl[i].thread[k] = nm[k];
         }
     }
-    fox_boot_tbl[i].thread[k] = '\0';
+    valkyrie_boot_tbl[i].thread[k] = '\0';
 }
-#endif /* FOX_HI_TRACE */
+#endif /* VALKYRIE_HI_TRACE */
 
 void memmgr_heap_init(void) {
     MemmgrHeapThreadDict_init(memmgr_heap_thread_dict);
@@ -295,9 +295,9 @@ static inline void traceMALLOC(void* pointer, size_t size, void* caller) {
     FuriThreadId thread_id = furi_thread_get_current_id();
     if(thread_id && memmgr_heap_thread_trace_depth == 0) {
         memmgr_heap_thread_trace_depth++;
-#ifdef FOX_HI_TRACE
-        fox_hi_record(pointer, size, caller);
-        fox_boot_record(pointer, size, caller);
+#ifdef VALKYRIE_HI_TRACE
+        valkyrie_hi_record(pointer, size, caller);
+        valkyrie_boot_record(pointer, size, caller);
 #else
         (void)caller;
 #endif
@@ -316,8 +316,8 @@ static inline void traceFREE(void* pointer, size_t size) {
     FuriThreadId thread_id = furi_thread_get_current_id();
     if(thread_id && memmgr_heap_thread_trace_depth == 0) {
         memmgr_heap_thread_trace_depth++;
-#ifdef FOX_HI_TRACE
-        fox_hi_forget(pointer);
+#ifdef VALKYRIE_HI_TRACE
+        valkyrie_hi_forget(pointer);
 #endif
         MemmgrHeapAllocDict_t* alloc_dict =
             MemmgrHeapThreadDict_get(memmgr_heap_thread_dict, (uint32_t)thread_id);
@@ -504,7 +504,7 @@ void memmgr_heap_write_fragmentation_map(
     uint32_t uptime_s = (freq > 0) ? (tick / freq) : 0;
 
     /* ---- Header + summary ---- */
-    written = snprintf(line, sizeof(line), "==== FoxFW Heap Fragmentation Map ====\n");
+    written = snprintf(line, sizeof(line), "==== Valkyrie Heap Fragmentation Map ====\n");
     memmgr_heap_map_emit(write_callback, write_context, line, written);
 
     written = snprintf(
@@ -949,9 +949,9 @@ void memmgr_heap_write_fragmentation_map(
         memmgr_heap_map_emit(write_callback, write_context, line, written);
     }
 
-#ifdef FOX_HI_TRACE
+#ifdef VALKYRIE_HI_TRACE
     {
-        /* Bump the trace depth so traceMALLOC/traceFREE skip fox_hi_record/forget
+        /* Bump the trace depth so traceMALLOC/traceFREE skip valkyrie_hi_record/forget
          * while we read the table -- a stable snapshot without suspending the
          * scheduler (file I/O must be able to run here). */
         memmgr_heap_thread_trace_depth++;
@@ -959,7 +959,7 @@ void memmgr_heap_write_fragmentation_map(
             line,
             sizeof(line),
             "\n--- High-heap survivors (>= 0x%08lx, DIAGNOSTIC) ---\n",
-            (unsigned long)FOX_HI_TRACE_ADDR);
+            (unsigned long)VALKYRIE_HI_TRACE_ADDR);
         memmgr_heap_map_emit(write_callback, write_context, line, written);
         written = snprintf(
             line,
@@ -971,28 +971,28 @@ void memmgr_heap_write_fragmentation_map(
         size_t hi_total = 0;
         uint32_t last_addr = 0; /* address-sorted selection emit (addrs are unique) */
         for(;;) {
-            uint32_t best_i = FOX_HI_TRACE_MAX;
+            uint32_t best_i = VALKYRIE_HI_TRACE_MAX;
             uint32_t best_addr = 0xFFFFFFFFu;
-            for(uint32_t i = 0; i < FOX_HI_TRACE_MAX; i++) {
-                uint32_t a = fox_hi_tbl[i].addr;
+            for(uint32_t i = 0; i < VALKYRIE_HI_TRACE_MAX; i++) {
+                uint32_t a = valkyrie_hi_tbl[i].addr;
                 if(a != 0 && a > last_addr && a < best_addr) {
                     best_addr = a;
                     best_i = i;
                 }
             }
-            if(best_i == FOX_HI_TRACE_MAX) break;
+            if(best_i == VALKYRIE_HI_TRACE_MAX) break;
             last_addr = best_addr;
-            hi_total += fox_hi_tbl[best_i].size;
+            hi_total += valkyrie_hi_tbl[best_i].size;
             shown++;
             written = snprintf(
                 line,
                 sizeof(line),
                 "0x%08lx  %8lu bytes  tick %8lu  caller 0x%08lx  %s\n",
-                (unsigned long)fox_hi_tbl[best_i].addr,
-                (unsigned long)fox_hi_tbl[best_i].size,
-                (unsigned long)fox_hi_tbl[best_i].tick,
-                (unsigned long)fox_hi_tbl[best_i].caller,
-                fox_hi_tbl[best_i].thread[0] ? fox_hi_tbl[best_i].thread : "<unnamed>");
+                (unsigned long)valkyrie_hi_tbl[best_i].addr,
+                (unsigned long)valkyrie_hi_tbl[best_i].size,
+                (unsigned long)valkyrie_hi_tbl[best_i].tick,
+                (unsigned long)valkyrie_hi_tbl[best_i].caller,
+                valkyrie_hi_tbl[best_i].thread[0] ? valkyrie_hi_tbl[best_i].thread : "<unnamed>");
             memmgr_heap_map_emit(write_callback, write_context, line, written);
         }
         written = snprintf(
@@ -1001,16 +1001,16 @@ void memmgr_heap_write_fragmentation_map(
             "High-heap survivors: %lu blocks, %zu bytes total%s\n",
             (unsigned long)shown,
             hi_total,
-            fox_hi_dropped ? " (table overflowed; some missed)" : "");
+            valkyrie_hi_dropped ? " (table overflowed; some missed)" : "");
         memmgr_heap_map_emit(write_callback, write_context, line, written);
 
         written = snprintf(
             line,
             sizeof(line),
             "\n--- Boot-window allocs (>= 0x%08lx OR >= %lu B, tick < %lu, DIAGNOSTIC) ---\n",
-            (unsigned long)FOX_HI_TRACE_ADDR,
-            (unsigned long)FOX_BOOT_BIG,
-            (unsigned long)FOX_BOOT_WINDOW);
+            (unsigned long)VALKYRIE_HI_TRACE_ADDR,
+            (unsigned long)VALKYRIE_BOOT_BIG,
+            (unsigned long)VALKYRIE_BOOT_WINDOW);
         memmgr_heap_map_emit(write_callback, write_context, line, written);
         written = snprintf(
             line,
@@ -1018,28 +1018,28 @@ void memmgr_heap_write_fragmentation_map(
             "Allocated high during boot; an entry NOT in the survivors above was freed =\n"
             "a transient that pushed the permanent blocks high. addr2line the caller.\n");
         memmgr_heap_map_emit(write_callback, write_context, line, written);
-        for(uint32_t i = 0; i < fox_boot_count; i++) {
+        for(uint32_t i = 0; i < valkyrie_boot_count; i++) {
             written = snprintf(
                 line,
                 sizeof(line),
                 "0x%08lx  %8lu bytes  tick %8lu  caller 0x%08lx  %s\n",
-                (unsigned long)fox_boot_tbl[i].addr,
-                (unsigned long)fox_boot_tbl[i].size,
-                (unsigned long)fox_boot_tbl[i].tick,
-                (unsigned long)fox_boot_tbl[i].caller,
-                fox_boot_tbl[i].thread[0] ? fox_boot_tbl[i].thread : "<unnamed>");
+                (unsigned long)valkyrie_boot_tbl[i].addr,
+                (unsigned long)valkyrie_boot_tbl[i].size,
+                (unsigned long)valkyrie_boot_tbl[i].tick,
+                (unsigned long)valkyrie_boot_tbl[i].caller,
+                valkyrie_boot_tbl[i].thread[0] ? valkyrie_boot_tbl[i].thread : "<unnamed>");
             memmgr_heap_map_emit(write_callback, write_context, line, written);
         }
         written = snprintf(
             line,
             sizeof(line),
             "Boot-window high allocs: %lu recorded%s\n",
-            (unsigned long)fox_boot_count,
-            fox_boot_dropped ? " (table overflowed; some missed)" : "");
+            (unsigned long)valkyrie_boot_count,
+            valkyrie_boot_dropped ? " (table overflowed; some missed)" : "");
         memmgr_heap_map_emit(write_callback, write_context, line, written);
         memmgr_heap_thread_trace_depth--;
     }
-#endif /* FOX_HI_TRACE */
+#endif /* VALKYRIE_HI_TRACE */
 }
 
 void* pvPortMalloc(size_t xWantedSize) {

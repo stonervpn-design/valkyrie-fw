@@ -2,7 +2,7 @@
  * fires, the shared wrapper (lib common.c) dispatches by protocol name and this
  * loader pulls JUST that protocol's decode_<x>.fal from the SD, runs its get_string,
  * and caches it. One .fal resident at a time (small LRU). No SD / missing plugin ->
- * libsubghz writes a slim raw fallback. FoxFW2.0 2026-10-21 full split. */
+ * libsubghz writes a slim raw fallback. Valkyrie2.0 2026-10-21 full split. */
 
 #include "subghz_decode_plugin_loader.h"
 #include "../protocols_ext/subghz_decode_plugin_desc.h"

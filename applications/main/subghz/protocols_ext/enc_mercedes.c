@@ -1,4 +1,4 @@
-/* enc_mercedes.fal : SD encoder for mercedes (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_mercedes.fal : SD encoder for mercedes (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_free enc_mercedes__subghz_protocol_encoder_common_free
 #define subghz_protocol_encoder_common_yield enc_mercedes__subghz_protocol_encoder_common_yield

@@ -1,4 +1,4 @@
-/* enc_bmw_cas4.fal : SD encoder for bmw_cas4 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_bmw_cas4.fal : SD encoder for bmw_cas4 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_bmw_cas4 enc_bmw_cas4__subghz_protocol_bmw_cas4
 #define subghz_protocol_encoder_bmw_cas4_alloc enc_bmw_cas4__subghz_protocol_encoder_bmw_cas4_alloc

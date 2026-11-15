@@ -11,7 +11,7 @@
  * protocols_common.c. Those are a SEPARATE lineage with DIFFERENT behaviour
  * (e.g. pp_serialize_fields there uses write-with-error-check; the version here
  * uses update-or-insert). Do not merge the two without on-hardware testing.
- * FoxFW2.0 2026-10-21
+ * Valkyrie2.0 2026-10-21
  */
 #include <furi.h>
 #include <lib/subghz/types.h>

@@ -4,7 +4,7 @@ App(
     apptype=FlipperAppType.METAPACKAGE,
     provides=[
         "desktop_settings",
-        "fox_setup",
+        "valkyrie_setup",
         "system_settings",
         "clock_settings",
         "input_settings",

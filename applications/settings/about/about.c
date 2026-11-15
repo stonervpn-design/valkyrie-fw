@@ -72,7 +72,7 @@ static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage*
     return result;
 }
 
-static DialogMessageButton foxfw_info_screen(DialogsApp* dialogs, DialogMessage* message) {
+static DialogMessageButton valkyrie_info_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
     const char* screen_header = "Valkyrie Firmware v2.0\n";
@@ -88,7 +88,7 @@ static DialogMessageButton foxfw_info_screen(DialogsApp* dialogs, DialogMessage*
     return result;
 }
 
-static DialogMessageButton foxfw_info_screen2(DialogsApp* dialogs, DialogMessage* message) {
+static DialogMessageButton valkyrie_info_screen2(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
     const char* screen_header = "Developer Info\n";
@@ -104,7 +104,7 @@ static DialogMessageButton foxfw_info_screen2(DialogsApp* dialogs, DialogMessage
     return result;
 }
 
-static DialogMessageButton foxfw_info_screen3(DialogsApp* dialogs, DialogMessage* message) {
+static DialogMessageButton valkyrie_info_screen3(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
 
     const char* screen_header = "        Special Thanks\n";
@@ -121,7 +121,7 @@ static DialogMessageButton foxfw_info_screen3(DialogsApp* dialogs, DialogMessage
 
 }
 
-static DialogMessageButton foxfw_info_screen4(DialogsApp* dialogs, DialogMessage* message) {
+static DialogMessageButton valkyrie_info_screen4(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
 
     const char* screen_header = " Friends of Valkyrie Team\n";
@@ -137,7 +137,7 @@ static DialogMessageButton foxfw_info_screen4(DialogsApp* dialogs, DialogMessage
 
 }
 
-static DialogMessageButton foxfw_info_screen5(DialogsApp* dialogs, DialogMessage* message) {
+static DialogMessageButton valkyrie_info_screen5(DialogsApp* dialogs, DialogMessage* message) {
      DialogMessageButton result;
 
     const char* screen_header = "      TO MY LOVE\n";
@@ -225,11 +225,11 @@ static DialogMessageButton fw_version_screen(DialogsApp* dialogs, DialogMessage*
 }
 
 const AboutDialogScreen about_screens[] = {
-    foxfw_info_screen,
-    foxfw_info_screen2,
-    foxfw_info_screen3,
-    foxfw_info_screen4,
-    foxfw_info_screen5,
+    valkyrie_info_screen,
+    valkyrie_info_screen2,
+    valkyrie_info_screen3,
+    valkyrie_info_screen4,
+    valkyrie_info_screen5,
     product_screen,
     compliance_screen,
     address_screen,

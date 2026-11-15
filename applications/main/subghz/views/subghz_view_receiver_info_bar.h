@@ -2,10 +2,10 @@
 
 #include <gui/view.h>
 
-/* #15: Fox-style selectable button bar for the SubGHz Receiver-Info screen.
+/* #15: Valkyrie-style selectable button bar for the SubGHz Receiver-Info screen.
  * Up to 3 rounded-pill buttons along the bottom; Left/Right move a cursor,
  * OK triggers the selected button (press/hold for the Send button). Replaces
- * the stock widget button row when the Fox theme is active. */
+ * the stock widget button row when the Valkyrie theme is active. */
 
 #define SUBGHZ_RIB_MAX_BTN 3
 

@@ -1,4 +1,4 @@
-/* enc_phoenix_v2.fal : SD encoder for phoenix_v2 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_phoenix_v2.fal : SD encoder for phoenix_v2 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_alloc enc_phoenix_v2__subghz_protocol_encoder_common_alloc
 #define subghz_protocol_encoder_common_free enc_phoenix_v2__subghz_protocol_encoder_common_free

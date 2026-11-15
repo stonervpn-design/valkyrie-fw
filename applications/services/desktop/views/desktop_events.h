@@ -47,7 +47,7 @@ typedef enum {
     DesktopGlobalApiUnlock,
     DesktopGlobalSaveSettings,
     DesktopGlobalReloadSettings,
-    DesktopGlobalFoxSetupLaunch,
+    DesktopGlobalValkyrieSetupLaunch,
     DesktopGlobalSdCardRemoved,
     DesktopGlobalSdCardMounted,
     DesktopGlobalBannerTick,

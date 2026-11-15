@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Generates / updates directory.json — a ufbt-compatible SDK index for
-FoxFW2.0, published into the separate `fox-web` repo and served from GitHub
-Pages at https://foxfw.github.io/fox-web/directory.json
+Valkyrie2.0, published into the separate `valkyrie-web` repo and served from GitHub
+Pages at https://valkyrie.github.io/valkyrie-web/directory.json
 
 Schema matches the official Flipper indexer exactly (same one Momentum,
 Unleashed, etc. use), so it works as a drop-in --index-url / sdk-index-url
@@ -36,11 +36,11 @@ Usage (called from CI after `./fbt updater_package`):
         --dist-dir dist/f7 \\
         --version 2.0.0 \\
         --changelog "What's new..." \\
-        --repo foxfw/flipperzero-firmware \\
+        --repo valkyrie/flipperzero-firmware \\
         --tag v2.0.0 \\
         --channel-id release \\
         --channel-title "Stable Release Channel" \\
-        --index-path fox-web-checkout/directory.json \\
+        --index-path valkyrie-web-checkout/directory.json \\
         --keep 5
 """
 import argparse
@@ -145,11 +145,11 @@ def main():
     ap.add_argument("--dist-dir", required=True, help="e.g. dist/f7 — output of ./fbt updater_package")
     ap.add_argument("--version", required=True, help="Version string, e.g. 2.0.0 or a commit hash")
     ap.add_argument("--changelog", default="", help="Changelog text for this version")
-    ap.add_argument("--repo", required=True, help="owner/repo the release assets live in, e.g. foxfw/flipperzero-firmware")
+    ap.add_argument("--repo", required=True, help="owner/repo the release assets live in, e.g. valkyrie/flipperzero-firmware")
     ap.add_argument("--tag", required=True, help="Git tag the release assets were uploaded under")
     ap.add_argument("--channel-id", default="release")
     ap.add_argument("--channel-title", default="Stable Release Channel")
-    ap.add_argument("--channel-description", default="Stable FoxFW2.0 releases.")
+    ap.add_argument("--channel-description", default="Stable Valkyrie2.0 releases.")
     ap.add_argument("--index-path", default="sdk_index_output/directory.json")
     ap.add_argument("--keep", type=int, default=5, help="How many versions to retain per channel")
     args = ap.parse_args()

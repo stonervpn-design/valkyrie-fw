@@ -20,23 +20,23 @@
 #define SUBGHZ_RX_BURST_MIN_PAIRS 128u /* min pairs for a real burst */
 #define SUBGHZ_RX_RING_CAP 1024u /* 4KB ring (LevelDuration=4B). Was 4096=16KB; shrunk for RX RAM headroom (free-heap guard is 20KB). Tunable: raise if Unknown RAW misses long captures, lower to 512 if RAM still tight. */
 
-#define FOX_CC1101_EXT_STATUS_PATH EXT_PATH("subghz/.cc1101_ext_status")
+#define VALKYRIE_CC1101_EXT_STATUS_PATH EXT_PATH("subghz/.cc1101_ext_status")
 
-static void fox_cc1101_ext_status_write(bool connected) {
+static void valkyrie_cc1101_ext_status_write(bool connected) {
     Storage* storage = furi_record_open(RECORD_STORAGE);
     File* file = storage_file_alloc(storage);
-    if(storage_file_open(file, FOX_CC1101_EXT_STATUS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+    if(storage_file_open(file, VALKYRIE_CC1101_EXT_STATUS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
         char c = connected ? '1' : '0';
         storage_file_write(file, &c, 1);
         storage_file_close(file);
     } else {
-        FURI_LOG_W(TAG, "Couldn't write %s", FOX_CC1101_EXT_STATUS_PATH);
+        FURI_LOG_W(TAG, "Couldn't write %s", VALKYRIE_CC1101_EXT_STATUS_PATH);
     }
     storage_file_free(file);
     furi_record_close(RECORD_STORAGE);
 }
 
-/* FoxFW 2026-11-10: load recovered PSA type-0x36 seeds so the user's own
+/* Valkyrie 2026-11-10: load recovered PSA type-0x36 seeds so the user's own
  * remotes decode live over the air. File is whitespace/newline-separated
  * 32-bit hex seeds; '#' starts a comment. e.g.
  *     # my Peugeot
@@ -44,13 +44,13 @@ static void fox_cc1101_ext_status_write(bool connected) {
  *     1C935306
  * Recover seeds offline with keeloq-crack/psa_seed_crack or the on-device
  * Seed-BF scene (which also appends them in-session). */
-#define FOX_PSA_SEEDS_PATH EXT_PATH("subghz/assets/psa_seeds")
+#define VALKYRIE_PSA_SEEDS_PATH EXT_PATH("subghz/assets/psa_seeds")
 
 static void subghz_txrx_load_psa_seeds(void) {
     subghz_protocol_psa_known_seeds_clear();
     Storage* storage = furi_record_open(RECORD_STORAGE);
     File* file = storage_file_alloc(storage);
-    if(storage_file_open(file, FOX_PSA_SEEDS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+    if(storage_file_open(file, VALKYRIE_PSA_SEEDS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
         char buf[2048];
         size_t n = storage_file_read(file, buf, sizeof(buf) - 1);
         buf[n] = 0;
@@ -362,7 +362,7 @@ SubGhzTxRx* subghz_txrx_alloc(void) {
         instance->environment, SUBGHZ_NICE_FLOR_S_DIR_NAME);
     subghz_environment_set_protocol_registry(
         instance->environment, (void*)&subghz_protocol_registry);
-    subghz_txrx_load_psa_seeds(); /* FoxFW: known PSA seeds -> live type-0x36 decode */
+    subghz_txrx_load_psa_seeds(); /* Valkyrie: known PSA seeds -> live type-0x36 decode */
     instance->receiver = NULL;
     instance->receiver_modulation = 0;
     instance->receiver_exclude = 0;
@@ -1340,7 +1340,7 @@ SubGhzRadioDeviceType
         instance->radio_device = subghz_devices_get_by_name(SUBGHZ_DEVICE_CC1101_EXT_NAME);
         subghz_devices_begin(instance->radio_device);
         instance->radio_device_type = SubGhzRadioDeviceTypeExternalCC1101;
-        fox_cc1101_ext_status_write(true);
+        valkyrie_cc1101_ext_status_write(true);
     } else {
         subghz_txrx_radio_device_power_off(instance);
         if(instance->radio_device_type != SubGhzRadioDeviceTypeInternal) {
@@ -1350,7 +1350,7 @@ SubGhzRadioDeviceType
         instance->radio_device_type = SubGhzRadioDeviceTypeInternal;
         if(radio_device_type == SubGhzRadioDeviceTypeExternalCC1101) {
 
-            fox_cc1101_ext_status_write(false);
+            valkyrie_cc1101_ext_status_write(false);
         }
     }
 

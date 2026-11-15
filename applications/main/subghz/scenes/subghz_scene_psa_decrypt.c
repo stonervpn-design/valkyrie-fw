@@ -318,10 +318,10 @@ bool subghz_scene_psa_decrypt_on_event(void* context, SceneManagerEvent event) {
             } else if(!ctx->cancel) {
                 if(ctx->needs_bf) {
                     // On-device only scans a narrow window; the full 32-bit seed search needs the
-                    // phone. Tell the user to connect the FoxFW app rather than show raw BF params.
+                    // phone. Tell the user to connect the Valkyrie app rather than show raw BF params.
                     char fail_msg[128];
                     snprintf(fail_msg, sizeof(fail_msg),
-                        "No key in on-device\nwindow. Connect the\nFoxFW phone app for\nfull-seed crack.");
+                        "No key in on-device\nwindow. Connect the\nValkyrie phone app for\nfull-seed crack.");
                     subghz_view_psa_decrypt_set_result(
                         subghz->subghz_psa_decrypt, false, fail_msg);
                 } else {

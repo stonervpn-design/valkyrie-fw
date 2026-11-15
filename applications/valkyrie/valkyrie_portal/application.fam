@@ -1,0 +1,15 @@
+App(
+    appid="valkyrie_portal",
+    name="Valkyrie Portal",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    entry_point="valkyrie_portal_main",
+    stack_size=8 * 1024,
+    fap_category="Valkyrie/ESP32",
+    fap_version="0.1",
+    fap_author="Valkyrie",
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_file_assets="apps_data/valkyrie_portal",
+    fap_description="Valkyrie Portal - lead-capture captive portal via an ESP32 running Valkyrie ESP32 Firmware",
+)

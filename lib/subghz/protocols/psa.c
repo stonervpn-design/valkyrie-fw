@@ -469,7 +469,7 @@ static bool psa_direct_xor_decrypt(SubGhzProtocolDecoderPSA* instance, uint8_t* 
     return false;
 }
 
-/* ---- Known-seed table (FoxFW 2026-11-10) -------------------------------
+/* ---- Known-seed table (Valkyrie 2026-11-10) -------------------------------
  * A type-0x36 PSA frame can't be brute-forced during live RX (seed is a full
  * 32-bit value; a scan is seconds-to-minutes). But once a remote's seed is
  * recovered (offline via keeloq-crack/psa_seed_crack, or the on-device Seed-BF

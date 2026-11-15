@@ -107,8 +107,8 @@ struct Desktop {
     bool clock_lock_backlight_manually_off;
 
     FuriTimer* ram_watchdog_timer;
-    FuriTimer* fox_import_timer;
-    FuriTimer* fox_setup_timer;
+    FuriTimer* valkyrie_import_timer;
+    FuriTimer* valkyrie_setup_timer;
     bool ram_watchdog_tripped;
     bool ram_defrag_give_up;
 

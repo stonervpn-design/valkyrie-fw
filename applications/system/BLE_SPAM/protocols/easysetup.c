@@ -47,7 +47,7 @@ static const struct {
     {0x09, "Gold Watch4 40mm"},
     {0x0A, "French Watch4"},
     {0x0B, "French Watch4 Classic"},
-    {0x0C, "Fox Watch5 44mm"},
+    {0x0C, "Valkyrie Watch5 44mm"},
     {0x11, "Black Watch5 44mm"},
     {0x12, "Sapphire Watch5 44mm"},
     {0x13, "Purpleish Watch5 40mm"},

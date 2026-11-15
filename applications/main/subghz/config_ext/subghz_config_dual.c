@@ -1,4 +1,4 @@
-/* FoxFW2.0 config-externalization Stage 1 PoC (2026-10-31).
+/* Valkyrie2.0 config-externalization Stage 1 PoC (2026-10-31).
  * Dual-RX config scene as an on-demand .fal. Reaches SubGhz state ONLY through
  * SubGhzConfigHostApi; never includes subghz_i.h. The only firmware struct it
  * touches directly is the stable SubGhzLastSettings leaf (dual_* fields).

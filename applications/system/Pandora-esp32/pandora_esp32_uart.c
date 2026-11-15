@@ -4,9 +4,9 @@
 #include <string.h>
 
 #define UART_CH (FuriHalSerialIdUsart)
-/* Fox_ESP32_FW shares UART0 and boots its AT console at SERIAL_BAUD (115200),
+/* Valkyrie_ESP32_FW shares UART0 and boots its AT console at SERIAL_BAUD (115200),
  * so the Pandora bridge runs at the same baud (single-baud handshake). A future
- * throughput bump would parse Fox's "PANDORA ENTER <baud>" reply and re-init. */
+ * throughput bump would parse Valkyrie's "PANDORA ENTER <baud>" reply and re-init. */
 #define BAUDRATE (115200)
 
 /* Raw byte ring between the RX IRQ and the worker thread. Must hold at least a
@@ -212,9 +212,9 @@ PandoraEsp32Uart* pandora_esp32_uart_init(PandoraEsp32FrameCb cb, void* ctx) {
     furi_hal_serial_async_rx_start(
         uart->serial_handle, pandora_esp32_uart_on_irq_cb, uart, false);
 
-    /* Fox_ESP32_FW integration: Fox boots in its AT console on this shared UART.
-     * Send the "pandora" AT command (raw ASCII) so Fox hands UART0 over to the
-     * binary Pandora protocol. Fox's "PANDORA ENTER <baud>" ASCII reply is skipped
+    /* Valkyrie_ESP32_FW integration: Valkyrie boots in its AT console on this shared UART.
+     * Send the "pandora" AT command (raw ASCII) so Valkyrie hands UART0 over to the
+     * binary Pandora protocol. Valkyrie's "PANDORA ENTER <baud>" ASCII reply is skipped
      * harmlessly by the frame parser (ParseSync drops any non-0xA5 byte). */
     static const uint8_t enter_cmd[] = "pandora\n";
     furi_hal_serial_tx(uart->serial_handle, enter_cmd, sizeof(enter_cmd) - 1);

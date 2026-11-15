@@ -1,0 +1,26 @@
+App(
+    appid="valkyriedeflock",
+    name="Valkyrie DeFlock",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    entry_point="valkyriedeflock_app",
+    requires=[
+        "gui",
+        "notification",
+        "expansion",
+    ],
+    stack_size=4 * 1024,
+    fap_icon="images/valkyriedeflock_icon_10x10.png",
+    fap_category="Valkyrie/ESP32",
+    fap_description="Flock Safety / ALPR camera detector via Valkyrie_ESP32_FW",
+    fap_author="Based on FlipDeFlock by ReconGrunt, ported to Valkyrie protocol",
+    fap_version="1.0",
+    sources=[
+        "valkyriedeflock_app.c",
+        "valkyriedeflock_scan.c",
+        "wifi/esp_at.c",
+        "helpers/flock_db.c",
+        "helpers/flock_ble.c",
+        "helpers/oui_vendor.c",
+    ],
+)

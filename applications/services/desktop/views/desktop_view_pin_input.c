@@ -190,7 +190,7 @@ static void desktop_view_pin_input_draw(Canvas* canvas, void* context) {
     canvas_set_font(canvas, FontPrimary);
 
     if(model->locked_input) {
-        canvas_draw_icon(canvas, 2, 14, &I_fox_32x32);
+        canvas_draw_icon(canvas, 2, 14, &I_valkyrie_32x32);
         canvas_set_font(canvas, FontPrimary);
         canvas_draw_str(canvas, 38, 22, "LOCKED!");
         canvas_set_font(canvas, FontSecondary);

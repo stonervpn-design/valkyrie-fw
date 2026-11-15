@@ -17,11 +17,11 @@ View* desktop_settings_view_alarm_edit_get_view(DesktopSettingsViewAlarmEdit* in
 
 void desktop_settings_view_alarm_edit_set_alarm(
     DesktopSettingsViewAlarmEdit* instance,
-    const FoxAlarm* alarm);
+    const ValkyrieAlarm* alarm);
 
 void desktop_settings_view_alarm_edit_get_alarm(
     DesktopSettingsViewAlarmEdit* instance,
-    FoxAlarm* out);
+    ValkyrieAlarm* out);
 
 void desktop_settings_view_alarm_edit_set_delete_callback(
     DesktopSettingsViewAlarmEdit* instance,

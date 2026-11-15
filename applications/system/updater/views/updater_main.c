@@ -94,11 +94,11 @@ bool updater_main_input(InputEvent* event, void* context) {
     return true;
 }
 
-// Splits the version line into "FoxFW " (bold) and "(v2.0.4)" (not bold) so
+// Splits the version line into "Valkyrie " (bold) and "(v2.0.4)" (not bold) so
 // the caller can render each in a different font - the full line doesn't
 // fit on screen at all-bold width. Built from firmware.ver via
 // toolbox/version.h, so this never needs manual edits on release -
-// version_get_firmware_origin() is already correctly-cased ("FoxFW"),
+// version_get_firmware_origin() is already correctly-cased ("Valkyrie"),
 // version_get_version() returns the dist-suffixed tag (e.g. "valkyrie-v2.0.4");
 // strip the known "valkyrie-" prefix to isolate the bare version.
 static void updater_build_version_line(
@@ -185,7 +185,7 @@ static void updater_main_draw_callback(Canvas* canvas, void* _model) {
         canvas_draw_icon(canvas, 75, 55, &I_Pin_back_arrow_10x8);
     } else {
         canvas_draw_str_aligned(canvas, 55, 6, AlignLeft, AlignTop, "Installing");
-        // "FoxFW" and "(v2.0.4)" both centered on the same x as "Installing"
+        // "Valkyrie" and "(v2.0.4)" both centered on the same x as "Installing"
         // above - derived from its actual drawn position/width rather than
         // a second hardcoded x, so the three lines always share one center
         // even if "Installing" itself ever moves.
@@ -196,7 +196,7 @@ static void updater_main_draw_callback(Canvas* canvas, void* _model) {
         char tag_part[24] = {0};
         updater_build_version_line(origin_part, sizeof(origin_part), tag_part, sizeof(tag_part));
         // updater_build_version_line() appends a trailing space to
-        // origin_part for the old same-line "FoxFW (v2.0.4)" layout - strip
+        // origin_part for the old same-line "Valkyrie (v2.0.4)" layout - strip
         // it here, or it'd skew this centered, standalone line left.
         size_t origin_len = strlen(origin_part);
         if(origin_len > 0 && origin_part[origin_len - 1] == ' ') {

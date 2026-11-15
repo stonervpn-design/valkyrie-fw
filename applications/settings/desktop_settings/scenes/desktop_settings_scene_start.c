@@ -1,6 +1,6 @@
 #include <applications.h>
 #include <lib/toolbox/value_index.h>
-#include <gui/modules/fox_theme.h>
+#include <gui/modules/valkyrie_theme.h>
 #include <cli/cli_settings.h>
 #include <gpio_remap/gpio_remap_settings.h>
 
@@ -122,7 +122,7 @@ static void desktop_settings_scene_start_gpio_pins_changed(VariableItem* item) {
 static void desktop_settings_scene_start_notify_text_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, notify_text_text[index]);
-    fox_settings_set_notification_text(index);
+    valkyrie_settings_set_notification_text(index);
 }
 
 void desktop_settings_scene_start_on_enter(void* context) {
@@ -132,7 +132,7 @@ void desktop_settings_scene_start_on_enter(void* context) {
     uint8_t value_index;
 
     {
-        uint8_t ms_idx = fox_theme_get_style();
+        uint8_t ms_idx = valkyrie_theme_get_style();
         if(ms_idx > 4) ms_idx = 0;
         app->settings.menu_theme = ms_idx;
     }
@@ -151,7 +151,7 @@ void desktop_settings_scene_start_on_enter(void* context) {
         list, "Notification Text", NOTIFY_TEXT_COUNT,
         desktop_settings_scene_start_notify_text_changed, app);
     {
-        uint8_t ni = fox_settings_get_notification_text();
+        uint8_t ni = valkyrie_settings_get_notification_text();
         if(ni >= NOTIFY_TEXT_COUNT) ni = 0;
         variable_item_set_current_value_index(item, ni);
         variable_item_set_current_value_text(item, notify_text_text[ni]);
@@ -303,5 +303,5 @@ void desktop_settings_scene_start_on_exit(void* context) {
     DesktopSettingsApp* app = context;
     variable_item_list_reset(app->variable_item_list);
     desktop_settings_save(&app->settings);
-    fox_theme_set_style(app->settings.menu_theme);
+    valkyrie_theme_set_style(app->settings.menu_theme);
 }

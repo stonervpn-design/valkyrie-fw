@@ -1,0 +1,19 @@
+App(
+    appid="subghz_raw_edit",
+    name="SubGHz RAW Edit",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    entry_point="subghz_raw_edit_app",
+    requires=[
+        "gui",
+        "dialogs",
+        "storage",
+        "notification",
+    ],
+    stack_size=6 * 1024,
+    order=30,
+    fap_category="Sub-GHz",
+    fap_icon="icon.png",
+    fap_description="Waveform editor for SubGHz RAW captures (.sub files)",
+    fap_version=(1, 0),
+)

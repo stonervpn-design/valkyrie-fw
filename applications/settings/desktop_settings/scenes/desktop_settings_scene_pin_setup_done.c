@@ -29,7 +29,7 @@ void desktop_settings_scene_pin_setup_done_on_enter(void* context) {
 
     popup_set_context(app->popup, app);
     popup_set_callback(app->popup, pin_setup_done_popup_callback);
-    popup_set_icon(app->popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(app->popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(app->popup, "Saved!", 96, 10, AlignCenter, AlignTop);
     popup_set_text(
         app->popup,

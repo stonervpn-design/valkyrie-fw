@@ -1,4 +1,4 @@
-#include <gui/modules/fox_theme.h>
+#include <gui/modules/valkyrie_theme.h>
 
 #include "../desktop_settings_app.h"
 #include "desktop_settings_scene.h"
@@ -7,13 +7,13 @@ static void desktop_settings_scene_menu_style_changed(void* context, uint8_t sty
     DesktopSettingsApp* app = context;
     app->settings.menu_theme = style_index;
 
-    fox_theme_set_style(style_index);
+    valkyrie_theme_set_style(style_index);
 }
 
 void desktop_settings_scene_menu_style_on_enter(void* context) {
     DesktopSettingsApp* app = context;
 
-    uint8_t style_index = fox_theme_get_style();
+    uint8_t style_index = valkyrie_theme_get_style();
     if(style_index > 4) style_index = 0;
     app->settings.menu_theme = style_index;
 

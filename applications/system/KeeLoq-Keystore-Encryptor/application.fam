@@ -5,7 +5,7 @@ App(
     entry_point="keystore_encrypt_app",
     stack_size=8 * 1024,
     fap_category="Sub-GHz",
-    fap_author="Fox (based on Lechnio's KeeLoq Keystore Decryptor)",
+    fap_author="Valkyrie (based on Lechnio's KeeLoq Keystore Decryptor)",
     fap_weburl="https://github.com/Lechnio/KeeLoq-Keystore-Decryptor",
     fap_version="1.0",
     fap_icon="icon.png",

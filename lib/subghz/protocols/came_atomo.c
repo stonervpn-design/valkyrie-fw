@@ -354,7 +354,7 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_came_atomo_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderCameAtomo* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): Atomo decrypt (rainbow table) stays
+    // Detect/decode split (Valkyrie2.0 v2.1): Atomo decrypt (rainbow table) stays
     // internal; the SD plugin only formats.
     subghz_protocol_came_atomo_remote_controller(&instance->generic);
     const SubGhzDecodeInput input = {

@@ -12,7 +12,7 @@ WHY THIS EXISTS
 SubRatt is an external .fap that cannot link against core firmware's
 SubGhz protocol structs (none of the individual protocol symbols are
 exported in targets/f7/api_symbols.csv). So, like
-applications/fox/subghz_garage before it, SubRatt vendors private copies
+applications/valkyrie/subghz_garage before it, SubRatt vendors private copies
 of just the protocol logic it needs, in its own protocols/ folder, with
 its own SubGhzProtocolRegistry (protocols/protocol_items.c/.h) pointing
 at that private copy instead of core's registry.
@@ -447,7 +447,7 @@ def patch_subratt_protocols_c(protocol: dict, path: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--garage-protocols", required=True, type=Path,
-                     help="path to applications/fox/subghz_garage/protocols")
+                     help="path to applications/valkyrie/subghz_garage/protocols")
     ap.add_argument("--subratt-root", required=True, type=Path,
                      help="path to applications/main/subratt")
     ap.add_argument("--only", nargs="*", default=None,

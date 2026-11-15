@@ -1,4 +1,4 @@
-Filetype: FoxFW SubGhz Predefined
+Filetype: Valkyrie SubGhz Predefined
 Version: 1
 
 Count: 11

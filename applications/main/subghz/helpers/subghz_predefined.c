@@ -7,7 +7,7 @@
 
 #define SUBGHZ_PREDEFINED_FILE EXT_PATH("subghz/assets/predefined_db/predefined.txt")
 
-#define PREDEFINED_FILE_HEADER       "FoxFW SubGhz Predefined"
+#define PREDEFINED_FILE_HEADER       "Valkyrie SubGhz Predefined"
 #define PREDEFINED_FILE_VERSION      1
 #define PREDEFINED_FIELD_COUNT       "Count"
 #define PREDEFINED_FIELD_NAME        "Name"

@@ -1,4 +1,4 @@
-/* enc_came_atomo.fal : SD encoder for came_atomo (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_came_atomo.fal : SD encoder for came_atomo (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define atomo_decrypt enc_came_atomo__atomo_decrypt
 #define atomo_encrypt enc_came_atomo__atomo_encrypt
@@ -458,7 +458,7 @@ SubGhzProtocolStatus
             }
             flipper_format_rewind(flipper_format);
         }
-        { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+        { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
             FuriString* _ff_proto = furi_string_alloc();
             flipper_format_rewind(flipper_format);
             bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

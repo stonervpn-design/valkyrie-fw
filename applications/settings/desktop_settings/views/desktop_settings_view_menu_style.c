@@ -16,7 +16,7 @@
 static const uint8_t k_slot_y[ROWS_VISIBLE] = {2, 22, 42};
 
 static const char* const k_row_label[ROW_COUNT] =
-    {"Fox Theme", "Carousel", "Slider", "Tiny", "Classic"};
+    {"Valkyrie Theme", "Carousel", "Slider", "Tiny", "Classic"};
 static const uint8_t k_row_style_index[ROW_COUNT] = {1, 2, 3, 4, 0};
 
 typedef struct {

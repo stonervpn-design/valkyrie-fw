@@ -42,18 +42,18 @@ assetsenv.Install("${LIB_DIST_DIR}", assetslib)
 
 # Resources for SD card
 if assetsenv["IS_BASE_FIRMWARE"]:
-    fox_external_out_dir = assetsenv["ASSETS_WORK_DIR"].Dir("fox")
-    # External fox animations
-    fox_external = assetsenv.FoxExtBuilder(
-        fox_external_out_dir,
-        assetsenv["ASSETS_SRC_DIR"].Dir("fox"),
-        FOX_RES_TYPE="external",
+    valkyrie_external_out_dir = assetsenv["ASSETS_WORK_DIR"].Dir("valkyrie")
+    # External valkyrie animations
+    valkyrie_external = assetsenv.ValkyrieExtBuilder(
+        valkyrie_external_out_dir,
+        assetsenv["ASSETS_SRC_DIR"].Dir("valkyrie"),
+        VALKYRIE_RES_TYPE="external",
     )
     if assetsenv["FORCE"]:
-        assetsenv.AlwaysBuild(fox_external)
-    assetsenv.Alias("fox_ext", fox_external)
-    assetsenv.Clean(fox_external, fox_external_out_dir)
+        assetsenv.AlwaysBuild(valkyrie_external)
+    assetsenv.Alias("valkyrie_ext", valkyrie_external)
+    assetsenv.Clean(valkyrie_external, valkyrie_external_out_dir)
 
-    env.Replace(FOX_EXTERNAL_OUT_DIR=fox_external_out_dir)
+    env.Replace(VALKYRIE_EXTERNAL_OUT_DIR=valkyrie_external_out_dir)
 
 Return("assetslib")

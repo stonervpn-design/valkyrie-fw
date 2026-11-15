@@ -1,4 +1,4 @@
-/* SD encoder-plugin loader used by the transmitter - FoxFW2.0 v2.1. See encode_plugin.h.
+/* SD encoder-plugin loader used by the transmitter - Valkyrie2.0 v2.1. See encode_plugin.h.
  * Load-per-transmitter (no persistent cache): no heap is held once TX ends, which
  * matters on a device that has hit OOM before. Plugins are small, so load is quick. */
 #include "encode_plugin.h"

@@ -1,0 +1,15 @@
+App(
+    appid="valkyrie_import_settings",
+    name="Import Companion Settings",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="valkyrie_import_settings_app",
+    requires=[
+        "gui",
+        "desktop",
+    ],
+    stack_size=4 * 1024,
+    fap_category="System",
+    fap_author="Valkyrie",
+    fap_version="1.0",
+    fap_description="Applies Valkyrie settings pushed from the Valkyrie companion app over BLE/USB (flag-launched by Desktop).",
+)

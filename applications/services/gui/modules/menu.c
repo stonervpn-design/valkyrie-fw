@@ -9,7 +9,7 @@
 #include <m-array.h>
 #include <string.h>
 #include "../../desktop/desktop_settings.h"
-#include "fox_theme.h"
+#include "valkyrie_theme.h"
 
 struct Menu {
     View* view;
@@ -34,12 +34,12 @@ typedef struct {
     size_t scroll_counter;
 } MenuModel;
 
-#define FOX_CELL_W   40
-#define FOX_CELL_H   30
-#define FOX_CELL_GAP  3
-#define FOX_COLS      3
-#define FOX_ROWS      2
-#define FOX_VISIBLE  (FOX_COLS * FOX_ROWS)
+#define VALKYRIE_CELL_W   40
+#define VALKYRIE_CELL_H   30
+#define VALKYRIE_CELL_GAP  3
+#define VALKYRIE_COLS      3
+#define VALKYRIE_ROWS      2
+#define VALKYRIE_VISIBLE  (VALKYRIE_COLS * VALKYRIE_ROWS)
 
 #define TINY_CELL_W    24
 #define TINY_CELL_H    16
@@ -55,16 +55,16 @@ static void menu_process_left(Menu* menu);
 static void menu_process_right(Menu* menu);
 static void menu_process_ok(Menu* menu);
 
-static size_t fox_shift(size_t position, size_t count) {
-    if(count <= FOX_VISIBLE) return 0;
-    size_t col = position / FOX_ROWS;
+static size_t valkyrie_shift(size_t position, size_t count) {
+    if(count <= VALKYRIE_VISIBLE) return 0;
+    size_t col = position / VALKYRIE_ROWS;
     if(col < 1) return 0;
-    size_t last_col = (count - 1) / FOX_ROWS;
+    size_t last_col = (count - 1) / VALKYRIE_ROWS;
     if(col + 1 >= last_col) {
-        size_t start_col = (last_col + 1 > FOX_COLS) ? last_col + 1 - FOX_COLS : 0;
-        return start_col * FOX_ROWS;
+        size_t start_col = (last_col + 1 > VALKYRIE_COLS) ? last_col + 1 - VALKYRIE_COLS : 0;
+        return start_col * VALKYRIE_ROWS;
     }
-    return (col - 1) * FOX_ROWS;
+    return (col - 1) * VALKYRIE_ROWS;
 }
 
 static size_t tiny_shift(size_t position, size_t count) {
@@ -85,15 +85,15 @@ static size_t tiny_last_row_in_col(size_t col, size_t count) {
     return rows_here - 1;
 }
 
-/* Max visible characters for a label in the Fox theme's small boxes. Other
+/* Max visible characters for a label in the Valkyrie theme's small boxes. Other
  * themes draw item->label in full (they don't call this helper), so this cap
- * applies ONLY to the Fox theme. "Sub-GHz" (7) is a protected default that must
+ * applies ONLY to the Valkyrie theme. "Sub-GHz" (7) is a protected default that must
  * fit, so 7 is the proven box width. */
-#define FOX_LABEL_MAX 7
+#define VALKYRIE_LABEL_MAX 7
 
 static uint8_t s_menu_theme = 1;
 
-static const char* menu_fox_label(const char* label) {
+static const char* menu_valkyrie_label(const char* label) {
     if(!label) return label;
     if(s_menu_theme != 1) return label;
     if(strcmp(label, "Sub-GHz") == 0)             return "SubGhz";
@@ -102,12 +102,12 @@ static const char* menu_fox_label(const char* label) {
     if(strcmp(label, "Sub-GHz Bruteforcer") == 0) return "S-Brute";
     if(strcmp(label, "Infrared") == 0)            return "IR";
     /* Hard-cap anything longer than the box (renamed / user-added / unmapped
-     * long names) so it can't spill. Static scratch is safe: the Fox-theme draw
+     * long names) so it can't spill. Static scratch is safe: the Valkyrie-theme draw
      * paths consume the returned string synchronously before the next call. */
-    if(strlen(label) > FOX_LABEL_MAX) {
-        static char buf[FOX_LABEL_MAX + 1];
-        memcpy(buf, label, FOX_LABEL_MAX);
-        buf[FOX_LABEL_MAX] = '\0';
+    if(strlen(label) > VALKYRIE_LABEL_MAX) {
+        static char buf[VALKYRIE_LABEL_MAX + 1];
+        memcpy(buf, label, VALKYRIE_LABEL_MAX);
+        buf[VALKYRIE_LABEL_MAX] = '\0';
         return buf;
     }
     return label;
@@ -142,27 +142,27 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         return;
     }
 
-    uint8_t theme = fox_theme_get_style();
+    uint8_t theme = valkyrie_theme_get_style();
     s_menu_theme = theme;
 
     model->cached_theme = theme;
 
     if(theme == 1) {
-            size_t shift = fox_shift(position, items_count);
+            size_t shift = valkyrie_shift(position, items_count);
 
-        for(uint8_t cell = 0; cell < FOX_VISIBLE; cell++) {
+        for(uint8_t cell = 0; cell < VALKYRIE_VISIBLE; cell++) {
             size_t item_idx = shift + cell;
             if(item_idx >= items_count) break;
 
-            uint8_t col = cell / FOX_ROWS;
-            uint8_t row = cell % FOX_ROWS;
-            int32_t x   = 1 + col * (FOX_CELL_W + FOX_CELL_GAP);
-            int32_t y   = row * (FOX_CELL_H + FOX_CELL_GAP);
+            uint8_t col = cell / VALKYRIE_ROWS;
+            uint8_t row = cell % VALKYRIE_ROWS;
+            int32_t x   = 1 + col * (VALKYRIE_CELL_W + VALKYRIE_CELL_GAP);
+            int32_t y   = row * (VALKYRIE_CELL_H + VALKYRIE_CELL_GAP);
 
             MenuItem* item = MenuItemArray_get(model->items, item_idx);
-            elements_fox_horizontal_menu_item(
-                canvas, x, y, FOX_CELL_W, FOX_CELL_H,
-                menu_fox_label(item->label),
+            elements_valkyrie_horizontal_menu_item(
+                canvas, x, y, VALKYRIE_CELL_W, VALKYRIE_CELL_H,
+                menu_valkyrie_label(item->label),
                 item->icon,
                 item_idx == position);
         }
@@ -219,7 +219,7 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
                     pos_x + width / 2 + 2,
                     pos_y + height / 2 + 7,
                     74,
-                    menu_fox_label(item->label),
+                    menu_valkyrie_label(item->label),
                     scroll_counter,
                     false,
                     false);
@@ -267,7 +267,7 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
                     (uint8_t)pos_x,
                     (uint8_t)(pos_y - (int32_t)height / 2 - 8),
                     124,
-                    menu_fox_label(item->label),
+                    menu_valkyrie_label(item->label),
                     scroll_counter,
                     false,
                     true);
@@ -286,7 +286,7 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         canvas_set_font(canvas, FontSecondary);
         size_t scroll_counter = menu_scroll_counter(model, true);
         elements_scrollable_text_line_str(
-            canvas, 1, 8, 126, menu_fox_label(selected->label), scroll_counter, false, false);
+            canvas, 1, 8, 126, menu_valkyrie_label(selected->label), scroll_counter, false, false);
 
         size_t shift = tiny_shift(position, items_count);
         for(uint8_t cell = 0; cell < TINY_VISIBLE; cell++) {
@@ -527,7 +527,7 @@ static void menu_process_up(Menu* menu) {
     size_t new_pos;
     if(theme == 1) {
 
-        new_pos = (pos % FOX_ROWS == 0) ?
+        new_pos = (pos % VALKYRIE_ROWS == 0) ?
             ((pos + 1 < count) ? pos + 1 : pos) : pos - 1;
     } else if(theme == 4) {
         size_t row = pos % TINY_ROWS;
@@ -557,7 +557,7 @@ static void menu_process_down(Menu* menu) {
 
     size_t new_pos;
     if(theme == 1) {
-        new_pos = (pos % FOX_ROWS == 0) ?
+        new_pos = (pos % VALKYRIE_ROWS == 0) ?
             ((pos + 1 < count) ? pos + 1 : pos) : pos - 1;
     } else if(theme == 4) {
         size_t row = pos % TINY_ROWS;
@@ -582,11 +582,11 @@ static void menu_process_left(Menu* menu) {
 
     size_t new_pos;
     if(theme == 1) {
-        if(pos >= FOX_ROWS) {
-            new_pos = pos - FOX_ROWS;
+        if(pos >= VALKYRIE_ROWS) {
+            new_pos = pos - VALKYRIE_ROWS;
         } else {
-            size_t last_col_start = ((count - 1) / FOX_ROWS) * FOX_ROWS;
-            new_pos = last_col_start + (pos % FOX_ROWS);
+            size_t last_col_start = ((count - 1) / VALKYRIE_ROWS) * VALKYRIE_ROWS;
+            new_pos = last_col_start + (pos % VALKYRIE_ROWS);
             if(new_pos >= count) new_pos = last_col_start;
         }
     } else if(theme == 4) {
@@ -615,8 +615,8 @@ static void menu_process_right(Menu* menu) {
 
     size_t new_pos;
     if(theme == 1) {
-        size_t candidate = pos + FOX_ROWS;
-        new_pos = (candidate < count) ? candidate : (pos % FOX_ROWS);
+        size_t candidate = pos + VALKYRIE_ROWS;
+        new_pos = (candidate < count) ? candidate : (pos % VALKYRIE_ROWS);
     } else if(theme == 4) {
         size_t candidate = pos + TINY_ROWS;
         new_pos = (candidate < count) ? candidate : (pos % TINY_ROWS);

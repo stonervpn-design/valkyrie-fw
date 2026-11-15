@@ -1,4 +1,4 @@
-/* enc_kia_v3_v4.fal : SD encoder for kia_v3_v4 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_kia_v3_v4.fal : SD encoder for kia_v3_v4 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_kia_v3_v4_alloc enc_kia_v3_v4__subghz_protocol_encoder_kia_v3_v4_alloc
 #define subghz_protocol_encoder_kia_v3_v4_deserialize enc_kia_v3_v4__subghz_protocol_encoder_kia_v3_v4_deserialize
@@ -280,7 +280,7 @@ void subghz_protocol_encoder_kia_v3_v4_free(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_kia_v3_v4_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder.
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder.
          KIA V3/V4 frames also carry the legacy "Kia V3"/"Kia V4" Protocol tokens
          (stock / cross-tool captures); the body below accepts them, so must this guard. */
         FuriString* _ff_proto = furi_string_alloc();

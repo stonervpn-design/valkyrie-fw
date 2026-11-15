@@ -28,7 +28,7 @@ static void write_problems_view_draw_callback(Canvas* canvas, void* _model) {
         furi_string_printf(header, "Warning!");
     }
 
-    canvas_draw_icon(canvas, 0, 0, &I_fox_64x64);
+    canvas_draw_icon(canvas, 0, 0, &I_valkyrie_64x64);
 
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(canvas, 96, 0, AlignCenter, AlignTop, furi_string_get_cstr(header));

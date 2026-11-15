@@ -1,4 +1,4 @@
-/* enc_ford_v2.fal : SD encoder for ford_v2 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_ford_v2.fal : SD encoder for ford_v2 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define ford_protocol_v2 enc_ford_v2__ford_protocol_v2
 #define subghz_protocol_encoder_common_free enc_ford_v2__subghz_protocol_encoder_common_free

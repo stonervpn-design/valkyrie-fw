@@ -1,4 +1,4 @@
-/* decode_kia_v6.fal : SD get_string for kia_v6 (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_kia_v6.fal : SD get_string for kia_v6 (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/kia_v6.h>

@@ -88,7 +88,7 @@ static void bmw_cas3_build_upload(SubGhzProtocolEncoderBmwCas3* instance) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_bmw_cas3_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

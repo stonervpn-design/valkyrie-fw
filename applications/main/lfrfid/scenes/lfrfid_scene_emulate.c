@@ -13,7 +13,7 @@ void lfrfid_scene_emulate_on_enter(void* context) {
         protocol_dict_get_name(app->dict, app->protocol_id),
         furi_string_empty(app->file_name) ? "Unsaved Tag" : furi_string_get_cstr(app->file_name));
 
-    widget_add_icon_element(widget, 0, 0, &I_fox_64x64);
+    widget_add_icon_element(widget, 0, 0, &I_valkyrie_64x64);
     widget_add_text_box_element(
         widget, 66, 4, 60, 56, AlignCenter, AlignCenter, furi_string_get_cstr(display_text), false);
 

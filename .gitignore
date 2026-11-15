@@ -17,7 +17,7 @@
 /clean_git_locks.bat
 
 # Claude-owned working docs moved to D:\CLAUDE\ on 2026-09-29
-# (CLAUDE.md, PROJECT_HANDOVER.md, FOX_RELEASE_PROCESS.md, CLAUDE_COMMENTS,
+# (CLAUDE.md, PROJECT_HANDOVER.md, VALKYRIE_RELEASE_PROCESS.md, CLAUDE_COMMENTS,
 #  gap-analysis, outputs). See D:\CLAUDE\README.md. Kept ignored below as a
 # safety net in case one is ever recreated at the repo root by mistake:
 /Claude outputs

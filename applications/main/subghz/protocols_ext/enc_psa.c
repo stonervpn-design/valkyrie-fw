@@ -1,4 +1,4 @@
-/* enc_psa.fal : SD encoder for psa (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_psa.fal : SD encoder for psa (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_psa_alloc enc_psa__subghz_protocol_encoder_psa_alloc
 #define subghz_protocol_encoder_psa_deserialize enc_psa__subghz_protocol_encoder_psa_deserialize
@@ -294,7 +294,7 @@ static void psa_build_buffer_mode36(SubGhzProtocolEncoderPSA* instance, uint8_t*
     uint8_t crc = psa_calculate_tea_crc(v0, v1);
     v1 = (v1 & 0xFFFFFF00) | crc;
 
-    /* FoxFW 2026-11-10: type-0x36 TEA key is derived from the FULL 32-bit seed.
+    /* Valkyrie 2026-11-10: type-0x36 TEA key is derived from the FULL 32-bit seed.
      * The seed's low 24 bits are the serial; its top byte varies per remote and
      * is NOT 0x23 for real captures (observed 0x1C,0x32,0x3F,0x06,0xAB,0xFF,...).
      * The previous code always forced PSA_BF1_START (0x23<<24)|serial, so every
@@ -457,7 +457,7 @@ void subghz_protocol_encoder_psa_free(void* context) {
 }
 
 SubGhzProtocolStatus subghz_protocol_encoder_psa_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&
@@ -620,7 +620,7 @@ SubGhzProtocolStatus subghz_protocol_encoder_psa_deserialize(void* context, Flip
             }
         }
 
-        /* FoxFW 2026-11-10: if the capture carries no decrypted fields but FoxFW
+        /* Valkyrie 2026-11-10: if the capture carries no decrypted fields but Valkyrie
          * knows this remote's seed, decrypt it now so Send ROLLS the counter
          * (re-encrypts +1) instead of raw-replaying the same frame forever
          * ("same number every send"). Keyed to the real seed, so the car accepts

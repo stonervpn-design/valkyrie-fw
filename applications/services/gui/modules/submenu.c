@@ -1,5 +1,5 @@
 #include "submenu.h"
-#include "fox_theme.h"
+#include "valkyrie_theme.h"
 
 #include <assets_icons.h>
 #include <gui/elements.h>
@@ -82,16 +82,16 @@ static void submenu_process_ok(Submenu* submenu, InputType input_type);
 
 static size_t submenu_items_on_screen(SubmenuModel* model) {
 
-    size_t res = (model->is_vertical) ? 8 : (fox_theme_is_active() ? 3 : 4);
+    size_t res = (model->is_vertical) ? 8 : (valkyrie_theme_is_active() ? 3 : 4);
     return (furi_string_empty(model->header)) ? res : res - 1;
 }
 
 static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
     SubmenuModel* model = _model;
 
-    const bool fox = fox_theme_is_active();
+    const bool valkyrie = valkyrie_theme_is_active();
 
-    const uint8_t item_height = fox ? 21u : 16u;
+    const uint8_t item_height = valkyrie ? 21u : 16u;
     uint8_t item_width = canvas_width(canvas) - 5;
 
     canvas_clear(canvas);
@@ -121,7 +121,7 @@ static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
         if(item_position < items_on_screen) {
             if(position == model->position) {
                 canvas_set_color(canvas, ColorBlack);
-                if(fox_theme_is_active()) {
+                if(valkyrie_theme_is_active()) {
                     canvas_draw_rbox(
                         canvas,
                         0,
@@ -140,7 +140,7 @@ static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
                 canvas_set_color(canvas, ColorWhite);
             } else {
                 canvas_set_color(canvas, ColorBlack);
-                if(fox_theme_is_active()) {
+                if(valkyrie_theme_is_active()) {
                     canvas_draw_rframe(
                         canvas,
                         0,
@@ -162,7 +162,7 @@ static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
             FuriString* disp_str = furi_string_alloc_set(SubmenuItemArray_cref(it)->label);
             elements_string_fit_width(canvas, disp_str, item_width - (is_locked ? 21 : 11));
 
-            if(fox) {
+            if(valkyrie) {
 
                 canvas_draw_str_aligned(
                     canvas,

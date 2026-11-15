@@ -255,7 +255,7 @@ void ws_view_receiver_draw(Canvas* canvas, WSReceiverModel* model) {
         canvas_draw_icon(canvas, 65, 42, &I_Pin_back_arrow_10x8);
         canvas_draw_icon(canvas, 80, 42, &I_Pin_back_arrow_10x8);
         canvas_draw_icon(canvas, 95, 42, &I_Pin_back_arrow_10x8);
-        canvas_draw_icon(canvas, 22, 15, &I_fox_32x32);
+        canvas_draw_icon(canvas, 22, 15, &I_valkyrie_32x32);
         canvas_draw_dot(canvas, 17, 61);
         break;
     case WSReceiverBarShowUnlock:

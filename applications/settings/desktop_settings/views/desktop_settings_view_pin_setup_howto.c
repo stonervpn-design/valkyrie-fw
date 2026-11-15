@@ -14,7 +14,7 @@ static void desktop_settings_view_pin_setup_howto_draw_callback(Canvas* canvas, 
 
     canvas_clear(canvas);
 
-    canvas_draw_icon(canvas, 0, 0, &I_fox_64x64);
+    canvas_draw_icon(canvas, 0, 0, &I_valkyrie_64x64);
 
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontPrimary);

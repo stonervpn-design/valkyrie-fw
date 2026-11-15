@@ -4,9 +4,9 @@
 #include <storage/storage.h>
 #include <string.h>
 
-#define MM_LAYOUT_DIR    EXT_PATH("apps_data/fox")
-#define MM_LAYOUT_FILE   EXT_PATH("apps_data/fox/main_menu.layout")
-#define MM_LAYOUT_HEADER "# FoxFW main menu layout v1"
+#define MM_LAYOUT_DIR    EXT_PATH("apps_data/valkyrie")
+#define MM_LAYOUT_FILE   EXT_PATH("apps_data/valkyrie/main_menu.layout")
+#define MM_LAYOUT_HEADER "# Valkyrie main menu layout v1"
 
 bool mm_layout_entry_protected(const MmEntry* e) {
     if(e->kind == MmKindApplications) return true;
@@ -26,7 +26,7 @@ const char* mm_layout_entry_display(const MmEntry* e) {
     switch(e->kind) {
     case MmKindApplications:
         return MM_APPLICATIONS_NAME;
-    case MmKindFoxSettings:
+    case MmKindValkyrieSettings:
         return "Valkyrie Settings";
     case MmKindSettings:
         return "Settings";
@@ -45,8 +45,8 @@ static const char* mm_kind_to_token(MmKind kind) {
         return "ext";
     case MmKindUser:
         return "usr";
-    case MmKindFoxSettings:
-        return "fox";
+    case MmKindValkyrieSettings:
+        return "valkyrie";
     case MmKindSettings:
         return "sys";
     default:
@@ -63,8 +63,8 @@ static bool mm_kind_from_token(const char* token, MmKind* out) {
         *out = MmKindExternal;
     } else if(strcmp(token, "usr") == 0) {
         *out = MmKindUser;
-    } else if(strcmp(token, "fox") == 0) {
-        *out = MmKindFoxSettings;
+    } else if(strcmp(token, "valkyrie") == 0) {
+        *out = MmKindValkyrieSettings;
     } else if(strcmp(token, "sys") == 0) {
         *out = MmKindSettings;
     } else {
@@ -137,7 +137,7 @@ static void mm_layout_synthesize_minimal(MmLayout* layout) {
     layout->count = 0;
     mm_append(layout, MmKindApplications, true, MM_APPLICATIONS_NAME, MM_APPLICATIONS_NAME);
     mm_append(layout, MmKindInternal, true, MM_SUBGHZ_NAME, MM_SUBGHZ_NAME);
-    mm_append(layout, MmKindFoxSettings, true, "", "Valkyrie Settings");
+    mm_append(layout, MmKindValkyrieSettings, true, "", "Valkyrie Settings");
     mm_append(layout, MmKindSettings, true, "", "Settings");
 }
 
@@ -243,7 +243,7 @@ bool mm_layout_add_user(MmLayout* layout, const char* path, const char* label) {
      * land among the apps rather than after the settings block. */
     uint8_t insert_at = layout->count;
     for(uint8_t i = 0; i < layout->count; i++) {
-        if(layout->entries[i].kind == MmKindFoxSettings ||
+        if(layout->entries[i].kind == MmKindValkyrieSettings ||
            layout->entries[i].kind == MmKindSettings) {
             insert_at = i;
             break;

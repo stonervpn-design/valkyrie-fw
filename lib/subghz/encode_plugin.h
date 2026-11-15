@@ -1,4 +1,4 @@
-/* Encoder (TX) externalization for the detect/decode split - FoxFW2.0 v2.1.
+/* Encoder (TX) externalization for the detect/decode split - Valkyrie2.0 v2.1.
  *
  * A protocol whose encoder lives on the SD card points its SubGhzProtocol.encoder
  * at a SubGhzEncoderExternal placeholder. The placeholder's functions are

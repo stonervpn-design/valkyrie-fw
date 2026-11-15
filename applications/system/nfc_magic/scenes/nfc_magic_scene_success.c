@@ -11,7 +11,7 @@ void nfc_magic_scene_success_on_enter(void* context) {
     notification_message(instance->notifications, &sequence_success);
 
     Popup* popup = instance->popup;
-    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(popup, "Success!", 96, 26, AlignCenter, AlignCenter);
     popup_set_timeout(popup, 1500);
     popup_set_context(popup, instance);

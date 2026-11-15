@@ -13,7 +13,7 @@ bool main_menu_layout_entry_is_protected(const MainMenuLayoutEntry* entry) {
        strcmp(entry->identifier, MAIN_MENU_SUBGHZ_NAME) == 0)
         return true;
     /* "Settings" is protected too: the main menu is the only path to it, so
-     * hiding it would strand the user (Fox Settings can still be reached via the
+     * hiding it would strand the user (Valkyrie Settings can still be reached via the
      * Apps list, but plain Settings cannot). "Apps", "Sub-GHz" and "Settings"
      * are the three unhideable entries. */
     if(entry->kind == MainMenuEntryKindSettings) return true;
@@ -30,8 +30,8 @@ const char* main_menu_layout_kind_to_token(MainMenuEntryKind kind) {
         return "ext";
     case MainMenuEntryKindUser:
         return "usr";
-    case MainMenuEntryKindFoxSettings:
-        return "fox";
+    case MainMenuEntryKindValkyrieSettings:
+        return "valkyrie";
     case MainMenuEntryKindSettings:
         return "sys";
     default:
@@ -48,8 +48,8 @@ bool main_menu_layout_kind_from_token(const char* token, MainMenuEntryKind* out)
         *out = MainMenuEntryKindExternal;
     } else if(strcmp(token, "usr") == 0) {
         *out = MainMenuEntryKindUser;
-    } else if(strcmp(token, "fox") == 0) {
-        *out = MainMenuEntryKindFoxSettings;
+    } else if(strcmp(token, "valkyrie") == 0) {
+        *out = MainMenuEntryKindValkyrieSettings;
     } else if(strcmp(token, "sys") == 0) {
         *out = MainMenuEntryKindSettings;
     } else {
@@ -233,8 +233,8 @@ void main_menu_layout_build_default(MainMenuLayout* layout) {
             FLIPPER_EXTERNAL_APPS[i].name);
     }
 
-    /* Fox Settings and Settings. */
-    main_menu_layout_append(layout, MainMenuEntryKindFoxSettings, true, "", "Valkyrie Settings");
+    /* Valkyrie Settings and Settings. */
+    main_menu_layout_append(layout, MainMenuEntryKindValkyrieSettings, true, "", "Valkyrie Settings");
     main_menu_layout_append(layout, MainMenuEntryKindSettings, true, "", "Settings");
 }
 

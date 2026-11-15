@@ -249,7 +249,7 @@ const SubGhzProtocolDecoder subghz_protocol_mazda_v2_decoder = {
 
 
 /* ===================== Mazda V2 counter-advancing TX encoder =====================
- * Ported from doctor-firmware. Operates on Fox's generic.data, which holds the
+ * Ported from doctor-firmware. Operates on Valkyrie's generic.data, which holds the
  * SAME raw 63-bit frame layout Doctor's extract()/pack() expect (verified:
  * hop[5]=(data>>1), btn=data>>56, etc.). Rolling advance uses Doctor's RE'd hop
  * tables -> UNVERIFIED on real hardware; bench-test before trusting on a car. */

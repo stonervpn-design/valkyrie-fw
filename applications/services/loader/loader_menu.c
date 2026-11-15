@@ -36,7 +36,7 @@ struct LoaderMenu {
 
 static const char* loader_menu_settings_return_item = NULL;
 
-static const char loader_menu_fox_settings_marker = 0;
+static const char loader_menu_valkyrie_settings_marker = 0;
 
 static int32_t loader_menu_thread(void* p);
 
@@ -107,9 +107,9 @@ typedef struct {
     uint32_t layout_fp_len;
     bool layout_fp_absent;
 
-    /* Positions of the Fox Settings / Settings items in the built menu, so a
+    /* Positions of the Valkyrie Settings / Settings items in the built menu, so a
      * settings sub-app return can restore the cursor. */
-    size_t fox_menu_index;
+    size_t valkyrie_menu_index;
     size_t settings_menu_index;
 
     LoaderMenu* loader_menu;
@@ -159,11 +159,11 @@ static void
     }
 }
 
-static void loader_menu_fox_settings_callback(void* context, uint32_t index) {
+static void loader_menu_valkyrie_settings_callback(void* context, uint32_t index) {
     UNUSED(index);
     LoaderMenu* menu = context;
-    loader_menu_settings_return_item = &loader_menu_fox_settings_marker;
-    if(!loader_menu_start(menu, "/ext/apps/Fox/desktop_settings.fap")) {
+    loader_menu_settings_return_item = &loader_menu_valkyrie_settings_marker;
+    if(!loader_menu_start(menu, "/ext/apps/Valkyrie/desktop_settings.fap")) {
         loader_menu_settings_return_item = NULL;
     }
 }
@@ -189,7 +189,7 @@ static const Icon* loader_menu_layout_entry_icon(const MainMenuLayoutEntry* e) {
     switch(e->kind) {
     case MainMenuEntryKindApplications:
         return &A_Plugins_14;
-    case MainMenuEntryKindFoxSettings:
+    case MainMenuEntryKindValkyrieSettings:
     case MainMenuEntryKindSettings:
         return &A_Settings_14;
     case MainMenuEntryKindInternal:
@@ -241,7 +241,7 @@ static void loader_menu_add_layout_entry(
         case MainMenuEntryKindApplications:
             label = MAIN_MENU_APPLICATIONS_NAME;
             break;
-        case MainMenuEntryKindFoxSettings:
+        case MainMenuEntryKindValkyrieSettings:
             label = "Valkyrie Settings";
             break;
         case MainMenuEntryKindSettings:
@@ -259,10 +259,10 @@ static void loader_menu_add_layout_entry(
         menu_add_item(
             app->primary_menu, label, icon, 0, loader_menu_applications_callback, (void*)menu);
         break;
-    case MainMenuEntryKindFoxSettings:
-        app->fox_menu_index = *position;
+    case MainMenuEntryKindValkyrieSettings:
+        app->valkyrie_menu_index = *position;
         menu_add_item(
-            app->primary_menu, label, icon, 0, loader_menu_fox_settings_callback, (void*)menu);
+            app->primary_menu, label, icon, 0, loader_menu_valkyrie_settings_callback, (void*)menu);
         break;
     case MainMenuEntryKindSettings:
         app->settings_menu_index = *position;
@@ -288,7 +288,7 @@ static void loader_menu_add_layout_entry(
 
 static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     size_t position = 0;
-    app->fox_menu_index = 0;
+    app->valkyrie_menu_index = 0;
     app->settings_menu_index = 0;
 
     bool has_apps = false;
@@ -391,7 +391,7 @@ static void loader_menu_store_fingerprint(LoaderMenuApp* app) {
     }
 }
 
-/* Picks up a layout edit saved by the Fox Settings "Main Menu Apps" page on the
+/* Picks up a layout edit saved by the Valkyrie Settings "Main Menu Apps" page on the
  * next menu show, the same way pins used to refresh. The menu is built once at
  * boot and kept, so on a change we menu_reset + rebuild in place rather than
  * reallocating the menu. Change detection streams a cheap fingerprint of the
@@ -447,7 +447,7 @@ static LoaderMenuApp* loader_menu_app_alloc(LoaderMenu* loader_menu) {
     app->primary_menu = menu_alloc();
     app->settings_menu = submenu_alloc();
     app->loader_menu = loader_menu;
-    app->fox_menu_index = 0;
+    app->valkyrie_menu_index = 0;
     app->settings_menu_index = 0;
     app->layout_fp_hash = 0;
     app->layout_fp_len = 0;
@@ -523,8 +523,8 @@ static int32_t loader_menu_thread(void* p) {
         loader_menu_refresh_layout_if_changed(app);
         const char* settings_item = loader_menu->settings_item;
         loader_menu->settings_item = NULL;
-        if(settings_item == &loader_menu_fox_settings_marker) {
-            menu_set_selected_item(app->primary_menu, app->fox_menu_index);
+        if(settings_item == &loader_menu_valkyrie_settings_marker) {
+            menu_set_selected_item(app->primary_menu, app->valkyrie_menu_index);
             view_dispatcher_switch_to_view(app->view_dispatcher, LoaderMenuViewPrimary);
         } else if(settings_item) {
             menu_set_selected_item(app->primary_menu, app->settings_menu_index);

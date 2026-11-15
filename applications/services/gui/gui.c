@@ -682,7 +682,7 @@ void gui_remove_view_port(Gui* gui, ViewPort* view_port) {
             }
         }
     }
-    /* FoxFW: hand a layer's backing back to the heap once it becomes empty.
+    /* Valkyrie: hand a layer's backing back to the heap once it becomes empty.
      * mlib arrays keep their capacity after _remove, so the first fullscreen
      * app of a boot would otherwise strand its layer-array backing high in the
      * heap for the rest of the session (the max free block never fully recovers

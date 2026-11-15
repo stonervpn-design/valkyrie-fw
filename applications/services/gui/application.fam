@@ -36,6 +36,6 @@ App(
         "modules/widget_elements/widget_element.h",
         "modules/empty_screen.h",
         "modules/date_time_input.h",
-        "modules/fox_theme.h",
+        "modules/valkyrie_theme.h",
     ],
 )

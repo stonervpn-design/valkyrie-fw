@@ -12,7 +12,7 @@ from clean_git_locks import clean_stale_git_locks
 class GitVersion:
     REVISION_SUFFIX_LENGTH = 8
     VERSION_FILE_NAME = "firmware.ver"
-    # FoxFW's product name, used for the git-tag banner below. This used to
+    # Valkyrie's product name, used for the git-tag banner below. This used to
     # live as an optional first line in firmware.ver, but that file only
     # ever needs to hold the version - the name belongs here, next to the
     # other place it's hardcoded (fbt_options.py's FIRMWARE_ORIGIN).

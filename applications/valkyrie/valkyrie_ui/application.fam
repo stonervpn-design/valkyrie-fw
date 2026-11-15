@@ -1,0 +1,6 @@
+
+App(
+    appid="valkyrie_ui",
+    name="Valkyrie UI Helpers (reference only — copy files into each app)",
+    apptype=FlipperAppType.METAPACKAGE,
+)

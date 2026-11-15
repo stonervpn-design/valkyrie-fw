@@ -27,7 +27,7 @@ static bool namechanger_init() {
     }
     storage_simply_remove(storage, EXT_PATH("dolphin/name.settings"));
     storage_simply_remove(storage, EXT_PATH("dolphin"));
-    storage_simply_remove(storage, EXT_PATH("apps_data/fox_setup/name.pending"));
+    storage_simply_remove(storage, EXT_PATH("apps_data/valkyrie_setup/name.pending"));
 
     FuriString* str = furi_string_alloc();
     FlipperFormat* file = flipper_format_file_alloc(storage);

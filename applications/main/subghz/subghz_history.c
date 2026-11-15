@@ -636,7 +636,7 @@ static void subghz_history_build_label(
                                 !furi_string_equal_str(psa_type, "00");
             furi_string_free(psa_type);
             flipper_format_rewind(ff);
-            /* FoxFW 2026-11-10: an undecrypted PSA frame is still a RECOGNIZED
+            /* Valkyrie 2026-11-10: an undecrypted PSA frame is still a RECOGNIZED
              * PSA signal (the 128-bit protocol matched); it just has no TEA seed
              * yet (type 0x36 can't be brute-forced during live RX - crack it
              * offline with keeloq-crack/psa_seed_crack, then it shows decoded).

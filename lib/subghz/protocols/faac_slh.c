@@ -640,7 +640,7 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_faac_slh_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderFaacSLH* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): KeeLoq/FAAC derivation needs the live
+    // Detect/decode split (Valkyrie2.0 v2.1): KeeLoq/FAAC derivation needs the live
     // keystore and sets the prog-mode state, so it stays internal; the state is
     // read after it and handed to the SD plugin, which only formats.
     subghz_protocol_faac_slh_check_remote_controller(

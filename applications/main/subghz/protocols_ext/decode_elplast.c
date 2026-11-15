@@ -1,4 +1,4 @@
-/* decode_elplast.fal : SD get_string for elplast (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_elplast.fal : SD get_string for elplast (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/elplast.h>

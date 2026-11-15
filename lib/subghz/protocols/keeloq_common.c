@@ -30,7 +30,7 @@ inline uint32_t subghz_protocol_keeloq_common_decrypt(const uint32_t data, const
  * From thedoctorz/doctor-firmware: ERREKA(12), PUJOL(13), JCM_GEN2(16),
  * STAGNOLI(17), TELCOMA table(18/19). Key derivation only; all route through the
  * standard subghz_protocol_keeloq_common_decrypt above and NEVER use the AERF
- * nl_extend path, so FoxFW's validated AERF implementation is left untouched. */
+ * nl_extend path, so Valkyrie's validated AERF implementation is left untouched. */
 static inline uint32_t subghz_protocol_keeloq_common_word_rotate16(uint32_t v) {
     return (v >> 16) | (v << 16);
 }
