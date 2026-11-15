@@ -17,5 +17,22 @@ Pre-flight (shared interfaces):
 Task 1: complete — baseline: 722 source files / 4959 lines contain "fox"; 1961 tracked paths named fox (0 in toolchain/build). Rename map written: docs/superpowers/plans/valkyrie-rename-map.md.
 Ruling (exec strategy): collapse firmware Tasks 2-5 into ONE atomic scripted sweep + one build — a half-renamed tree can't build, so phased builds give no isolation; compiler errors from the full sweep ARE the isolation. Cost if wrong: one big build-fix cycle instead of several small ones.
 Ruling (false-positives): protect token "Firefox"; exclude upstream vendor libs (mbedtls/stm32wb_*/libusb/mlib) from content rewrite — they hold certs, release-note "Firefox", and "Edward A. Fox" citation. Keep lib/subghz, lib/update_util, lib/flipper_application (real FoxFW edits). Cost if wrong: a stray upstream "fox" comment remains (cosmetic) — caught by Task 9 sweep.
-Sweep (valkyrie_sweep.py) launched: phase1 git-mv ~1900 fox-paths, phase2 content replace. [running in background b7dvqad5r]
+Sweep (valkyrie_sweep.py) done: phase1 moved 1961 paths, phase2 edited 714 files. Verify: 0 fox paths remain, only "Firefox" left in source. Structure OK (39 app fams, valkyrieapps group, valkyrie_theme, valkyrie_setup, commandline.scons:243 registers applications/valkyrie). Committed c33751e (clean tree). Ruling: set core.safecrlf false — autocrlf warnings (52KB) were swamping the commit pipeline. Cost if wrong: none.
+Tasks 2-5: implemented via the atomic sweep. Pending build verification.
+Build #1 launched (WSL Kali, ./fbt COMPACT=1 DEBUG=0) [background bsc287z6q] → log build1.log.
+
+Task 6 diagnosis (done, read-only; patch deferred until after build #1):
+- fbt_extapps.py:200-211 fal_embedded branch only Install()s the .fal to the parent work-dir; never appends a dist_entries row (unlike the else branch :219 which ships to apps_data).
+- fbt_resources.py:15 iterates FW_EXTAPPS.application_map (= appenv["EXT_APPS"]) and copies each app's own .compact to its dist_path. BuildAppElf (fbt_extapps:284) registers EVERY built app incl. embedded plugins into EXT_APPS[appid]; the plugin's Install at :206 runs inside the PLUGIN's own build(), so the plugin IS in the map.
+- Therefore the fix = append (parent.is_default_deployable, f"apps_assets/{parent_app_id}/plugins/{compact.name}") to the plugin's dist_entries in the fal_embedded branch. Prior "didn't work" was the stale-resources measurement error noted earlier, not a code reason. Verify Task 6 with real `fbt resources` + apps_assets count (expect >=52).
+- Note: `./fbt` default does NOT run resources dist, so build #1 validates compile only; Task 6 needs its own `fbt resources`.
+
+Build #1 early phase surfaced leftover EMPTY fox husk dirs (git mv leaves empty source dirs; git doesn't track dirs). Confirmed 0 files in them (all content moved to valkyrie paths, verified present). Removed: applications/fox, applications/settings/fox_setup, assets/fox, assets/icons/Fox. No content lost. fbt's "missing manifest" warnings were harmless skip-notices. 0 fox-named dirs remain. (Not yet committed — will fold into next checkpoint.)
+
+Build #1 result: COMPILED OK but hit Flipper SDK-API gate — renamed exported fns changed api_symbols.csv; fbt staged 22 new syms `?`, refused finalize. Fix: `?`→`+` (22) + Version 89.0→90.0. Rebuild=build #2 [bg b1jjgz394].
+
+Task 8 (APK) done in parallel (separate repo, no git — backed up 1591 files to scratchpad/apk_src_backup). apk_sweep.py: moved 229 fox-paths (com/foxfw→com/valkyrie, cpp/foxgpu→cpp/valkyriegpu, test tree), edited 230 files. namespace+applicationId=com.valkyrie.companion; JNI Java_com_foxfw_*→com_valkyrie; loadLibrary("foxgpu")→"valkyriegpu". 0 fox refs/paths left (excl build/.cxx). Husks force-removed. Ruling: parallelized Task 8 (Win/gradle) with firmware build #2 (WSL) — independent, no conflict.
+
+Task 8 APK build: BUILD SUCCESSFUL 1m52s. app-debug.apk 51MB. Native rename verified: libvalkyriegpu.so built (not libfoxgpu), libchamcrypto.so intact, JNI under com_valkyrie, 0 errors. Compile verified. Install/uninstall-old deferred to deploy phase (user pre-approved full package rename in plan Q&A). Awaiting firmware build #2.
+
 

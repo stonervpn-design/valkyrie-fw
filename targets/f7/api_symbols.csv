@@ -1,5 +1,5 @@
 entry,status,name,type,params
-Version,+,88.9,,
+Version,+,90.0,,
 Header,+,applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h,,
 Header,+,applications/services/applications.h,,
 Header,+,applications/services/bt/bt_service/bt.h,,
@@ -28,7 +28,6 @@ Header,+,applications/services/gui/modules/dialog_ex.h,,
 Header,+,applications/services/gui/modules/empty_screen.h,,
 Header,+,applications/services/gui/modules/file_browser.h,,
 Header,+,applications/services/gui/modules/file_browser_worker.h,,
-Header,+,applications/services/gui/modules/fox_theme.h,,
 Header,+,applications/services/gui/modules/loading.h,,
 Header,+,applications/services/gui/modules/menu.h,,
 Header,+,applications/services/gui/modules/number_input.h,,
@@ -37,6 +36,7 @@ Header,+,applications/services/gui/modules/submenu.h,,
 Header,+,applications/services/gui/modules/text_box.h,,
 Header,+,applications/services/gui/modules/text_input.h,,
 Header,+,applications/services/gui/modules/validators.h,,
+Header,+,applications/services/gui/modules/valkyrie_theme.h,,
 Header,+,applications/services/gui/modules/variable_item_list.h,,
 Header,+,applications/services/gui/modules/widget.h,,
 Header,+,applications/services/gui/modules/widget_elements/widget_element.h,,
@@ -1123,7 +1123,6 @@ Function,+,elements_button_down,void,"Canvas*, const char*"
 Function,+,elements_button_left,void,"Canvas*, const char*"
 Function,+,elements_button_right,void,"Canvas*, const char*"
 Function,+,elements_button_up,void,"Canvas*, const char*"
-Function,+,elements_fox_horizontal_menu_item,void,"Canvas*, int32_t, int32_t, size_t, size_t, const char*, IconAnimation*, _Bool"
 Function,+,elements_frame,void,"Canvas*, int32_t, int32_t, size_t, size_t"
 Function,+,elements_multiline_text,void,"Canvas*, int32_t, int32_t, const char*"
 Function,+,elements_multiline_text_aligned,void,"Canvas*, int32_t, int32_t, Align, Align, const char*"
@@ -1139,6 +1138,7 @@ Function,+,elements_slightly_rounded_box,void,"Canvas*, int32_t, int32_t, size_t
 Function,+,elements_slightly_rounded_frame,void,"Canvas*, int32_t, int32_t, size_t, size_t"
 Function,+,elements_string_fit_width,void,"Canvas*, FuriString*, size_t"
 Function,+,elements_text_box,void,"Canvas*, int32_t, int32_t, size_t, size_t, Align, Align, const char*, _Bool"
+Function,+,elements_valkyrie_horizontal_menu_item,void,"Canvas*, int32_t, int32_t, size_t, size_t, const char*, IconAnimation*, _Bool"
 Function,+,elf_resolve_from_hashtable,_Bool,"const ElfApiInterface*, uint32_t, Elf32_Addr*"
 Function,+,elf_symbolname_hash,uint32_t,const char*
 Function,+,empty_screen_alloc,EmptyScreen*,
@@ -1373,26 +1373,6 @@ Function,-,fmodf,float,"float, float"
 Function,-,fmodl,long double,"long double, long double"
 Function,-,fopen,FILE*,"const char*, const char*"
 Function,-,fopencookie,FILE*,"void*, const char*, cookie_io_functions_t"
-Function,+,fox_escrow_execute_wipe,void,
-Function,+,fox_escrow_load_and_verify,_Bool,FoxEscrowData*
-Function,+,fox_escrow_save_state,_Bool,const FoxEscrowData*
-Function,+,fox_escrow_trigger_wiper_screen,void,
-Function,+,fox_recovery_check_and_reset,_Bool,
-Function,+,fox_recovery_generate_file,_Bool,uint8_t
-Function,+,fox_recovery_validate_and_register_token,_Bool,const char*
-Function,+,fox_settings_get_notification_text,uint8_t,
-Function,+,fox_settings_import_override,_Bool,
-Function,+,fox_settings_read,_Bool,
-Function,+,fox_settings_set_notification_text,void,uint8_t
-Function,+,fox_settings_sync_int_to_sd,void,
-Function,+,fox_settings_sync_sd_to_int,void,
-Function,+,fox_settings_update_desktop_settings,void,"uint32_t, uint8_t, uint8_t"
-Function,+,fox_settings_update_wizard,void,"_Bool, const char*"
-Function,+,fox_settings_write,void,
-Function,+,fox_theme_get_style,uint8_t,
-Function,+,fox_theme_is_active,_Bool,
-Function,+,fox_theme_set,void,_Bool
-Function,+,fox_theme_set_style,void,uint8_t
 Function,-,fprintf,int,"FILE*, const char*, ..."
 Function,-,fpurge,int,FILE*
 Function,-,fputc,int,"int, FILE*"
@@ -5038,6 +5018,26 @@ Function,-,utoa,char*,"unsigned, char*, int"
 Function,+,validator_is_file_alloc_init,ValidatorIsFile*,"const char*, const char*, const char*"
 Function,+,validator_is_file_callback,_Bool,"const char*, FuriString*, void*"
 Function,+,validator_is_file_free,void,ValidatorIsFile*
+Function,+,valkyrie_escrow_execute_wipe,void,
+Function,+,valkyrie_escrow_load_and_verify,_Bool,ValkyrieEscrowData*
+Function,+,valkyrie_escrow_save_state,_Bool,const ValkyrieEscrowData*
+Function,+,valkyrie_escrow_trigger_wiper_screen,void,
+Function,+,valkyrie_recovery_check_and_reset,_Bool,
+Function,+,valkyrie_recovery_generate_file,_Bool,uint8_t
+Function,+,valkyrie_recovery_validate_and_register_token,_Bool,const char*
+Function,+,valkyrie_settings_get_notification_text,uint8_t,
+Function,+,valkyrie_settings_import_override,_Bool,
+Function,+,valkyrie_settings_read,_Bool,
+Function,+,valkyrie_settings_set_notification_text,void,uint8_t
+Function,+,valkyrie_settings_sync_int_to_sd,void,
+Function,+,valkyrie_settings_sync_sd_to_int,void,
+Function,+,valkyrie_settings_update_desktop_settings,void,"uint32_t, uint8_t, uint8_t"
+Function,+,valkyrie_settings_update_wizard,void,"_Bool, const char*"
+Function,+,valkyrie_settings_write,void,
+Function,+,valkyrie_theme_get_style,uint8_t,
+Function,+,valkyrie_theme_is_active,_Bool,
+Function,+,valkyrie_theme_set,void,_Bool
+Function,+,valkyrie_theme_set_style,void,uint8_t
 Function,+,value_index_bool,size_t,"const _Bool, const _Bool[], size_t"
 Function,+,value_index_float,size_t,"const float, const float[], size_t"
 Function,+,value_index_int32,size_t,"const int32_t, const int32_t[], size_t"
