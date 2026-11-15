@@ -1,4 +1,4 @@
-/* enc_magellan.fal : SD encoder for magellan (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_magellan.fal : SD encoder for magellan (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_alloc enc_magellan__subghz_protocol_encoder_common_alloc
 #define subghz_protocol_encoder_common_free enc_magellan__subghz_protocol_encoder_common_free

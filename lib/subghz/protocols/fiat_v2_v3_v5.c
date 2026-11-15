@@ -20,8 +20,8 @@
 #include "../encode_plugin.h"
 #include "decode_plugin.h"
 
-/* FoxFW: positional custom-button helpers. The applab source used map-less "_positional"
- * variants that FoxFW's custom_btn lib does not provide; defined file-local so nothing is
+/* Valkyrie: positional custom-button helpers. The applab source used map-less "_positional"
+ * variants that Valkyrie's custom_btn lib does not provide; defined file-local so nothing is
  * added to the core lib. Positional mode: btns[] is the selectable set, custom_id (1-based)
  * picks btns[custom_id-1] (custom_max == count); custom_id 0 / out-of-range falls back to the
  * decoded button. fill_labels is a no-op, matching lib/subghz/blocks/custom_btn.c. */

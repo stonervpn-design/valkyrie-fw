@@ -246,7 +246,7 @@ void subghz_scene_receiver_process_auto_save(SubGhz* subghz) {
     subghz_history_release_cache(subghz->history);
 }
 
-// FoxFW: push a capture event to the companion app over the custom BLE channel
+// Valkyrie: push a capture event to the companion app over the custom BLE channel
 // (fe66, opcode 0xCA = [title "<proto> @ <freq>MHz"] \t [decode details]) so the phone
 // can raise a notification on every Sub-GHz capture. No-op when no phone is connected
 // (bt_custom_data_tx just returns false). Message is a flattened one-liner.
@@ -392,7 +392,7 @@ void subghz_scene_receiver_notify(SubGhz* subghz) {
         break;
     case SubGhzNotificationStateRxDone: {
         bool sound_on = subghz_txrx_speaker_get_state(subghz->txrx) == SubGhzSpeakerStateEnable;
-        // FoxFW: ALWAYS try the user's custom capture tune (independent of the subghz
+        // Valkyrie: ALWAYS try the user's custom capture tune (independent of the subghz
         // "Sound" toggle, which otherwise both short-circuits this call AND holds the
         // speaker for the RSSI mirror). If a tune plays, fire the no-sound notification
         // variant so LED/vibro still happen; otherwise fall back to the normal beep.

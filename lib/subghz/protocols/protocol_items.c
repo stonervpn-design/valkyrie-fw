@@ -40,7 +40,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_kia_v7,
     &subghz_protocol_mazda_v0,
     &subghz_protocol_ducato_v0,
-    // --- FoxFW2.0 2026-10 protocol port batch (decode-only) ---
+    // --- Valkyrie2.0 2026-10 protocol port batch (decode-only) ---
     &subghz_protocol_jeep_v0,
     &subghz_protocol_ldv_v0,
     &subghz_protocol_renault_v2,
@@ -85,7 +85,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_toyota_pwm,
     &subghz_protocol_psa,
 
-    // === FoxFW2.0 v2.1 2026-10-21: formerly-externalized autos brought LIVE ===
+    // === Valkyrie2.0 v2.1 2026-10-21: formerly-externalized autos brought LIVE ===
     // Were subghz_ext_auto_g1/g2/g3 .fal; groups DISABLED in application.fam.
     // --- was group g1 ---
     &subghz_protocol_fiat_v2_v3_v5,
@@ -108,7 +108,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_audiovox,
     &subghz_protocol_compustar,
 
-    // === FoxFW2.0 v2.1 2026-10-21: SubRATT-only protocols promoted LIVE into main ===
+    // === Valkyrie2.0 v2.1 2026-10-21: SubRATT-only protocols promoted LIVE into main ===
     // Gates/garages/classics that previously lived only in the SubRATT attack fap.
     &subghz_protocol_came,
     &subghz_protocol_nice_flo,
@@ -136,7 +136,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_elplast,
     &subghz_protocol_linear_delta3,
 
-    // === FoxFW2.0 v2.1 2026-10-22: remaining in-tree protocols brought LIVE ===
+    // === Valkyrie2.0 v2.1 2026-10-22: remaining in-tree protocols brought LIVE ===
     // Gates/garages/blinds/autos that were compiled but never registered.
     &subghz_protocol_alps_rke,
     &subghz_protocol_alutech_at_4n,
@@ -182,7 +182,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_telcoma_edge,
     &subghz_protocol_treadmill37,
 
-    // === FoxFW2.0 v2.1 2026-10-22: ported from doctor-firmware ===
+    // === Valkyrie2.0 v2.1 2026-10-22: ported from doctor-firmware ===
     &subghz_protocol_urmet,
     &subghz_protocol_keyfinder2,
     &subghz_protocol_doorbell32,

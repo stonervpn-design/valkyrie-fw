@@ -14,7 +14,7 @@
 #define FREQUENCY_FLAG_DEFAULT (1 << 31)
 #define FREQUENCY_MASK         (0xFFFFFFFF ^ FREQUENCY_FLAG_DEFAULT)
 
-/* FoxFW 2026-11-11: AM232 = ~232.14 kHz RX BW OOK (CHANBW_E=1, CHANBW_M=3 -> MDMCFG4 0x77),
+/* Valkyrie 2026-11-11: AM232 = ~232.14 kHz RX BW OOK (CHANBW_E=1, CHANBW_M=3 -> MDMCFG4 0x77),
  * the RF-drift field guide's recommended ~230 kHz "sweet spot": covers a 433.92 MHz fob's
  * ~+-100 kHz temperature/battery drift with ~1 dB better noise floor than AM270 (270 kHz).
  * Byte-for-byte AM270 except MDMCFG4. File-local (static) so it needs no SDK API-symbol bump. */

@@ -23,7 +23,7 @@ void subghz_custom_btn_set_original(uint8_t btn_code);
 
 /* ported from doctor-firmware: used by datsun_lada / mercedes_v1.
  * has_original: whether a captured original button has been recorded.
- * map_get: Doctor's per-button code map. FoxFW uses its own apply_map path, so
+ * map_get: Doctor's per-button code map. Valkyrie uses its own apply_map path, so
  * this returns false (no per-id map) and callers fall back to the original
  * button code -- the protocols still decode and TX correctly. */
 typedef struct {

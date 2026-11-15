@@ -1,0 +1,18 @@
+App(
+    appid="valkyrie_subghz_grabber",
+    name="Valkyrie SubGHz Grabber",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",
+    entry_point="valkyrie_subghz_grabber_app",
+    requires=[
+        "gui",
+        "subghz",
+    ],
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_category="Valkyrie",
+    fap_author="Valkyrie",
+    fap_version="0.1",
+    fap_description="One-button Sub-GHz capture: press & hold a key fob, auto-detect frequency + modulation, grab one clean press, save as .sub.",
+)

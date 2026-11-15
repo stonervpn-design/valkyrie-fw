@@ -1,4 +1,4 @@
-/* decode_marantec.fal : SD get_string for marantec (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_marantec.fal : SD get_string for marantec (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/marantec.h>

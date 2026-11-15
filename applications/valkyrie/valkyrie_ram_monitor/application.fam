@@ -1,0 +1,12 @@
+App(
+    appid="valkyrie_ram_monitor",
+    name="Valkyrie RAM Monitor",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",
+    entry_point="valkyrie_ram_monitor_app",
+    requires=["gui"],
+    stack_size=3 * 1024,
+    fap_icon="icon.png",
+    fap_category="Valkyrie",
+    fap_description="RAM/heap diagnostic (same numbers as CLI 'free'), auto-refreshing. Up: save heap_map snapshot. Down: toggle CLI soft-lock (disconnect/reconnect qFlipper) to watch its heap free and re-seat.",
+)

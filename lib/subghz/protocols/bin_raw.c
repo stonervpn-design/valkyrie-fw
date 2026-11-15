@@ -320,7 +320,7 @@ SubGhzProtocolStatus
     return res;
 }
 
-/* FoxFW2.0 2026-10-22: the 10 KB capture buffers are allocated on first use (the
+/* Valkyrie2.0 2026-10-22: the 10 KB capture buffers are allocated on first use (the
  * first RSSI-triggered capture, or loading/serialising a BinRAW signal) instead of
  * whenever a receiver is built. BinRAW is off in Read by default, so most sessions
  * never pay for them. Behaviour once allocated is unchanged. */
@@ -514,7 +514,7 @@ static bool
         bin_raw_debug_tag(TAG, "Tinted sequence\r\n");
         ind = (BIN_RAW_BUF_DATA_SIZE * 8);
         uint16_t bit_count = 0;
-        /* FoxFW: guard gap_ind == 0. The do/while below runs `gap_ind--` BEFORE its
+        /* Valkyrie: guard gap_ind == 0. The do/while below runs `gap_ind--` BEFORE its
          * test, so entering with gap_ind == 0 underflows this uint16_t to 65535 and
          * then reads instance->data_raw[] tens of thousands of entries out of bounds
          * -> MPU fault. gap_ind reaches 0 when the backward search above found no

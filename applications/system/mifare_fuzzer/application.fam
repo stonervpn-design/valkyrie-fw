@@ -4,7 +4,7 @@ App(
     apptype=FlipperAppType.EXTERNAL,
     targets=["f7"],
     entry_point="mifare_fuzzer_app",
-    # FoxFW: externalized MIFARE Fuzzer (UID / card emulation fuzzing), moved out
+    # Valkyrie: externalized MIFARE Fuzzer (UID / card emulation fuzzing), moved out
     # of nfc.fap to cut its resident RAM footprint. nfc.fap launches this via the
     # loader (the "Fuzzer" item on the NFC start menu) and fully exits while it
     # runs. Uses the firmware's NFC engine + ISO14443-3A listener (both in the

@@ -1,4 +1,4 @@
-/* enc_toyota.fal : SD encoder for toyota (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_toyota.fal : SD encoder for toyota (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_toyota_alloc enc_toyota__subghz_protocol_encoder_toyota_alloc
 #define subghz_protocol_encoder_toyota_deserialize enc_toyota__subghz_protocol_encoder_toyota_deserialize
@@ -135,7 +135,7 @@ void subghz_protocol_encoder_toyota_free(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_toyota_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

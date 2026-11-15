@@ -10,7 +10,7 @@ App(
     ],
     stack_size=8 * 1024,  # was 4K, hit a real stack overflow
     order=2,
-    fap_icon="fox_icon_10x10.png",
-    fap_category="Fox",
+    fap_icon="valkyrie_icon_10x10.png",
+    fap_category="Valkyrie",
     fap_icon_assets="images",
      )

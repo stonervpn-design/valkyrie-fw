@@ -1,0 +1,19 @@
+App(
+    appid="valkyrie_tpms",
+    name="Valkyrie TPMS",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    targets=["f7"],
+    entry_point="tpms_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    order=50,
+    fap_icon="icon.png",
+    fap_version="1.0",
+    fap_weburl="https://github.com/wosk/flipperzero-tpms",
+    fap_description="Read and edit TPMS tire-pressure sensor signals over SubGHz",
+    fap_category="Valkyrie",
+    fap_icon_assets="images",
+    fap_exclude_libs=["gcc"],
+    cdefines=["VALKYRIE_TPMS_HAS_GENERIC_GLOBAL=1"],
+)

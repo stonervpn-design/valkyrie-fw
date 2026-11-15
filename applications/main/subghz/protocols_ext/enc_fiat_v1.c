@@ -1,4 +1,4 @@
-/* enc_fiat_v1.fal : SD encoder for fiat_v1 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_fiat_v1.fal : SD encoder for fiat_v1 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define fiat_v1_protocol enc_fiat_v1__fiat_v1_protocol
 #define subghz_protocol_encoder_common_free enc_fiat_v1__subghz_protocol_encoder_common_free

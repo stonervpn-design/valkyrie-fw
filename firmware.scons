@@ -183,7 +183,7 @@ if env["IS_BASE_FIRMWARE"]:
     # ValidateAppImports for every app - previously only the separate
     # "faps"/"fap_dist" aliases pulled these in, which nothing in
     # clean_build.bat's actual commands ever requests, so Missing-Imports
-    # bugs (FFB, Fox Settings, lfrfid) were never caught before flash despite
+    # bugs (FFB, Valkyrie Settings, lfrfid) were never caught before flash despite
     # the checker itself being correct. See fbt_extapps.py's
     # _validate_app_imports().
     fwenv.Depends(

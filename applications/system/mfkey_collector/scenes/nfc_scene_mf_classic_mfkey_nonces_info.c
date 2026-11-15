@@ -48,14 +48,14 @@ bool nfc_scene_mf_classic_mfkey_nonces_info_on_event(void* context, SceneManager
                    instance->mfkey32_logger, NFC_APP_MFKEY32_LOGS_FILE_PATH)) {
                 scene_manager_next_scene(instance->scene_manager, NfcSceneMfClassicMfkeyComplete);
             } else {
-                /* FoxFW: save failed — exit the collector; the loader returns to
+                /* Valkyrie: save failed — exit the collector; the loader returns to
                  * the NFC app (equivalent to the original jump back to NfcSceneStart). */
                 view_dispatcher_stop(instance->view_dispatcher);
             }
             consumed = true;
         }
     } else if(event.type == SceneManagerEventTypeBack) {
-        /* FoxFW: leaving the collector; go back to the NFC app rather than
+        /* Valkyrie: leaving the collector; go back to the NFC app rather than
          * re-entering the emulation scene beneath this one. */
         view_dispatcher_stop(instance->view_dispatcher);
         consumed = true;

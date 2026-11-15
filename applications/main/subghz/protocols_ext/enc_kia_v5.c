@@ -1,4 +1,4 @@
-/* enc_kia_v5.fal : SD encoder for kia_v5 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_kia_v5.fal : SD encoder for kia_v5 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_yield enc_kia_v5__subghz_protocol_encoder_common_yield
 #define subghz_protocol_encoder_kia_v5_alloc enc_kia_v5__subghz_protocol_encoder_kia_v5_alloc
@@ -349,7 +349,7 @@ void subghz_protocol_encoder_kia_v5_free(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_kia_v5_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

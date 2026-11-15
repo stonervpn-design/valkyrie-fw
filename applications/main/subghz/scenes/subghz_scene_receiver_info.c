@@ -8,7 +8,7 @@
 #include "applications/main/subghz/helpers/subghz_txrx_i.h"
 #include <lib/subghz/blocks/generic.h>
 #include <toolbox/name_generator.h>
-#include <gui/modules/fox_theme.h>
+#include <gui/modules/valkyrie_theme.h>
 
 #define TAG "SubGhzSceneReceiverInfo"
 
@@ -312,7 +312,7 @@ static bool subghz_scene_receiver_info_draw_bar(SubGhz* subghz) {
 }
 
 static void subghz_scene_receiver_info_redraw(SubGhz* subghz) {
-    if(!(fox_theme_is_active() && subghz_scene_receiver_info_draw_bar(subghz))) {
+    if(!(valkyrie_theme_is_active() && subghz_scene_receiver_info_draw_bar(subghz))) {
         subghz_scene_receiver_info_draw_widget(subghz);
     }
 }

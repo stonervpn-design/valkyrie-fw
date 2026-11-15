@@ -238,7 +238,7 @@ void subghz_cli_command_tx(PipeSide* pipe, FuriString* args, void* context) {
 
     SubGhzTransmitter* transmitter = subghz_transmitter_alloc_init(environment, "Princeton");
     if(!transmitter) {
-        // Encoder lives on SD (FoxFW2.0 v2.1 split): no card / missing enc_princeton.fal.
+        // Encoder lives on SD (Valkyrie2.0 v2.1 split): no card / missing enc_princeton.fal.
         printf("Princeton encoder unavailable (SD card or enc_princeton.fal missing)\r\n");
         flipper_format_free(flipper_format);
         subghz_environment_free(environment);

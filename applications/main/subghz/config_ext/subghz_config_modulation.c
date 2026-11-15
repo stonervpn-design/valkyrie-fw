@@ -1,4 +1,4 @@
-/* FoxFW2.0 config-externalization Stage 2 (2026-10-31, fixed 2026-10-31).
+/* Valkyrie2.0 config-externalization Stage 2 (2026-10-31, fixed 2026-10-31).
  * Modulation-filter list config scene as an on-demand .fal. Reaches SubGhz state
  * only through SubGhzConfigHostApi; never includes subghz_i.h.
  *

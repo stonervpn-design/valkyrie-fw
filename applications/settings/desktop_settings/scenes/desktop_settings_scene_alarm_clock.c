@@ -31,7 +31,7 @@ static void format_alarm_time(char* out, size_t out_size, uint8_t hour, uint8_t 
     }
 }
 
-static void format_alarm_days(char* out, size_t out_size, const FoxAlarm* alarm) {
+static void format_alarm_days(char* out, size_t out_size, const ValkyrieAlarm* alarm) {
     if(!alarm->recurring) {
         strlcpy(out, "Once", out_size);
         return;
@@ -45,13 +45,13 @@ static void format_alarm_days(char* out, size_t out_size, const FoxAlarm* alarm)
         return;
     }
     static const uint8_t bit[7] = {
-        FOX_ALARM_DAY_SUN,
-        FOX_ALARM_DAY_MON,
-        FOX_ALARM_DAY_TUE,
-        FOX_ALARM_DAY_WED,
-        FOX_ALARM_DAY_THU,
-        FOX_ALARM_DAY_FRI,
-        FOX_ALARM_DAY_SAT};
+        VALKYRIE_ALARM_DAY_SUN,
+        VALKYRIE_ALARM_DAY_MON,
+        VALKYRIE_ALARM_DAY_TUE,
+        VALKYRIE_ALARM_DAY_WED,
+        VALKYRIE_ALARM_DAY_THU,
+        VALKYRIE_ALARM_DAY_FRI,
+        VALKYRIE_ALARM_DAY_SAT};
     static const char* const name[7] = {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"};
     out[0] = '\0';
     bool first = true;
@@ -77,7 +77,7 @@ void desktop_settings_scene_alarm_clock_on_enter(void* context) {
     char label[48];
 
     for(uint8_t i = 0; i < app->settings.alarm_count; i++) {
-        const FoxAlarm* alarm = &app->settings.alarms[i];
+        const ValkyrieAlarm* alarm = &app->settings.alarms[i];
         char time_str[16];
         char days_str[24];
         format_alarm_time(time_str, sizeof(time_str), alarm->hour, alarm->minute);
@@ -89,7 +89,7 @@ void desktop_settings_scene_alarm_clock_on_enter(void* context) {
             desktop_settings_scene_alarm_clock_submenu_callback, app);
     }
 
-    if(app->settings.alarm_count < FOX_ALARM_MAX_COUNT) {
+    if(app->settings.alarm_count < VALKYRIE_ALARM_MAX_COUNT) {
         submenu_add_item(
             submenu, "+ Add Alarm", ALARM_ITEM_ADD,
             desktop_settings_scene_alarm_clock_submenu_callback, app);
@@ -114,7 +114,7 @@ void desktop_settings_scene_alarm_clock_on_enter(void* context) {
         submenu, label, ALARM_ITEM_VIBRATE, desktop_settings_scene_alarm_clock_submenu_callback,
         app);
 
-    submenu_set_header(submenu, "Fox Alarm Clock");
+    submenu_set_header(submenu, "Valkyrie Alarm Clock");
 
     uint32_t saved_pos =
         scene_manager_get_scene_state(app->scene_manager, DesktopSettingsAppSceneAlarmClock);
@@ -148,8 +148,8 @@ bool desktop_settings_scene_alarm_clock_on_event(void* context, SceneManagerEven
             desktop_settings_scene_alarm_clock_on_enter(app);
             consumed = true;
         } else if(event.event == ALARM_ITEM_ADD) {
-            if(app->settings.alarm_count < FOX_ALARM_MAX_COUNT) {
-                FoxAlarm* alarm = &app->settings.alarms[app->settings.alarm_count];
+            if(app->settings.alarm_count < VALKYRIE_ALARM_MAX_COUNT) {
+                ValkyrieAlarm* alarm = &app->settings.alarms[app->settings.alarm_count];
                 alarm->hour = 8;
                 alarm->minute = 0;
                 alarm->days_mask = 0;
@@ -164,7 +164,7 @@ bool desktop_settings_scene_alarm_clock_on_event(void* context, SceneManagerEven
                 scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneAlarmEdit);
             }
             consumed = true;
-        } else if(event.event >= ALARM_ITEM_BASE && event.event < ALARM_ITEM_BASE + FOX_ALARM_MAX_COUNT) {
+        } else if(event.event >= ALARM_ITEM_BASE && event.event < ALARM_ITEM_BASE + VALKYRIE_ALARM_MAX_COUNT) {
             uint8_t alarm_index = (uint8_t)(event.event - ALARM_ITEM_BASE);
             scene_manager_set_scene_state(
                 app->scene_manager, DesktopSettingsAppSceneAlarmEdit, alarm_index);

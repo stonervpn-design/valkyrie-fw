@@ -21,7 +21,7 @@
 #include "helpers/pin_code.h"
 #include "furi_hal_power.h"
 #include <power/power_service/power.h>
-#include <gui/modules/fox_theme.h>
+#include <gui/modules/valkyrie_theme.h>
 #include <namechanger/namechanger.h>
 #include <flipper_format/flipper_format.h>
 
@@ -76,20 +76,20 @@ static void desktop_cli_vcp_session_lock_release(void) {
 
 #define DESKTOP_STORAGE_WATCHDOG_MAX_AUTO_RESETS 3
 
-#define FOX_SETUP_FLAG_PATH      "/int/fox_setup.done"
-#define FOX_SETUP_FLAG_EXT_PATH  "/ext/System/.fox_setup.done"
-#define FOX_SETUP_AUTO_ARG   "auto"
+#define VALKYRIE_SETUP_FLAG_PATH      "/int/valkyrie_setup.done"
+#define VALKYRIE_SETUP_FLAG_EXT_PATH  "/ext/System/.valkyrie_setup.done"
+#define VALKYRIE_SETUP_AUTO_ARG   "auto"
 
-#define FOX_UPDATE_2011_FLAG_PATH        "/ext/System/.fox_update_2011.done"
-#define FOX_UPDATE_SUBGHZ_SETTINGS_PATH  EXT_PATH("subghz/assets/last_subghz.settings")
-#define FOX_UPDATE_SUBGHZ_RSSI_KEY       "RSSI"
-#define FOX_UPDATE_SUBGHZ_RSSI           (-65.0f)
-#define FOX_UPDATE_WALLPAPER_BACKUP_MAX  100
+#define VALKYRIE_UPDATE_2011_FLAG_PATH        "/ext/System/.valkyrie_update_2011.done"
+#define VALKYRIE_UPDATE_SUBGHZ_SETTINGS_PATH  EXT_PATH("subghz/assets/last_subghz.settings")
+#define VALKYRIE_UPDATE_SUBGHZ_RSSI_KEY       "RSSI"
+#define VALKYRIE_UPDATE_SUBGHZ_RSSI           (-65.0f)
+#define VALKYRIE_UPDATE_WALLPAPER_BACKUP_MAX  100
 
-#define FOX_ESP32_WIFI_STATUS_PATH EXT_PATH("apps_data/fox_esp32/wifi_status.txt")
+#define VALKYRIE_ESP32_WIFI_STATUS_PATH EXT_PATH("apps_data/valkyrie_esp32/wifi_status.txt")
 
 
-#define FOX_ESP32_SEEN_PATH EXT_PATH("apps_data/fox_esp32/esp32_seen")
+#define VALKYRIE_ESP32_SEEN_PATH EXT_PATH("apps_data/valkyrie_esp32/esp32_seen")
 
 static void desktop_auto_lock_arm(Desktop*);
 static void desktop_auto_lock_inhibit(Desktop*);
@@ -99,13 +99,13 @@ static void desktop_load_wallpaper(Desktop*);
 static void desktop_check_wallpaper_updates(Desktop*);
 static void desktop_init_settings(Desktop*);
 
-static void fox_no_sd_draw_callback(Canvas* canvas, void* context);
+static void valkyrie_no_sd_draw_callback(Canvas* canvas, void* context);
 
-static void fox_lockout_draw_callback(Canvas* canvas, void* context) {
+static void valkyrie_lockout_draw_callback(Canvas* canvas, void* context) {
     UNUSED(context);
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
-    canvas_draw_icon(canvas, 2, 4, &I_fox_32x32);
+    canvas_draw_icon(canvas, 2, 4, &I_valkyrie_32x32);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 38, 14, "LOCKED!");
     canvas_set_font(canvas, FontSecondary);
@@ -115,14 +115,14 @@ static void fox_lockout_draw_callback(Canvas* canvas, void* context) {
     canvas_draw_str(canvas, 38, 54, "Erase.");
 }
 
-static void fox_lockout_input_callback(InputEvent* event, void* context) {
+static void valkyrie_lockout_input_callback(InputEvent* event, void* context) {
     UNUSED(event);
     UNUSED(context);
 }
 
 static volatile bool s_sd_ejected_during_lockout = false;
 
-static void fox_sd_eject_pubsub_callback(const void* message, void* context) {
+static void valkyrie_sd_eject_pubsub_callback(const void* message, void* context) {
     UNUSED(context);
     const StorageEvent* evt = message;
     if(evt->type == StorageEventTypeCardUnmount) {
@@ -132,14 +132,14 @@ static void fox_sd_eject_pubsub_callback(const void* message, void* context) {
     }
 }
 
-static void fox_desktop_show_lockout_blocking(Desktop* desktop) {
+static void valkyrie_desktop_show_lockout_blocking(Desktop* desktop) {
     s_sd_ejected_during_lockout = false;
     FuriPubSubSubscription* sub = furi_pubsub_subscribe(
-        storage_get_pubsub(desktop->storage), fox_sd_eject_pubsub_callback, NULL);
+        storage_get_pubsub(desktop->storage), valkyrie_sd_eject_pubsub_callback, NULL);
 
     ViewPort* lock_vp = view_port_alloc();
-    view_port_draw_callback_set(lock_vp, fox_lockout_draw_callback, NULL);
-    view_port_input_callback_set(lock_vp, fox_lockout_input_callback, NULL);
+    view_port_draw_callback_set(lock_vp, valkyrie_lockout_draw_callback, NULL);
+    view_port_input_callback_set(lock_vp, valkyrie_lockout_input_callback, NULL);
     gui_add_view_port(desktop->gui, lock_vp, GuiLayerFullscreen);
 
     if(furi_hal_usb_get_config() != NULL) {
@@ -156,28 +156,28 @@ static void fox_desktop_show_lockout_blocking(Desktop* desktop) {
 
         if(sd_gone && sd_overlay == NULL) {
             sd_overlay = view_port_alloc();
-            view_port_draw_callback_set(sd_overlay, fox_no_sd_draw_callback, NULL);
-            view_port_input_callback_set(sd_overlay, fox_lockout_input_callback, NULL);
+            view_port_draw_callback_set(sd_overlay, valkyrie_no_sd_draw_callback, NULL);
+            view_port_input_callback_set(sd_overlay, valkyrie_lockout_input_callback, NULL);
             gui_add_view_port(desktop->gui, sd_overlay, GuiLayerFullscreen);
         } else if(!sd_gone && sd_overlay != NULL) {
             furi_pubsub_unsubscribe(storage_get_pubsub(desktop->storage), sub);
             furi_hal_power_reset();
         }
 
-        if(fox_recovery_check_and_reset()) {
+        if(valkyrie_recovery_check_and_reset()) {
             desktop_pin_code_reset();
-            storage_common_remove(desktop->storage, FOX_LOCKOUT_FLAG_PATH);
+            storage_common_remove(desktop->storage, VALKYRIE_LOCKOUT_FLAG_PATH);
             furi_pubsub_unsubscribe(storage_get_pubsub(desktop->storage), sub);
             furi_hal_power_reset();
         }
     }
 }
 
-static void fox_format_draw_callback(Canvas* canvas, void* context) {
+static void valkyrie_format_draw_callback(Canvas* canvas, void* context) {
     UNUSED(context);
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
-    canvas_draw_icon(canvas, 2, 0, &I_fox_32x32);
+    canvas_draw_icon(canvas, 2, 0, &I_valkyrie_32x32);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 38, 10, "SD Formatted!");
     canvas_set_font(canvas, FontSecondary);
@@ -187,10 +187,10 @@ static void fox_format_draw_callback(Canvas* canvas, void* context) {
     canvas_draw_str(canvas, 2,  58, "See Help Files!");
 }
 
-static void fox_desktop_show_format_blocking(Desktop* desktop) {
+static void valkyrie_desktop_show_format_blocking(Desktop* desktop) {
     ViewPort* vp = view_port_alloc();
-    view_port_draw_callback_set(vp, fox_format_draw_callback, NULL);
-    view_port_input_callback_set(vp, fox_lockout_input_callback, NULL);
+    view_port_draw_callback_set(vp, valkyrie_format_draw_callback, NULL);
+    view_port_input_callback_set(vp, valkyrie_lockout_input_callback, NULL);
     gui_add_view_port(desktop->gui, vp, GuiLayerFullscreen);
 
     if(furi_hal_usb_get_config() != NULL) {
@@ -202,22 +202,22 @@ static void fox_desktop_show_format_blocking(Desktop* desktop) {
     }
 }
 
-static void fox_corrupt_draw_callback(Canvas* canvas, void* context) {
+static void valkyrie_corrupt_draw_callback(Canvas* canvas, void* context) {
     UNUSED(context);
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(canvas, 64, 8, AlignCenter, AlignTop, "Firmware Corrupt");
     canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str_aligned(canvas, 64, 26, AlignCenter, AlignTop, "Fox.data not found.");
+    canvas_draw_str_aligned(canvas, 64, 26, AlignCenter, AlignTop, "Valkyrie.data not found.");
     canvas_draw_str_aligned(canvas, 64, 36, AlignCenter, AlignTop, "Please re-install");
     canvas_draw_str_aligned(canvas, 64, 46, AlignCenter, AlignTop, "Valkyrie firmware.");
 }
 
-static void fox_desktop_show_corrupt_blocking(Desktop* desktop) {
+static void valkyrie_desktop_show_corrupt_blocking(Desktop* desktop) {
     ViewPort* vp = view_port_alloc();
-    view_port_draw_callback_set(vp, fox_corrupt_draw_callback, NULL);
-    view_port_input_callback_set(vp, fox_lockout_input_callback, NULL);
+    view_port_draw_callback_set(vp, valkyrie_corrupt_draw_callback, NULL);
+    view_port_input_callback_set(vp, valkyrie_lockout_input_callback, NULL);
     gui_add_view_port(desktop->gui, vp, GuiLayerFullscreen);
     if(furi_hal_usb_get_config() != NULL) {
         furi_hal_usb_set_config(NULL, NULL);
@@ -345,7 +345,7 @@ static void desktop_ensure_wallpaper(Desktop* desktop) {
 
 static volatile bool s_sd_mounted_event = false;
 
-static void fox_sd_pubsub_callback(const void* message, void* context) {
+static void valkyrie_sd_pubsub_callback(const void* message, void* context) {
     UNUSED(context);
     const StorageEvent* evt = message;
     if(evt->type == StorageEventTypeCardMount) {
@@ -353,7 +353,7 @@ static void fox_sd_pubsub_callback(const void* message, void* context) {
     }
 }
 
-static void fox_sd_mount_eventflag_callback(const void* message, void* context) {
+static void valkyrie_sd_mount_eventflag_callback(const void* message, void* context) {
     const StorageEvent* evt = message;
     FuriEventFlag* ev = context;
     if(evt->type == StorageEventTypeCardMount) furi_event_flag_set(ev, 1);
@@ -365,11 +365,11 @@ bool desktop_boot_is_ready(void) {
     return s_desktop_boot_ready;
 }
 
-static void fox_no_sd_draw_callback(Canvas* canvas, void* context) {
+static void valkyrie_no_sd_draw_callback(Canvas* canvas, void* context) {
     UNUSED(context);
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
-    canvas_draw_icon(canvas, 2, 6, &I_fox_32x32);
+    canvas_draw_icon(canvas, 2, 6, &I_valkyrie_32x32);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 38, 16, "SD Card Missing!");
     canvas_set_font(canvas, FontSecondary);
@@ -379,14 +379,14 @@ static void fox_no_sd_draw_callback(Canvas* canvas, void* context) {
     canvas_draw_str(canvas, 38, 61, "to continue...");
 }
 
-static void fox_desktop_show_no_sd_blocking(Desktop* desktop) {
+static void valkyrie_desktop_show_no_sd_blocking(Desktop* desktop) {
     s_sd_mounted_event = false;
     FuriPubSubSubscription* sub = furi_pubsub_subscribe(
-        storage_get_pubsub(desktop->storage), fox_sd_pubsub_callback, NULL);
+        storage_get_pubsub(desktop->storage), valkyrie_sd_pubsub_callback, NULL);
 
     ViewPort* vp = view_port_alloc();
-    view_port_draw_callback_set(vp, fox_no_sd_draw_callback, NULL);
-    view_port_input_callback_set(vp, fox_lockout_input_callback, NULL);
+    view_port_draw_callback_set(vp, valkyrie_no_sd_draw_callback, NULL);
+    view_port_input_callback_set(vp, valkyrie_lockout_input_callback, NULL);
     gui_add_view_port(desktop->gui, vp, GuiLayerFullscreen);
 
     while(true) {
@@ -408,11 +408,11 @@ static int32_t desktop_boot_init_settings_thread(void* context) {
 
 #define STORAGE_WATCHDOG_TEXT_CENTER_X 81
 
-static void fox_storage_watchdog_draw_recovering(Canvas* canvas, void* context) {
+static void valkyrie_storage_watchdog_draw_recovering(Canvas* canvas, void* context) {
     uint32_t attempt = (uint32_t)(uintptr_t)context;
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
-    canvas_draw_icon(canvas, 2, 6, &I_fox_32x32);
+    canvas_draw_icon(canvas, 2, 6, &I_valkyrie_32x32);
 
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(
@@ -433,11 +433,11 @@ static void fox_storage_watchdog_draw_recovering(Canvas* canvas, void* context) 
         canvas, STORAGE_WATCHDOG_TEXT_CENTER_X, 29, AlignCenter, AlignTop, buf);
 }
 
-static void fox_storage_watchdog_draw_stuck(Canvas* canvas, void* context) {
+static void valkyrie_storage_watchdog_draw_stuck(Canvas* canvas, void* context) {
     UNUSED(context);
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
-    canvas_draw_icon(canvas, 2, 6, &I_fox_32x32);
+    canvas_draw_icon(canvas, 2, 6, &I_valkyrie_32x32);
 
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(
@@ -474,16 +474,16 @@ static void desktop_storage_watchdog_trigger(Desktop* desktop) {
         DESKTOP_STORAGE_WATCHDOG_TIMEOUT_MS);
 
     ViewPort* vp = view_port_alloc();
-    view_port_input_callback_set(vp, fox_lockout_input_callback, NULL);
+    view_port_input_callback_set(vp, valkyrie_lockout_input_callback, NULL);
 
     if(trips <= DESKTOP_STORAGE_WATCHDOG_MAX_AUTO_RESETS) {
         view_port_draw_callback_set(
-            vp, fox_storage_watchdog_draw_recovering, (void*)(uintptr_t)trips);
+            vp, valkyrie_storage_watchdog_draw_recovering, (void*)(uintptr_t)trips);
         gui_add_view_port(desktop->gui, vp, GuiLayerFullscreen);
         furi_delay_ms(1500);
         desktop_storage_watchdog_usb_disconnect_and_reset();
     } else {
-        view_port_draw_callback_set(vp, fox_storage_watchdog_draw_stuck, NULL);
+        view_port_draw_callback_set(vp, valkyrie_storage_watchdog_draw_stuck, NULL);
         gui_add_view_port(desktop->gui, vp, GuiLayerFullscreen);
         while(true) {
             furi_delay_ms(1000);
@@ -514,24 +514,24 @@ static void desktop_init_settings_with_watchdog(Desktop* desktop) {
     furi_hal_rtc_set_register(FuriHalRtcRegisterStorageWatchdogTrips, 0);
 }
 
-#define FOX_SETUP_FAP_PATH EXT_PATH("apps/Fox/fox_setup.fap")
+#define VALKYRIE_SETUP_FAP_PATH EXT_PATH("apps/Valkyrie/valkyrie_setup.fap")
 
-/* Launch the fox_setup wizard (first boot only -- gated on the internal
- * /int/fox_setup.done flag). Runs from a one-shot timer, NOT a dedicated thread:
+/* Launch the valkyrie_setup wizard (first boot only -- gated on the internal
+ * /int/valkyrie_setup.done flag). Runs from a one-shot timer, NOT a dedicated thread:
  * the old thread was fire-and-forget and never joined/freed, so its 1024-byte
  * stack leaked every boot, and on first boot it stranded high (created after
  * qFlipper's CLI/RPC had filled the low heap). The timer is a normal permanent
  * desktop resource allocated low in desktop_alloc -- no stack, no leak. */
-static void desktop_fox_setup_launch_timer_cb(void* context) {
+static void desktop_valkyrie_setup_launch_timer_cb(void* context) {
     Desktop* desktop = context;
 
-    if(storage_file_exists(desktop->storage, FOX_SETUP_FLAG_PATH)) {
+    if(storage_file_exists(desktop->storage, VALKYRIE_SETUP_FLAG_PATH)) {
         return;
     }
 
-    if(!storage_file_exists(desktop->storage, FOX_SETUP_FAP_PATH)) {
-        FURI_LOG_E("FoxSetup", "fox_setup.fap not found at %s — wizard cannot launch",
-                   FOX_SETUP_FAP_PATH);
+    if(!storage_file_exists(desktop->storage, VALKYRIE_SETUP_FAP_PATH)) {
+        FURI_LOG_E("ValkyrieSetup", "valkyrie_setup.fap not found at %s — wizard cannot launch",
+                   VALKYRIE_SETUP_FAP_PATH);
 
         if(desktop->pending_slideshow) {
             view_dispatcher_send_custom_event(
@@ -540,54 +540,54 @@ static void desktop_fox_setup_launch_timer_cb(void* context) {
         return;
     }
 
-    FURI_LOG_I("FoxSetup", "Flag /int/fox_setup.done absent — launching %s", FOX_SETUP_FAP_PATH);
+    FURI_LOG_I("ValkyrieSetup", "Flag /int/valkyrie_setup.done absent — launching %s", VALKYRIE_SETUP_FAP_PATH);
 
     FuriString* err = furi_string_alloc();
-    LoaderStatus status = loader_start(desktop->loader, FOX_SETUP_FAP_PATH, FOX_SETUP_AUTO_ARG, err);
+    LoaderStatus status = loader_start(desktop->loader, VALKYRIE_SETUP_FAP_PATH, VALKYRIE_SETUP_AUTO_ARG, err);
     if(status != LoaderStatusOk) {
-        FURI_LOG_E("FoxSetup", "loader_start failed for fox_setup: %s (status=%d)",
+        FURI_LOG_E("ValkyrieSetup", "loader_start failed for valkyrie_setup: %s (status=%d)",
                    furi_string_get_cstr(err), (int)status);
     }
     furi_string_free(err);
 }
 
-#define FOX_IMPORT_FAP_PATH  EXT_PATH("apps/System/fox_import_settings.fap")
-#define FOX_IMPORT_FLAG_PATH EXT_PATH("apps_data/fox_companion/request.flag")
-#define FOX_IMPORT_POLL_MS   2000
+#define VALKYRIE_IMPORT_FAP_PATH  EXT_PATH("apps/System/valkyrie_import_settings.fap")
+#define VALKYRIE_IMPORT_FLAG_PATH EXT_PATH("apps_data/valkyrie_companion/request.flag")
+#define VALKYRIE_IMPORT_POLL_MS   2000
 
 // Launch thread: runs loader_start off the timer thread so a busy loader can
 // never stall the shared timer service.
-static FuriThread* s_fox_import_launch_thread = NULL;
+static FuriThread* s_valkyrie_import_launch_thread = NULL;
 
-static int32_t desktop_fox_import_launch_thread_fn(void* context) {
+static int32_t desktop_valkyrie_import_launch_thread_fn(void* context) {
     Desktop* desktop = context;
     FuriString* err = furi_string_alloc();
-    loader_start(desktop->loader, FOX_IMPORT_FAP_PATH, NULL, err);
+    loader_start(desktop->loader, VALKYRIE_IMPORT_FAP_PATH, NULL, err);
     furi_string_free(err);
     return 0;
 }
 
 // Periodic flag-watch: when the companion app (over BLE/USB) drops the request
 // flag, launch the external Import Companion Settings app to apply it.
-static void desktop_fox_import_timer_callback(void* context) {
+static void desktop_valkyrie_import_timer_callback(void* context) {
     Desktop* desktop = context;
-    if(s_fox_import_launch_thread &&
-       furi_thread_get_state(s_fox_import_launch_thread) == FuriThreadStateStopped) {
-        furi_thread_join(s_fox_import_launch_thread);
-        furi_thread_free(s_fox_import_launch_thread);
-        s_fox_import_launch_thread = NULL;
+    if(s_valkyrie_import_launch_thread &&
+       furi_thread_get_state(s_valkyrie_import_launch_thread) == FuriThreadStateStopped) {
+        furi_thread_join(s_valkyrie_import_launch_thread);
+        furi_thread_free(s_valkyrie_import_launch_thread);
+        s_valkyrie_import_launch_thread = NULL;
     }
-    if(s_fox_import_launch_thread != NULL) return;
+    if(s_valkyrie_import_launch_thread != NULL) return;
     if(desktop->app_running || desktop->locked || loader_is_locked(desktop->loader)) return;
-    if(!storage_file_exists(desktop->storage, FOX_IMPORT_FLAG_PATH)) return;
-    if(!storage_file_exists(desktop->storage, FOX_IMPORT_FAP_PATH)) return;
+    if(!storage_file_exists(desktop->storage, VALKYRIE_IMPORT_FLAG_PATH)) return;
+    if(!storage_file_exists(desktop->storage, VALKYRIE_IMPORT_FAP_PATH)) return;
 
-    s_fox_import_launch_thread = furi_thread_alloc();
-    furi_thread_set_name(s_fox_import_launch_thread, "FoxImportLaunch");
-    furi_thread_set_stack_size(s_fox_import_launch_thread, 1024);
-    furi_thread_set_callback(s_fox_import_launch_thread, desktop_fox_import_launch_thread_fn);
-    furi_thread_set_context(s_fox_import_launch_thread, desktop);
-    furi_thread_start(s_fox_import_launch_thread);
+    s_valkyrie_import_launch_thread = furi_thread_alloc();
+    furi_thread_set_name(s_valkyrie_import_launch_thread, "ValkyrieImportLaunch");
+    furi_thread_set_stack_size(s_valkyrie_import_launch_thread, 1024);
+    furi_thread_set_callback(s_valkyrie_import_launch_thread, desktop_valkyrie_import_launch_thread_fn);
+    furi_thread_set_context(s_valkyrie_import_launch_thread, desktop);
+    furi_thread_start(s_valkyrie_import_launch_thread);
 }
 
 static void desktop_loader_callback(const void* message, void* context) {
@@ -712,7 +712,7 @@ static void desktop_refresh_wifi_icon(Desktop* desktop) {
 
     bool wifi_connected = false;
     File* f = storage_file_alloc(desktop->storage);
-    if(storage_file_open(f, FOX_ESP32_WIFI_STATUS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+    if(storage_file_open(f, VALKYRIE_ESP32_WIFI_STATUS_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
         char buf[1] = {0};
         if(storage_file_read(f, buf, 1) == 1) {
             wifi_connected = (buf[0] == '1');
@@ -729,29 +729,29 @@ static void desktop_refresh_wifi_icon(Desktop* desktop) {
     gui_view_port_send_to_front(desktop->gui, desktop->wifi_icon_viewport);
 }
 
-#define FOX_ESP32_WIFI_RECHECK_MS        15000
-#define FOX_ESP32_WIFI_DISCOVERY_MS      (1 * 60 * 1000)
-#define FOX_ESP32_WIFI_PROBE_TIMEOUT_MS  500
-#define FOX_ESP32_WIFI_PROBE_BAUD        115200
+#define VALKYRIE_ESP32_WIFI_RECHECK_MS        15000
+#define VALKYRIE_ESP32_WIFI_DISCOVERY_MS      (1 * 60 * 1000)
+#define VALKYRIE_ESP32_WIFI_PROBE_TIMEOUT_MS  500
+#define VALKYRIE_ESP32_WIFI_PROBE_BAUD        115200
 
-#define FOX_CC1101_BOOT_SETTLE_MS        5000
+#define VALKYRIE_CC1101_BOOT_SETTLE_MS        5000
 
 typedef struct {
     FuriStreamBuffer* stream;
-} FoxWifiProbeCtx;
+} ValkyrieWifiProbeCtx;
 
-static void fox_wifi_probe_rx_callback(
+static void valkyrie_wifi_probe_rx_callback(
     FuriHalSerialHandle* handle,
     FuriHalSerialRxEvent event,
     void* context) {
-    FoxWifiProbeCtx* ctx = context;
+    ValkyrieWifiProbeCtx* ctx = context;
     if(event == FuriHalSerialRxEventData) {
         uint8_t byte = furi_hal_serial_async_rx(handle);
         furi_stream_buffer_send(ctx->stream, &byte, 1, 0);
     }
 }
 
-static int fox_wifi_probe_pins(FuriHalSerialId serial_id) {
+static int valkyrie_wifi_probe_pins(FuriHalSerialId serial_id) {
     Expansion* expansion = furi_record_open(RECORD_EXPANSION);
     expansion_disable(expansion);
 
@@ -765,13 +765,13 @@ static int fox_wifi_probe_pins(FuriHalSerialId serial_id) {
     FuriHalBus bus = (serial_id == FuriHalSerialIdUsart) ? FuriHalBusUSART1 : FuriHalBusLPUART1;
     bool serial_owned = !furi_hal_bus_is_enabled(bus);
     if(serial_owned) {
-        furi_hal_serial_init(handle, FOX_ESP32_WIFI_PROBE_BAUD);
+        furi_hal_serial_init(handle, VALKYRIE_ESP32_WIFI_PROBE_BAUD);
     }
-    furi_hal_serial_set_br(handle, FOX_ESP32_WIFI_PROBE_BAUD);
+    furi_hal_serial_set_br(handle, VALKYRIE_ESP32_WIFI_PROBE_BAUD);
 
-    FoxWifiProbeCtx ctx;
+    ValkyrieWifiProbeCtx ctx;
     ctx.stream = furi_stream_buffer_alloc(256, 1);
-    furi_hal_serial_async_rx_start(handle, fox_wifi_probe_rx_callback, &ctx, false);
+    furi_hal_serial_async_rx_start(handle, valkyrie_wifi_probe_rx_callback, &ctx, false);
 
     static const char cmd[] = "[WIFI/STATUS]\r\n";
     furi_hal_serial_tx(handle, (const uint8_t*)cmd, strlen(cmd));
@@ -779,7 +779,7 @@ static int fox_wifi_probe_pins(FuriHalSerialId serial_id) {
     char line[32];
     size_t line_len = 0;
     int result = -2;
-    uint32_t deadline = furi_get_tick() + furi_ms_to_ticks(FOX_ESP32_WIFI_PROBE_TIMEOUT_MS);
+    uint32_t deadline = furi_get_tick() + furi_ms_to_ticks(VALKYRIE_ESP32_WIFI_PROBE_TIMEOUT_MS);
     while(furi_get_tick() < deadline) {
         uint8_t byte;
         uint32_t remaining = deadline - furi_get_tick();
@@ -822,7 +822,7 @@ static int fox_wifi_probe_pins(FuriHalSerialId serial_id) {
     return result;
 }
 
-static void fox_tz_refresh_send(FuriHalSerialId serial_id) {
+static void valkyrie_tz_refresh_send(FuriHalSerialId serial_id) {
     Expansion* expansion = furi_record_open(RECORD_EXPANSION);
     expansion_disable(expansion);
 
@@ -835,9 +835,9 @@ static void fox_tz_refresh_send(FuriHalSerialId serial_id) {
     FuriHalBus bus = (serial_id == FuriHalSerialIdUsart) ? FuriHalBusUSART1 : FuriHalBusLPUART1;
     bool serial_owned = !furi_hal_bus_is_enabled(bus);
     if(serial_owned) {
-        furi_hal_serial_init(handle, FOX_ESP32_WIFI_PROBE_BAUD);
+        furi_hal_serial_init(handle, VALKYRIE_ESP32_WIFI_PROBE_BAUD);
     }
-    furi_hal_serial_set_br(handle, FOX_ESP32_WIFI_PROBE_BAUD);
+    furi_hal_serial_set_br(handle, VALKYRIE_ESP32_WIFI_PROBE_BAUD);
 
     static const char cmd[] = "[TZ/REFRESH]\r\n";
     furi_hal_serial_tx(handle, (const uint8_t*)cmd, strlen(cmd));
@@ -851,12 +851,12 @@ static void fox_tz_refresh_send(FuriHalSerialId serial_id) {
     furi_record_close(RECORD_EXPANSION);
 }
 
-static void fox_wifi_status_write_raw(Storage* storage, bool connected) {
+static void valkyrie_wifi_status_write_raw(Storage* storage, bool connected) {
     storage_simply_mkdir(storage, "/ext/apps_data");
-    storage_simply_mkdir(storage, "/ext/apps_data/fox_esp32");
+    storage_simply_mkdir(storage, "/ext/apps_data/valkyrie_esp32");
 
     File* file = storage_file_alloc(storage);
-    if(storage_file_open(file, FOX_ESP32_WIFI_STATUS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+    if(storage_file_open(file, VALKYRIE_ESP32_WIFI_STATUS_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
         const char* v = connected ? "1" : "0";
         storage_file_write(file, v, 1);
     }
@@ -864,12 +864,12 @@ static void fox_wifi_status_write_raw(Storage* storage, bool connected) {
     storage_file_free(file);
 }
 
-static void fox_wifi_mark_esp32_seen(Storage* storage) {
+static void valkyrie_wifi_mark_esp32_seen(Storage* storage) {
     storage_simply_mkdir(storage, "/ext/apps_data");
-    storage_simply_mkdir(storage, "/ext/apps_data/fox_esp32");
+    storage_simply_mkdir(storage, "/ext/apps_data/valkyrie_esp32");
 
     File* file = storage_file_alloc(storage);
-    storage_file_open(file, FOX_ESP32_SEEN_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS);
+    storage_file_open(file, VALKYRIE_ESP32_SEEN_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS);
     storage_file_close(file);
     storage_file_free(file);
 }
@@ -904,7 +904,7 @@ static void desktop_cc1101_ext_check(Desktop* desktop) {
 static int32_t desktop_wifi_recheck_thread(void* context) {
     Desktop* desktop = context;
 
-    bool esp32_seen = storage_file_exists(desktop->storage, FOX_ESP32_SEEN_PATH);
+    bool esp32_seen = storage_file_exists(desktop->storage, VALKYRIE_ESP32_SEEN_PATH);
 
     bool first_pass = true;
 
@@ -912,7 +912,7 @@ static int32_t desktop_wifi_recheck_thread(void* context) {
     uint32_t thread_start_tick = furi_get_tick();
     while(true) {
         if(!first_pass) {
-            furi_delay_ms(esp32_seen ? FOX_ESP32_WIFI_RECHECK_MS : FOX_ESP32_WIFI_DISCOVERY_MS);
+            furi_delay_ms(esp32_seen ? VALKYRIE_ESP32_WIFI_RECHECK_MS : VALKYRIE_ESP32_WIFI_DISCOVERY_MS);
         }
         first_pass = false;
 
@@ -921,17 +921,17 @@ static int32_t desktop_wifi_recheck_thread(void* context) {
         }
 
         FuriHalSerialId working_id = FuriHalSerialIdUsart;
-        int result_usart = fox_wifi_probe_pins(FuriHalSerialIdUsart);
+        int result_usart = valkyrie_wifi_probe_pins(FuriHalSerialIdUsart);
         int result = result_usart;
         if(result_usart == -2) {
 
-            result = fox_wifi_probe_pins(FuriHalSerialIdLpuart);
+            result = valkyrie_wifi_probe_pins(FuriHalSerialIdLpuart);
             working_id = FuriHalSerialIdLpuart;
         }
 
         if(result != -1) {
             bool connected = (result == 1);
-            fox_wifi_status_write_raw(desktop->storage, connected);
+            valkyrie_wifi_status_write_raw(desktop->storage, connected);
             if(connected != desktop->wifi_connected) {
                 desktop->wifi_connected = connected;
                 view_port_update(desktop->wifi_icon_viewport);
@@ -939,7 +939,7 @@ static int32_t desktop_wifi_recheck_thread(void* context) {
 
             if(!esp32_seen && (result == 0 || result == 1)) {
                 esp32_seen = true;
-                fox_wifi_mark_esp32_seen(desktop->storage);
+                valkyrie_wifi_mark_esp32_seen(desktop->storage);
             }
 
             if(connected) {
@@ -949,13 +949,13 @@ static int32_t desktop_wifi_recheck_thread(void* context) {
                     int slot = now.hour * 2 + (now.minute >= 30 ? 1 : 0);
                     if(slot != last_tz_refresh_slot) {
                         last_tz_refresh_slot = slot;
-                        fox_tz_refresh_send(working_id);
+                        valkyrie_tz_refresh_send(working_id);
                     }
                 }
             }
         }
 
-        if(furi_get_tick() - thread_start_tick >= furi_ms_to_ticks(FOX_CC1101_BOOT_SETTLE_MS)) {
+        if(furi_get_tick() - thread_start_tick >= furi_ms_to_ticks(VALKYRIE_CC1101_BOOT_SETTLE_MS)) {
 
             furi_delay_ms(300);
 
@@ -988,13 +988,13 @@ static void desktop_wallpaper_draw_callback(Canvas* canvas, void* model) {
 #define RAM_DEFRAG_BANNER_HOLD_MS 1100 /* full-height dwell for all banners (+0.3s) */
 #define RAM_FREE_BANNER_MAX 92160u /* 90 KB: only warn "Free RAM" below this */
 
-/* Desktop notification priority, filtered by the Fox "Notification Text" setting
+/* Desktop notification priority, filtered by the Valkyrie "Notification Text" setting
  * (All / Critical / None): Critical banners show unless None; Info banners show only
  * on All. Give any future banner a priority and the filtering is automatic. */
 typedef enum {
-    FoxBannerPrioCritical, /* warnings, failures, in-progress */
-    FoxBannerPrioInfo,     /* success / FYI */
-} FoxBannerPrio;
+    ValkyrieBannerPrioCritical, /* warnings, failures, in-progress */
+    ValkyrieBannerPrioInfo,     /* success / FYI */
+} ValkyrieBannerPrio;
 
 /* Last "RAM FRAGMENTED x%" and "Free RAM Block xxKB" values shown. RAM-only (.data,
  * reset on every boot -- never persisted) so each re-shows once after a fresh boot
@@ -1002,20 +1002,20 @@ typedef enum {
 static uint8_t s_ram_frag_last_pct = 0xFF;
 static uint8_t s_ram_free_last_kb  = 0xFF;
 
-/* Should a banner of this priority show, per the Fox "Notification Text" setting?
+/* Should a banner of this priority show, per the Valkyrie "Notification Text" setting?
  * Read lazily -- only when a banner is about to show (rare + deduped) -- so there is
  * no per-app-exit settings-file read. */
-static bool desktop_banner_allowed(FoxBannerPrio prio) {
-    uint8_t mode = fox_settings_get_notification_text();
-    if(mode == FOX_NOTIFY_TEXT_NONE) return false;
-    if(mode == FOX_NOTIFY_TEXT_CRITICAL && prio == FoxBannerPrioInfo) return false;
+static bool desktop_banner_allowed(ValkyrieBannerPrio prio) {
+    uint8_t mode = valkyrie_settings_get_notification_text();
+    if(mode == VALKYRIE_NOTIFY_TEXT_NONE) return false;
+    if(mode == VALKYRIE_NOTIFY_TEXT_CRITICAL && prio == ValkyrieBannerPrioInfo) return false;
     return true;
 }
 
 /* Instant-drop a desktop banner at full height, hold, slide up, clear -- only if the
  * setting allows this priority. No heap alloc (text -> Gui's fixed char[24]). */
 static void desktop_banner_flash(
-    Desktop* desktop, const char* text, GuiDesktopNotifyIcon icon, FoxBannerPrio prio) {
+    Desktop* desktop, const char* text, GuiDesktopNotifyIcon icon, ValkyrieBannerPrio prio) {
     if(!desktop_banner_allowed(prio)) return;
     gui_desktop_notification_set(desktop->gui, text, (int8_t)RAM_DEFRAG_BANNER_ROWS, icon);
     furi_delay_ms(RAM_DEFRAG_BANNER_HOLD_MS);
@@ -1035,7 +1035,7 @@ static bool desktop_ram_defrag_reseat(Desktop* desktop) {
     /* Show the in-progress banner only if the setting allows a Critical banner; the
      * reseat and its timing run either way -- only the display is gated. Appears
      * instantly at full height on the way DOWN; slides UP row-by-row below. */
-    bool show_progress = desktop_banner_allowed(FoxBannerPrioCritical);
+    bool show_progress = desktop_banner_allowed(ValkyrieBannerPrioCritical);
     if(show_progress) {
         gui_desktop_notification_set(
             desktop->gui, "Defragmenting RAM", (int8_t)RAM_DEFRAG_BANNER_ROWS, GuiDesktopNotifyIconInfo);
@@ -1077,7 +1077,7 @@ static bool desktop_ram_defrag_reseat(Desktop* desktop) {
         desktop,
         reseat_ok ? "Defragment Success!" : "Defragment Failed",
         reseat_ok ? GuiDesktopNotifyIconInfo : GuiDesktopNotifyIconWarning,
-        reseat_ok ? FoxBannerPrioInfo : FoxBannerPrioCritical);
+        reseat_ok ? ValkyrieBannerPrioInfo : ValkyrieBannerPrioCritical);
     return reseat_ok;
 }
 
@@ -1104,7 +1104,7 @@ void desktop_ram_defrag_if_wedged(Desktop* desktop) {
                 s_ram_free_last_kb = kb;
                 char buf[28];
                 snprintf(buf, sizeof(buf), "Free RAM: %uk", (unsigned)kb);
-                desktop_banner_flash(desktop, buf, GuiDesktopNotifyIconInfo, FoxBannerPrioInfo);
+                desktop_banner_flash(desktop, buf, GuiDesktopNotifyIconInfo, ValkyrieBannerPrioInfo);
             }
         }
         return;
@@ -1130,7 +1130,7 @@ void desktop_ram_defrag_if_wedged(Desktop* desktop) {
             s_ram_frag_last_pct = pct;
             char buf[28]; /* worst-case %u is 10 digits -> no -Werror=format-truncation */
             snprintf(buf, sizeof(buf), "RAM FRAGMENTED %u%%", (unsigned)pct);
-            desktop_banner_flash(desktop, buf, GuiDesktopNotifyIconWarning, FoxBannerPrioCritical);
+            desktop_banner_flash(desktop, buf, GuiDesktopNotifyIconWarning, ValkyrieBannerPrioCritical);
         }
     }
 }
@@ -1180,13 +1180,13 @@ static bool desktop_custom_event_callback(void* context, uint32_t event) {
     } else if(event == DesktopGlobalSdCardRemoved) {
         if(desktop->no_sd_viewport == NULL) {
             desktop->no_sd_viewport = view_port_alloc();
-            view_port_draw_callback_set(desktop->no_sd_viewport, fox_no_sd_draw_callback, NULL);
-            view_port_input_callback_set(desktop->no_sd_viewport, fox_lockout_input_callback, NULL);
+            view_port_draw_callback_set(desktop->no_sd_viewport, valkyrie_no_sd_draw_callback, NULL);
+            view_port_input_callback_set(desktop->no_sd_viewport, valkyrie_lockout_input_callback, NULL);
             gui_add_view_port(desktop->gui, desktop->no_sd_viewport, GuiLayerFullscreen);
         }
     } else if(event == DesktopGlobalSdCardMounted) {
-        fox_settings_sync_int_to_sd();
-        fox_settings_sync_sd_to_int();
+        valkyrie_settings_sync_int_to_sd();
+        valkyrie_settings_sync_sd_to_int();
         if(desktop->no_sd_viewport != NULL) {
             furi_delay_ms(400);
             furi_hal_power_reset();
@@ -1225,29 +1225,29 @@ static void desktop_tick_event_callback(void* context) {
         Storage* s = app->storage;
         bool sd_present = (storage_sd_status(s) == FSE_OK);
 
-        bool int_ok = storage_file_exists(s, FOX_SETTINGS_INT_PATH);
-        bool ext_ok = sd_present && storage_file_exists(s, FOX_SETTINGS_EXT_PATH);
+        bool int_ok = storage_file_exists(s, VALKYRIE_SETTINGS_INT_PATH);
+        bool ext_ok = sd_present && storage_file_exists(s, VALKYRIE_SETTINGS_EXT_PATH);
 
         if(!int_ok && !ext_ok) {
-            if(storage_file_exists(s, FOX_SETUP_FLAG_PATH)) {
+            if(storage_file_exists(s, VALKYRIE_SETUP_FLAG_PATH)) {
                 furi_hal_power_reset();
             }
         } else if(!int_ok && ext_ok) {
-            fox_settings_sync_sd_to_int();
+            valkyrie_settings_sync_sd_to_int();
         } else if(int_ok && sd_present && !ext_ok) {
-            fox_settings_sync_int_to_sd();
+            valkyrie_settings_sync_int_to_sd();
         }
 
         if(sd_present) {
-            bool flag_int = storage_file_exists(s, FOX_SETUP_FLAG_PATH);
-            bool flag_ext = storage_file_exists(s, FOX_SETUP_FLAG_EXT_PATH);
+            bool flag_int = storage_file_exists(s, VALKYRIE_SETUP_FLAG_PATH);
+            bool flag_ext = storage_file_exists(s, VALKYRIE_SETUP_FLAG_EXT_PATH);
             if(flag_int && !flag_ext) {
-                storage_common_copy(s, FOX_SETUP_FLAG_PATH, FOX_SETUP_FLAG_EXT_PATH);
+                storage_common_copy(s, VALKYRIE_SETUP_FLAG_PATH, VALKYRIE_SETUP_FLAG_EXT_PATH);
             } else if(!flag_int && flag_ext) {
-                storage_common_copy(s, FOX_SETUP_FLAG_EXT_PATH, FOX_SETUP_FLAG_PATH);
+                storage_common_copy(s, VALKYRIE_SETUP_FLAG_EXT_PATH, VALKYRIE_SETUP_FLAG_PATH);
             }
 
-            const char* pin_pending = EXT_PATH("apps_data/fox_setup/fox_pend.tmp");
+            const char* pin_pending = EXT_PATH("apps_data/valkyrie_setup/valkyrie_pend.tmp");
             if(storage_file_exists(s, pin_pending)) {
                 File* pf = storage_file_alloc(s);
                 if(storage_file_open(pf, pin_pending, FSAM_READ, FSOM_OPEN_EXISTING)) {
@@ -1397,7 +1397,7 @@ static bool desktop_wallpaper_header_is_128x64(Storage* storage, const char* pat
 
 static void desktop_apply_one_time_update(Desktop* desktop) {
     if(storage_sd_status(desktop->storage) != FSE_OK) return;
-    if(storage_file_exists(desktop->storage, FOX_UPDATE_2011_FLAG_PATH)) return;
+    if(storage_file_exists(desktop->storage, VALKYRIE_UPDATE_2011_FLAG_PATH)) return;
 
     char default_path[96];
     snprintf(default_path, sizeof(default_path), "%s/%s", WALLPAPER_DIR, DEFAULT_WALLPAPER_NAME);
@@ -1410,7 +1410,7 @@ static void desktop_apply_one_time_update(Desktop* desktop) {
 
         if(!is_stock) {
             char backup_path[96];
-            for(uint8_t n = 2; n < FOX_UPDATE_WALLPAPER_BACKUP_MAX; n++) {
+            for(uint8_t n = 2; n < VALKYRIE_UPDATE_WALLPAPER_BACKUP_MAX; n++) {
                 snprintf(
                     backup_path, sizeof(backup_path), "%s/Default%u.xbm", WALLPAPER_DIR, (unsigned)n);
                 if(!storage_file_exists(desktop->storage, backup_path)) {
@@ -1428,17 +1428,17 @@ static void desktop_apply_one_time_update(Desktop* desktop) {
     }
 
     FlipperFormat* settings = flipper_format_file_alloc(desktop->storage);
-    if(flipper_format_file_open_existing(settings, FOX_UPDATE_SUBGHZ_SETTINGS_PATH)) {
-        float rssi = FOX_UPDATE_SUBGHZ_RSSI;
+    if(flipper_format_file_open_existing(settings, VALKYRIE_UPDATE_SUBGHZ_SETTINGS_PATH)) {
+        float rssi = VALKYRIE_UPDATE_SUBGHZ_RSSI;
         bool updated =
-            flipper_format_update_float(settings, FOX_UPDATE_SUBGHZ_RSSI_KEY, &rssi, 1);
+            flipper_format_update_float(settings, VALKYRIE_UPDATE_SUBGHZ_RSSI_KEY, &rssi, 1);
         FURI_LOG_I(TAG, "One-time update: Sub-GHz RSSI threshold reset (%d)", (int)updated);
     }
     flipper_format_free(settings);
 
     storage_simply_mkdir(desktop->storage, "/ext/System");
     File* flag = storage_file_alloc(desktop->storage);
-    if(storage_file_open(flag, FOX_UPDATE_2011_FLAG_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+    if(storage_file_open(flag, VALKYRIE_UPDATE_2011_FLAG_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
         storage_file_close(flag);
     }
     storage_file_free(flag);
@@ -1618,13 +1618,13 @@ static void desktop_check_wallpaper_updates(Desktop* desktop) {
 
 static uint8_t desktop_alarm_weekday_mask(uint8_t weekday) {
     switch(weekday) {
-    case 1: return FOX_ALARM_DAY_MON;
-    case 2: return FOX_ALARM_DAY_TUE;
-    case 3: return FOX_ALARM_DAY_WED;
-    case 4: return FOX_ALARM_DAY_THU;
-    case 5: return FOX_ALARM_DAY_FRI;
-    case 6: return FOX_ALARM_DAY_SAT;
-    case 7: return FOX_ALARM_DAY_SUN;
+    case 1: return VALKYRIE_ALARM_DAY_MON;
+    case 2: return VALKYRIE_ALARM_DAY_TUE;
+    case 3: return VALKYRIE_ALARM_DAY_WED;
+    case 4: return VALKYRIE_ALARM_DAY_THU;
+    case 5: return VALKYRIE_ALARM_DAY_FRI;
+    case 6: return VALKYRIE_ALARM_DAY_SAT;
+    case 7: return VALKYRIE_ALARM_DAY_SUN;
     default: return 0;
     }
 }
@@ -1666,7 +1666,7 @@ static void desktop_check_alarms(Desktop* desktop) {
     bool settings_changed = false;
 
     for(uint8_t i = 0; i < desktop->settings.alarm_count; i++) {
-        FoxAlarm* alarm = &desktop->settings.alarms[i];
+        ValkyrieAlarm* alarm = &desktop->settings.alarms[i];
         if(!alarm->active) continue;
         if(alarm->hour != dt.hour || alarm->minute != dt.minute) continue;
         if(alarm->recurring && !(alarm->days_mask & today_mask)) continue;
@@ -1788,7 +1788,7 @@ static void desktop_init_settings(Desktop* desktop) {
         desktop_settings_save(&desktop->settings);
     }
 
-    fox_theme_set_style(desktop->settings.menu_theme);
+    valkyrie_theme_set_style(desktop->settings.menu_theme);
     desktop_apply_settings(desktop);
 }
 
@@ -1949,15 +1949,15 @@ static Desktop* desktop_alloc(void) {
     desktop->ram_watchdog_timer =
         furi_timer_alloc(desktop_ram_watchdog_timer_callback, FuriTimerTypePeriodic, desktop);
 
-    desktop->fox_import_timer =
-        furi_timer_alloc(desktop_fox_import_timer_callback, FuriTimerTypePeriodic, desktop);
-    desktop->fox_setup_timer =
-        furi_timer_alloc(desktop_fox_setup_launch_timer_cb, FuriTimerTypeOnce, desktop);
+    desktop->valkyrie_import_timer =
+        furi_timer_alloc(desktop_valkyrie_import_timer_callback, FuriTimerTypePeriodic, desktop);
+    desktop->valkyrie_setup_timer =
+        furi_timer_alloc(desktop_valkyrie_setup_launch_timer_cb, FuriTimerTypeOnce, desktop);
 
     desktop->app_running = loader_is_locked(desktop->loader);
 
     desktop->wifi_recheck_thread =
-        furi_thread_alloc_ex("FoxWifiRecheck", 2048, desktop_wifi_recheck_thread, desktop);
+        furi_thread_alloc_ex("ValkyrieWifiRecheck", 2048, desktop_wifi_recheck_thread, desktop);
     furi_thread_start(desktop->wifi_recheck_thread);
 
     furi_record_create(RECORD_DESKTOP, desktop);
@@ -2153,7 +2153,7 @@ int32_t desktop_srv(void* p) {
         if(storage_sd_status(desktop->storage) != FSE_OK) {
             FuriEventFlag* sd_ev = furi_event_flag_alloc();
             FuriPubSubSubscription* sub = furi_pubsub_subscribe(
-                storage_get_pubsub(desktop->storage), fox_sd_mount_eventflag_callback, sd_ev);
+                storage_get_pubsub(desktop->storage), valkyrie_sd_mount_eventflag_callback, sd_ev);
             if(storage_sd_status(desktop->storage) != FSE_OK) {
                 furi_event_flag_wait(sd_ev, 1, FuriFlagWaitAny, 5000);
             }
@@ -2161,7 +2161,7 @@ int32_t desktop_srv(void* p) {
             furi_event_flag_free(sd_ev);
         }
         if(storage_sd_status(desktop->storage) != FSE_OK) {
-            fox_desktop_show_no_sd_blocking(desktop);
+            valkyrie_desktop_show_no_sd_blocking(desktop);
         }
     }
 
@@ -2186,14 +2186,14 @@ int32_t desktop_srv(void* p) {
     desktop_ensure_wallpaper(desktop);
 
     {
-        bool format_flagged = storage_file_exists(desktop->storage, FOX_FORMAT_FLAG_PATH);
-        bool lock_flagged   = storage_file_exists(desktop->storage, FOX_LOCKOUT_FLAG_PATH);
+        bool format_flagged = storage_file_exists(desktop->storage, VALKYRIE_FORMAT_FLAG_PATH);
+        bool lock_flagged   = storage_file_exists(desktop->storage, VALKYRIE_LOCKOUT_FLAG_PATH);
         if(format_flagged) {
-            fox_desktop_show_format_blocking(desktop);
+            valkyrie_desktop_show_format_blocking(desktop);
 
         }
         if(lock_flagged) {
-            fox_desktop_show_lockout_blocking(desktop);
+            valkyrie_desktop_show_lockout_blocking(desktop);
 
         }
     }
@@ -2209,63 +2209,63 @@ int32_t desktop_srv(void* p) {
         desktop_settings_save(&desktop->settings);
     }
 
-    if(fox_settings_import_override()) {
-        FURI_LOG_I("Desktop", "Fox.Settings override applied");
+    if(valkyrie_settings_import_override()) {
+        FURI_LOG_I("Desktop", "Valkyrie.Settings override applied");
         furi_hal_power_reset();
     }
 
-    if(fox_recovery_check_and_reset()) {
+    if(valkyrie_recovery_check_and_reset()) {
 
         desktop_pin_code_reset();
-        storage_common_remove(desktop->storage, FOX_LOCKOUT_FLAG_PATH);
-        FoxEscrowData recovery_escrow;
-        memset(&recovery_escrow, 0, sizeof(FoxEscrowData));
-        if(fox_escrow_load_and_verify(&recovery_escrow)) {
+        storage_common_remove(desktop->storage, VALKYRIE_LOCKOUT_FLAG_PATH);
+        ValkyrieEscrowData recovery_escrow;
+        memset(&recovery_escrow, 0, sizeof(ValkyrieEscrowData));
+        if(valkyrie_escrow_load_and_verify(&recovery_escrow)) {
             recovery_escrow.active_fail_count = 0;
-            fox_escrow_save_state(&recovery_escrow);
+            valkyrie_escrow_save_state(&recovery_escrow);
         }
         furi_hal_power_reset();
     }
 
     if(storage_file_exists(desktop->storage, SLIDESHOW_FS_PATH)) {
-        storage_common_remove(desktop->storage, FOX_LOCKOUT_FLAG_PATH);
-        storage_common_remove(desktop->storage, FOX_FORMAT_FLAG_PATH);
+        storage_common_remove(desktop->storage, VALKYRIE_LOCKOUT_FLAG_PATH);
+        storage_common_remove(desktop->storage, VALKYRIE_FORMAT_FLAG_PATH);
         desktop_pin_code_reset();
-        storage_common_remove(desktop->storage, FOX_SETUP_FLAG_PATH);
-        storage_common_remove(desktop->storage, FOX_SETUP_FLAG_EXT_PATH);
+        storage_common_remove(desktop->storage, VALKYRIE_SETUP_FLAG_PATH);
+        storage_common_remove(desktop->storage, VALKYRIE_SETUP_FLAG_EXT_PATH);
         storage_common_remove(desktop->storage,
-                              EXT_PATH("apps_data/fox_setup/completed.flag"));
+                              EXT_PATH("apps_data/valkyrie_setup/completed.flag"));
     }
 
     {
-        bool setup_done = storage_file_exists(desktop->storage, FOX_SETUP_FLAG_PATH);
-        bool int_ok = storage_file_exists(desktop->storage, FOX_SETTINGS_INT_PATH);
-        bool ext_ok = storage_file_exists(desktop->storage, FOX_SETTINGS_EXT_PATH);
+        bool setup_done = storage_file_exists(desktop->storage, VALKYRIE_SETUP_FLAG_PATH);
+        bool int_ok = storage_file_exists(desktop->storage, VALKYRIE_SETTINGS_INT_PATH);
+        bool ext_ok = storage_file_exists(desktop->storage, VALKYRIE_SETTINGS_EXT_PATH);
 
         if(!int_ok && !ext_ok && setup_done) {
 
-            fox_desktop_show_corrupt_blocking(desktop);
+            valkyrie_desktop_show_corrupt_blocking(desktop);
 
         } else if(!int_ok && ext_ok) {
 
-            fox_settings_sync_sd_to_int();
+            valkyrie_settings_sync_sd_to_int();
         } else if(int_ok && !ext_ok) {
 
-            fox_settings_sync_int_to_sd();
+            valkyrie_settings_sync_int_to_sd();
         }
 
     }
 
     {
-        bool flag_int = storage_file_exists(desktop->storage, FOX_SETUP_FLAG_PATH);
-        bool flag_ext = storage_file_exists(desktop->storage, FOX_SETUP_FLAG_EXT_PATH);
+        bool flag_int = storage_file_exists(desktop->storage, VALKYRIE_SETUP_FLAG_PATH);
+        bool flag_ext = storage_file_exists(desktop->storage, VALKYRIE_SETUP_FLAG_EXT_PATH);
 
         if(flag_int && !flag_ext) {
 
-            storage_common_copy(desktop->storage, FOX_SETUP_FLAG_PATH, FOX_SETUP_FLAG_EXT_PATH);
+            storage_common_copy(desktop->storage, VALKYRIE_SETUP_FLAG_PATH, VALKYRIE_SETUP_FLAG_EXT_PATH);
         } else if(!flag_int && flag_ext) {
 
-            storage_common_copy(desktop->storage, FOX_SETUP_FLAG_EXT_PATH, FOX_SETUP_FLAG_PATH);
+            storage_common_copy(desktop->storage, VALKYRIE_SETUP_FLAG_EXT_PATH, VALKYRIE_SETUP_FLAG_PATH);
         }
 
     }
@@ -2273,20 +2273,20 @@ int32_t desktop_srv(void* p) {
     scene_manager_next_scene(desktop->scene_manager, DesktopSceneMain);
 
     furi_timer_start(desktop->ram_watchdog_timer, furi_ms_to_ticks(RAM_WATCHDOG_POLL_MS));
-    furi_timer_start(desktop->fox_import_timer, furi_ms_to_ticks(FOX_IMPORT_POLL_MS));
+    furi_timer_start(desktop->valkyrie_import_timer, furi_ms_to_ticks(VALKYRIE_IMPORT_POLL_MS));
 
     bool wiper_screen_active = false;
     if(desktop_pin_code_is_set()) {
-        FoxEscrowData hcheck;
-        memset(&hcheck, 0, sizeof(FoxEscrowData));
-        wiper_screen_active = fox_escrow_load_and_verify(&hcheck) &&
+        ValkyrieEscrowData hcheck;
+        memset(&hcheck, 0, sizeof(ValkyrieEscrowData));
+        wiper_screen_active = valkyrie_escrow_load_and_verify(&hcheck) &&
                           (hcheck.active_fail_count == 0xFF);
         desktop_lock(desktop);
     }
 
     if(!wiper_screen_active && storage_file_exists(desktop->storage, SLIDESHOW_FS_PATH)) {
-        bool fox_setup_pending = !storage_file_exists(desktop->storage, FOX_SETUP_FLAG_PATH);
-        if(fox_setup_pending) {
+        bool valkyrie_setup_pending = !storage_file_exists(desktop->storage, VALKYRIE_SETUP_FLAG_PATH);
+        if(valkyrie_setup_pending) {
             desktop->pending_slideshow = true;
         } else {
             scene_manager_next_scene(desktop->scene_manager, DesktopSceneSlideshow);
@@ -2296,7 +2296,7 @@ int32_t desktop_srv(void* p) {
     /* Fire the one-shot wizard-launch timer (200 ms, so the desktop UI settles
      * first). The callback re-checks the internal setup flag, so starting it
      * unconditionally is harmless on an already-configured device. */
-    furi_timer_start(desktop->fox_setup_timer, furi_ms_to_ticks(200));
+    furi_timer_start(desktop->valkyrie_setup_timer, furi_ms_to_ticks(200));
 
     if(!furi_hal_version_do_i_belong_here()) {
         scene_manager_next_scene(desktop->scene_manager, DesktopSceneHwMismatch);
@@ -2316,7 +2316,7 @@ int32_t desktop_srv(void* p) {
         scene_manager_next_scene(desktop->scene_manager, DesktopSceneSecureEnclave);
     }
 
-    /* FoxFW: all permanent desktop allocations are now placed; let the VCP
+    /* Valkyrie: all permanent desktop allocations are now placed; let the VCP
      * service enumerate so qFlipper's RPC lands above them (high/transient)
      * instead of wedging the low heap on first boot. */
     furi_hal_usb_boot_gate_release();

@@ -1,4 +1,4 @@
-/* enc_audi_v1.fal : SD encoder for audi_v1 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_audi_v1.fal : SD encoder for audi_v1 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_audi_v1 enc_audi_v1__subghz_protocol_audi_v1
 #define subghz_protocol_encoder_audi_v1_alloc enc_audi_v1__subghz_protocol_encoder_audi_v1_alloc
@@ -560,7 +560,7 @@ void* subghz_protocol_encoder_audi_v1_alloc(SubGhzEnvironment* environment) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_audi_v1_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

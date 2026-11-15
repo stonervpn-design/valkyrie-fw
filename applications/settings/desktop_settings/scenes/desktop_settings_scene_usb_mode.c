@@ -5,8 +5,8 @@
 
 #define MASS_STORAGE_FAP_PATH EXT_PATH("apps/USB/mass_storage.fap")
 #define MASS_STORAGE_SD_CARD_ARG "sdcard"
-#define MUSIC_USB_FAP_PATH EXT_PATH("apps/USB/fox_mp3_usb.fap")
-#define MEDIA_USB_FAP_PATH EXT_PATH("apps/USB/fox_media_usb.fap")
+#define MUSIC_USB_FAP_PATH EXT_PATH("apps/USB/valkyrie_mp3_usb.fap")
+#define MEDIA_USB_FAP_PATH EXT_PATH("apps/USB/valkyrie_media_usb.fap")
 
 static void desktop_settings_scene_usb_mode_chosen(void* context, uint8_t option) {
     DesktopSettingsApp* app = context;

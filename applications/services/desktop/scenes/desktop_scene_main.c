@@ -27,7 +27,7 @@ static void desktop_scene_main_open_app_or_profile(Desktop* desktop, FavoriteApp
 
     if(!load_ok) {
         loader_start_detached_with_gui_error(
-            desktop->loader, EXT_PATH("apps/Fox/ffb.fap"), NULL);
+            desktop->loader, EXT_PATH("apps/Valkyrie/ffb.fap"), NULL);
     }
 }
 

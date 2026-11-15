@@ -5,7 +5,7 @@
 
 /* Packed bit buffers for decoders that collect one 0/1 value per bit or half-bit.
  * Bit i lives in byte i >> 3 at bit position i & 7 (LSB first). Values read back
- * as 0 or 1, exactly like the former one-byte-per-entry arrays. FoxFW2.0 2026-10-22. */
+ * as 0 or 1, exactly like the former one-byte-per-entry arrays. Valkyrie2.0 2026-10-22. */
 
 #define SUBGHZ_BITBUF_BYTES(n) (((n) + 7U) / 8U)
 

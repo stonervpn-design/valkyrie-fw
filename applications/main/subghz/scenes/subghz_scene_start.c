@@ -1,6 +1,6 @@
 #include "../subghz_i.h"
 #include "../views/subghz_view_start_grid.h"
-#include <gui/modules/fox_theme.h>
+#include <gui/modules/valkyrie_theme.h>
 #include "subghz_scene_start.h"
 #include <loader/loader.h>
 #include <storage/storage.h>
@@ -10,8 +10,8 @@
 
 #define SUBGHZ_MOD_ANALYZER_FAP_PATH  EXT_PATH("apps/Sub-GHz/subghz_modulation_analyzer.fap")
 #define SUBGHZ_FREQ_ANALYZER_FAP_PATH EXT_PATH("apps/Sub-GHz/subghz_frequency_analyzer.fap")
-#define SUBGHZ_RF_JAMMER_FAP_PATH     EXT_PATH("apps/Fox/fox_rf_jammer.fap")
-#define SUBGHZ_TPMS_FAP_PATH          EXT_PATH("apps/Fox/fox_tpms.fap")
+#define SUBGHZ_RF_JAMMER_FAP_PATH     EXT_PATH("apps/Valkyrie/valkyrie_rf_jammer.fap")
+#define SUBGHZ_TPMS_FAP_PATH          EXT_PATH("apps/Valkyrie/valkyrie_tpms.fap")
 #define SUBGHZ_RANDOMATTACK_FAP_PATH  EXT_PATH("apps/Sub-GHz/subghz_randomattack.fap")
 
 void subghz_blank_transition_draw_cb(Canvas* canvas, void* ctx) {
@@ -123,7 +123,7 @@ void subghz_scene_start_on_enter(void* context) {
         subghz_start_grid_set_selected(subghz->start_grid, grid_btn);
     }
 
-    if(fox_theme_is_active()) {
+    if(valkyrie_theme_is_active()) {
 
         view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdStartGrid);
     } else {

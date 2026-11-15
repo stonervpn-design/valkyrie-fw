@@ -1,4 +1,4 @@
-/* decode_audi_v2.fal : SD get_string for audi_v2 (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_audi_v2.fal : SD get_string for audi_v2 (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/audi_v2.h>

@@ -5,7 +5,7 @@
  * sub-GHz lib and carries no shared helper unit into lib/. All helpers are
  * static inline: unused ones are dropped with no -Wunused-function warning, and
  * the TX scratch buffer is a function-local static (no file-scope unused-var).
- * FoxFW2.0 2026-10-18 internal batch 2. ==== */
+ * Valkyrie2.0 2026-10-18 internal batch 2. ==== */
 #include <furi.h>
 #include <string.h>
 #include <lib/subghz/types.h>

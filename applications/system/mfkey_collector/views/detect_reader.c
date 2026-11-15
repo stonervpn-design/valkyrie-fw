@@ -24,10 +24,10 @@ static void detect_reader_draw_callback(Canvas* canvas, void* model) {
 
     canvas_draw_icon(canvas, 0, 16, &I_Modern_reader_18x34);
     if(m->state == DetectReaderStateStart) {
-        /* FoxFW: emulating screen — Fox logo fills the left; the "Emulating... /
+        /* Valkyrie: emulating screen — Valkyrie logo fills the left; the "Emulating... /
          * MIFARE MFkey32" status stays on the right. (Replaces the generic
          * move-flipper / touch-the-reader prompt for this state only.) */
-        canvas_draw_icon(canvas, 0, 0, &I_fox_64x64);
+        canvas_draw_icon(canvas, 0, 0, &I_valkyrie_64x64);
         text[0] = '\0';
         if(furi_string_size(m->uid_str)) {
             elements_multiline_text_aligned(
@@ -44,10 +44,10 @@ static void detect_reader_draw_callback(Canvas* canvas, void* model) {
     canvas_draw_str_aligned(canvas, 64, 0, AlignCenter, AlignTop, text);
 
     if(m->state == DetectReaderStateStart) {
-        /* FoxFW: the Fox logo fills x=0..63, so keep the status centered in the
+        /* Valkyrie: the Valkyrie logo fills x=0..63, so keep the status centered in the
          * right 64px (center x=96) and wrap "MIFARE MFkey32" onto two lines so it
          * never touches the logo. Mirrors the lfrfid / ibutton / NFC emulate
-         * layout, whose widget text box sits clear of the fox at x=66. */
+         * layout, whose widget text box sits clear of the valkyrie at x=66. */
         canvas_set_font(canvas, FontPrimary);
         canvas_draw_str_aligned(canvas, 96, 16, AlignCenter, AlignTop, "Emulating");
         canvas_set_font(canvas, FontSecondary);

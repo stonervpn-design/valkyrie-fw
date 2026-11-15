@@ -75,7 +75,7 @@ bool nfc_scene_mf_classic_mfkey_complete_on_event(void* context, SceneManagerEve
             NfcSceneMfClassicMfKeyCompleteState scene_state = scene_manager_get_scene_state(
                 instance->scene_manager, NfcSceneMfClassicMfkeyComplete);
             if(scene_state == NfcSceneMfClassicMfKeyCompleteStateAppMissing) {
-                /* FoxFW: cracker app not installed — exit the collector; the loader
+                /* Valkyrie: cracker app not installed — exit the collector; the loader
                  * returns to the NFC app (equivalent to the original NfcSceneStart). */
                 view_dispatcher_stop(instance->view_dispatcher);
                 consumed = true;
@@ -84,7 +84,7 @@ bool nfc_scene_mf_classic_mfkey_complete_on_event(void* context, SceneManagerEve
             }
         }
     } else if(event.type == SceneManagerEventTypeBack) {
-        /* FoxFW: leaving the collector; return to the NFC app. */
+        /* Valkyrie: leaving the collector; return to the NFC app. */
         view_dispatcher_stop(instance->view_dispatcher);
         consumed = true;
     }

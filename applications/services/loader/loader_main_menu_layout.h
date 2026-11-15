@@ -9,23 +9,23 @@ extern "C" {
 #endif
 
 /*
- * FoxFW "Main Menu Apps" layout.
+ * Valkyrie "Main Menu Apps" layout.
  *
  * A single ordered, SD-card-backed description of the WHOLE main (apps) menu.
  * Replaces the old internal-flash ".main_menu.pins" (which only pinned extra
  * apps to the top and was wiped on every firmware update).
  *
  * Stored on the SD card so it survives firmware updates:
- *   EXT_PATH("apps_data/fox/main_menu.layout")
+ *   EXT_PATH("apps_data/valkyrie/main_menu.layout")
  *
  * Text format, one entry per line, human diffable:
- *   # FoxFW main menu layout v1          <- header / comment (lines starting '#')
+ *   # Valkyrie main menu layout v1          <- header / comment (lines starting '#')
  *   <kind>|<enabled>|<identifier>|<label>
  *
- *   kind       one of: app int ext usr fox sys  (see MainMenuEntryKind)
+ *   kind       one of: app int ext usr valkyrie sys  (see MainMenuEntryKind)
  *   enabled    "1" (shown) or "0" (hidden)
  *   identifier launch id: app display-name (int/ext), .fap path (usr),
- *              "Apps" (app), or "" (fox/sys)
+ *              "Apps" (app), or "" (valkyrie/sys)
  *   label      display text (defaults to the app name; user rename overrides)
  *
  * Neither identifier nor label may contain '|' or a newline. Paths never do;
@@ -33,7 +33,7 @@ extern "C" {
  */
 
 /* Resident RAM = MAX * (ID_LEN + LABEL_LEN + ~8). Kept modest, but MAX must cover the
- * WHOLE menu (Apps + all internal + all external + Fox Settings + Settings ~= 15, PLUS up
+ * WHOLE menu (Apps + all internal + all external + Valkyrie Settings + Settings ~= 15, PLUS up
  * to 12 migrated legacy pins, PLUS user additions); build_default drops any overflow, so
  * don't set it below the realistic default+pins total. 32 gives safe headroom. A real .fap
  * path is ~36 chars (96 is safe). 32*(96+32+8) ~= 4.3 KB vs the old 48*168 ~= 8 KB. MUST
@@ -42,9 +42,9 @@ extern "C" {
 #define MAIN_MENU_LAYOUT_MAX       32
 #define MAIN_MENU_LAYOUT_ID_LEN    96
 #define MAIN_MENU_LAYOUT_LABEL_LEN 32
-#define MAIN_MENU_LAYOUT_DIR       EXT_PATH("apps_data/fox")
-#define MAIN_MENU_LAYOUT_FILE_NAME EXT_PATH("apps_data/fox/main_menu.layout")
-#define MAIN_MENU_LAYOUT_HEADER    "# FoxFW main menu layout v1"
+#define MAIN_MENU_LAYOUT_DIR       EXT_PATH("apps_data/valkyrie")
+#define MAIN_MENU_LAYOUT_FILE_NAME EXT_PATH("apps_data/valkyrie/main_menu.layout")
+#define MAIN_MENU_LAYOUT_HEADER    "# Valkyrie main menu layout v1"
 
 /* The Applications-list entry name; must equal LOADER_APPLICATIONS_NAME. */
 #define MAIN_MENU_APPLICATIONS_NAME "Apps"
@@ -58,7 +58,7 @@ typedef enum {
     MainMenuEntryKindInternal,         /* FLIPPER_APPS entry, by display name */
     MainMenuEntryKindExternal,         /* FLIPPER_EXTERNAL_APPS entry, by name */
     MainMenuEntryKindUser,             /* user-added external .fap, by path    */
-    MainMenuEntryKindFoxSettings,      /* the "Fox Settings" entry             */
+    MainMenuEntryKindValkyrieSettings,      /* the "Valkyrie Settings" entry             */
     MainMenuEntryKindSettings,         /* the "Settings" submenu entry         */
 } MainMenuEntryKind;
 
@@ -84,7 +84,7 @@ bool main_menu_layout_kind_from_token(const char* token, MainMenuEntryKind* out)
 /*
  * Load the layout from the SD card. If the file is missing or empty, the
  * current build's defaults are generated (enumerating the Applications entry,
- * FLIPPER_APPS, FLIPPER_EXTERNAL_APPS, Fox Settings and Settings, in the same
+ * FLIPPER_APPS, FLIPPER_EXTERNAL_APPS, Valkyrie Settings and Settings, in the same
  * order the menu used before this feature), the legacy internal-flash pins are
  * migrated to the front as user entries, and the result is written back to the
  * SD card. Never fails: a missing SD simply yields the in-memory defaults.

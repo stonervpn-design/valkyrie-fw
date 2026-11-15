@@ -30,10 +30,10 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
         property_value_out(&property_context, NULL, 3, "device", "info", "minor", "4");
     }
 
-    // FoxFW identity + version marker: the FoxFW Android companion gates on this key (presence =
-    // FoxFW, value = version for the >=2.1 check). Sourced from firmware.ver, never hardcoded.
+    // Valkyrie identity + version marker: the Valkyrie Android companion gates on this key (presence =
+    // Valkyrie, value = version for the >=2.1 check). Sourced from firmware.ver, never hardcoded.
     property_value_out(
-        &property_context, NULL, 2, "fox", "version",
+        &property_context, NULL, 2, "valkyrie", "version",
         version_get_version(furi_hal_version_get_firmware_version()));
 
     property_value_out(

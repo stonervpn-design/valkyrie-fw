@@ -28,16 +28,16 @@ def _proto_emitter(target, source, env):
     return target, source
  
  
-def _fox_emitter(target, source, env):
-    res_root_dir = source[0].Dir(env["FOX_RES_TYPE"])
+def _valkyrie_emitter(target, source, env):
+    res_root_dir = source[0].Dir(env["VALKYRIE_RES_TYPE"])
     source = list()
     source.extend(env.GlobRecursive("*.*", res_root_dir.srcnode()))
  
     target_base_dir = target[0]
-    env.Replace(_FOX_OUT_DIR=target[0])
-    env.Replace(_FOX_SRC_DIR=res_root_dir)
+    env.Replace(_VALKYRIE_OUT_DIR=target[0])
+    env.Replace(_VALKYRIE_SRC_DIR=res_root_dir)
  
-    if env["FOX_RES_TYPE"] == "external":
+    if env["VALKYRIE_RES_TYPE"] == "external":
         target = [target_base_dir.File("manifest.txt")]
         ## A detailed list of files to be generated
         # Not used ATM, becasuse it inflates the internal dependency graph too much
@@ -51,7 +51,7 @@ def _fox_emitter(target, source, env):
         #     )
         # )
     else:
-        asset_basename = f"assets_fox_{env['FOX_RES_TYPE']}"
+        asset_basename = f"assets_valkyrie_{env['VALKYRIE_RES_TYPE']}"
         target = [
             target_base_dir.File(asset_basename + ".c"),
             target_base_dir.File(asset_basename + ".h"),
@@ -59,7 +59,7 @@ def _fox_emitter(target, source, env):
  
     ## Debug output
     # print(
-    #     f"Fox res type: {env['FOX_RES_TYPE']},\ntarget files:",
+    #     f"Valkyrie res type: {env['VALKYRIE_RES_TYPE']},\ntarget files:",
     #     list(f.path for f in target),
     #     f"\nsource files:",
     #     list(f.path for f in source),
@@ -118,7 +118,7 @@ def generate(env):
         env.SetDefault(
             ICONSCOMSTR="\tICONS\t${TARGET}",
             PROTOCOMSTR="\tPROTO\t${SOURCE}",
-            FOXCOMSTR="\tFOX\t${FOX_RES_TYPE}",
+            VALKYRIECOMSTR="\tVALKYRIE\t${VALKYRIE_RES_TYPE}",
             PBVERCOMSTR="\tPBVER\t${TARGET}",
         )
  
@@ -159,20 +159,20 @@ def generate(env):
                 suffix=".pb.c",
                 src_suffix=".proto",
             ),
-            "FoxExtBuilder": Builder(
+            "ValkyrieExtBuilder": Builder(
                 action=Action(
                     [
                         [
                             "${PYTHON3}",
                             "${ASSETS_COMPILER}",
-                            "fox",
-                            "${_FOX_SRC_DIR}",
-                            "${_FOX_OUT_DIR}",
+                            "valkyrie",
+                            "${_VALKYRIE_SRC_DIR}",
+                            "${_VALKYRIE_OUT_DIR}",
                         ],
                     ],
-                    "${FOXCOMSTR}",
+                    "${VALKYRIECOMSTR}",
                 ),
-                emitter=_fox_emitter,
+                emitter=_valkyrie_emitter,
             ),
             "ProtoVerBuilder": Builder(
                 action=Action(

@@ -1,0 +1,16 @@
+App(
+    appid="valkyrie_setup",
+    name="Valkyrie Setup",
+    apptype=FlipperAppType.EXTSETTINGS,
+    entry_point="valkyrie_setup_app",
+    cdefines=["APP_VALKYRIE_SETUP"],
+    requires=[
+        "desktop",
+        "gui",
+    ],
+    stack_size=4 * 1024,
+    order=1000,
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_category="Valkyrie",
+)

@@ -137,7 +137,7 @@ bool nfc_scene_mf_classic_detect_reader_on_event(void* context, SceneManagerEven
             mfkey32_logger_free(instance->mfkey32_logger);
             instance->mfkey32_logger = NULL;
         }
-        /* FoxFW: this is the root scene of the standalone collector app. Leave the
+        /* Valkyrie: this is the root scene of the standalone collector app. Leave the
          * back event unconsumed so the view dispatcher stops and the loader returns
          * to the NFC app (which re-selects the "Extract MFC Keys" menu item). */
     }

@@ -54,20 +54,20 @@ static void desktop_scene_pin_input_done_callback(const DesktopPinCode* pin_code
     Desktop* desktop = (Desktop*)context;
 
     if(desktop_pin_code_check(pin_code)) {
-        FoxEscrowData escrow;
-        memset(&escrow, 0, sizeof(FoxEscrowData));
-        if(fox_escrow_load_and_verify(&escrow)) {
+        ValkyrieEscrowData escrow;
+        memset(&escrow, 0, sizeof(ValkyrieEscrowData));
+        if(valkyrie_escrow_load_and_verify(&escrow)) {
 
             escrow.active_fail_count = 0;
-            fox_escrow_save_state(&escrow);
+            valkyrie_escrow_save_state(&escrow);
         }
         view_dispatcher_send_custom_event(desktop->view_dispatcher, DesktopPinInputEventUnlocked);
     } else {
-        FoxEscrowData escrow;
-        memset(&escrow, 0, sizeof(FoxEscrowData));
+        ValkyrieEscrowData escrow;
+        memset(&escrow, 0, sizeof(ValkyrieEscrowData));
         uint8_t fail_count;
 
-        if(fox_escrow_load_and_verify(&escrow)) {
+        if(valkyrie_escrow_load_and_verify(&escrow)) {
             if(escrow.active_fail_count == WIPER_SENTINEL) {
                 desktop_view_pin_input_lock_input(desktop->pin_input_view);
                 return;
@@ -75,21 +75,21 @@ static void desktop_scene_pin_input_done_callback(const DesktopPinCode* pin_code
             escrow.active_fail_count++;
             fail_count = escrow.active_fail_count;
         } else {
-            memset(&escrow, 0, sizeof(FoxEscrowData));
+            memset(&escrow, 0, sizeof(ValkyrieEscrowData));
             escrow.active_fail_count = 1;
             escrow.wipe_limit = desktop->settings.pin_max_attempts;
             escrow.wipe_method = desktop->settings.pin_exceed_action;
             fail_count = 1;
         }
-        fox_escrow_save_state(&escrow);
-        fox_recovery_generate_file(fail_count);
+        valkyrie_escrow_save_state(&escrow);
+        valkyrie_recovery_generate_file(fail_count);
 
         uint8_t limit = desktop->settings.pin_max_attempts;
         if(limit > 0 && fail_count >= limit) {
 
-            fox_escrow_trigger_wiper_screen();
+            valkyrie_escrow_trigger_wiper_screen();
             desktop_view_pin_input_lock_input(desktop->pin_input_view);
-            fox_escrow_execute_wipe();
+            valkyrie_escrow_execute_wipe();
         } else {
             view_dispatcher_send_custom_event(
                 desktop->view_dispatcher, DesktopPinInputEventUnlockFailed);
@@ -105,9 +105,9 @@ static void desktop_scene_pin_input_timer_callback(void* context) {
 
 static void desktop_scene_pin_input_update_wrong_count(DesktopScenePinInputState* state, Desktop* desktop) {
     UNUSED(state);
-    FoxEscrowData escrow;
+    ValkyrieEscrowData escrow;
     uint8_t current_fails = 0;
-    if(fox_escrow_load_and_verify(&escrow)) {
+    if(valkyrie_escrow_load_and_verify(&escrow)) {
         current_fails = escrow.active_fail_count;
         if(current_fails == WIPER_SENTINEL) current_fails = 0;
     }
@@ -132,9 +132,9 @@ void desktop_scene_pin_input_on_enter(void* context) {
         furi_timer_alloc(desktop_scene_pin_input_timer_callback, FuriTimerTypeOnce, desktop);
     scene_manager_set_scene_state(desktop->scene_manager, DesktopScenePinInput, (uint32_t)state);
 
-    FoxEscrowData startup_check;
-    memset(&startup_check, 0, sizeof(FoxEscrowData));
-    if(fox_escrow_load_and_verify(&startup_check) &&
+    ValkyrieEscrowData startup_check;
+    memset(&startup_check, 0, sizeof(ValkyrieEscrowData));
+    if(valkyrie_escrow_load_and_verify(&startup_check) &&
        startup_check.active_fail_count == WIPER_SENTINEL) {
         desktop_view_pin_input_lock_input(desktop->pin_input_view);
 
@@ -172,10 +172,10 @@ bool desktop_scene_pin_input_on_event(void* context, SceneManagerEvent event) {
                 desktop_pin_lock_error_notify();
                 desktop_scene_locked_light_red(true);
 
-                FoxEscrowData check;
+                ValkyrieEscrowData check;
                 uint8_t cur_fails = 0;
                 uint8_t limit = desktop->settings.pin_max_attempts;
-                if(fox_escrow_load_and_verify(&check)) cur_fails = check.active_fail_count;
+                if(valkyrie_escrow_load_and_verify(&check)) cur_fails = check.active_fail_count;
                 bool final_warning = (limit > 0 && cur_fails > 0 && (cur_fails + 1) >= limit);
 
                 desktop_view_pin_input_show_wrong_pin_feedback(

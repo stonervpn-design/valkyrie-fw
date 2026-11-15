@@ -377,7 +377,7 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_jarolift_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderJarolift* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): KeeLoq decrypt needs the live keystore,
+    // Detect/decode split (Valkyrie2.0 v2.1): KeeLoq decrypt needs the live keystore,
     // so it stays internal; the SD plugin only formats.
     subghz_protocol_jarolift_remote_controller(&instance->generic, instance->keystore);
     const SubGhzDecodeInput input = {

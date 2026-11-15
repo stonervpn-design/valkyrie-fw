@@ -1,4 +1,4 @@
-/* enc_alps_rke.fal : SD encoder for alps_rke (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_alps_rke.fal : SD encoder for alps_rke (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_alps_rke enc_alps_rke__subghz_protocol_alps_rke
 #define subghz_protocol_encoder_alps_rke_alloc enc_alps_rke__subghz_protocol_encoder_alps_rke_alloc

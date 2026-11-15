@@ -1,0 +1,14 @@
+App(
+    appid="valkyrie_rf_jammer",
+    name="Valkyrie RF Jammer",
+    apptype=FlipperAppType.EXTERNAL,
+    icon="I_valkyrie_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Valkyrie/valkyrie_generic_14x14.png
+    entry_point="valkyrie_rf_jammer_app",
+    requires=["gui", "subghz", "furi"],
+    cdefines=["APP_VALKYRIE_RF_JAMMER"],
+    stack_size=2 * 1024,
+    fap_category="Valkyrie",
+    fap_description="Valkyrie RF Jammer — multi-mode RF jamming for Flipper Zero",
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+)

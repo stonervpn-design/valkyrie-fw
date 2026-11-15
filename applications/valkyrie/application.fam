@@ -1,0 +1,8 @@
+App(
+    appid="valkyrieapps",
+    name="Special custom Apps Required by Valkyrie Fw",
+    apptype=FlipperAppType.METAPACKAGE,
+    provides=[
+        "valkyriehub",
+    ],
+)

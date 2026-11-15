@@ -39,7 +39,7 @@ bool subghz_custom_btn_has_original(void) {
 
 bool subghz_custom_btn_map_get(uint8_t btn_id, SubGhzCustomButtonMapItem* item) {
     (void)btn_id;
-    /* FoxFW has no per-id code map (it uses subghz_custom_btn_apply_map instead);
+    /* Valkyrie has no per-id code map (it uses subghz_custom_btn_apply_map instead);
      * report "no mapping" so callers fall back to the original button code. */
     if(item) {
         item->enabled = false;

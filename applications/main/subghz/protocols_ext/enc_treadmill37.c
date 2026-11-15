@@ -1,4 +1,4 @@
-/* enc_treadmill37.fal : SD encoder for treadmill37 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_treadmill37.fal : SD encoder for treadmill37 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_common_alloc enc_treadmill37__subghz_protocol_encoder_common_alloc
 #define subghz_protocol_encoder_common_free enc_treadmill37__subghz_protocol_encoder_common_free
@@ -135,7 +135,7 @@ void* subghz_protocol_encoder_treadmill37_alloc(SubGhzEnvironment* environment) 
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_treadmill37_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

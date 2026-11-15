@@ -4,7 +4,7 @@ App(
     apptype=FlipperAppType.EXTERNAL,
     targets=["f7"],
     entry_point="mfkey_collector_app",
-    # FoxFW: externalized "Extract MFC Keys" (Mfkey32 reader-attack) nonce
+    # Valkyrie: externalized "Extract MFC Keys" (Mfkey32 reader-attack) nonce
     # collection, moved out of nfc.fap to cut its resident RAM footprint. nfc.fap
     # launches this via the loader; standalone launch emulates a fresh random
     # MIFARE Classic 4K card. Uses the firmware's NFC engine + MfClassic listener

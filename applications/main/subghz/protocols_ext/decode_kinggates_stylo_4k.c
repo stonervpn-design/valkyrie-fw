@@ -1,4 +1,4 @@
-/* decode_kinggates_stylo_4k.fal : SD get_string for kinggates_stylo_4k (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_kinggates_stylo_4k.fal : SD get_string for kinggates_stylo_4k (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/kinggates_stylo_4k.h>

@@ -15,7 +15,7 @@ App(
     fap_category="NFC",
 )
 
-# FoxFW NFC externalization: engine-loaded Felica protocol group. The firmware
+# Valkyrie NFC externalization: engine-loaded Felica protocol group. The firmware
 # NFC engine (lib/nfc/nfc_group_manager.c) loads this .fal from
 # apps_data/nfc/plugins/ on demand to obtain Felica's poller/listener/device
 # vtables (removed from the static firmware registries). Bundles the full,

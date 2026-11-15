@@ -1,0 +1,19 @@
+App(
+    appid="valkyriehub",
+    name="Valkyrie Hub",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    # 14x14 home-screen Apps-menu icon. This is the one Valkyrie app where this
+    # field takes effect immediately (MENUEXTERNAL is the only apptype
+    # FLIPPER_EXTERNAL_APPS/the home Apps menu actually reads it from) -
+    # previously unset here, so ValkyrieHub was showing the generic Apps icon
+    # in that menu. See assets/icons/Valkyrie/valkyrie_generic_14x14.png.
+    icon="I_valkyrie_generic_14x14",
+    entry_point="valkyriehub_main",
+    stack_size=8 * 1024,
+    fap_category="Valkyrie/ESP32",
+    fap_version="0.1",
+    fap_author="Valkyrie",
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    fap_description="ValkyrieHub - talks to an ESP32 running Valkyrie ESP32 Firmware (WiFi/BLE/HTTP/scripting toolkit)",
+)

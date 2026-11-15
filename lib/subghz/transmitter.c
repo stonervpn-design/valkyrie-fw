@@ -9,7 +9,7 @@
 struct SubGhzTransmitter {
     const SubGhzProtocol* protocol;
     /* Encoder actually driven: the protocol's own, or the SD plugin's real encoder
-     * when the protocol's encoder is an external placeholder (FoxFW2.0 v2.1). */
+     * when the protocol's encoder is an external placeholder (Valkyrie2.0 v2.1). */
     const SubGhzProtocolEncoder* encoder;
     void* encode_plugin; /* plugin handle while loaded, else NULL */
     SubGhzProtocolEncoderBase* protocol_instance;

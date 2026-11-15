@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-/* FoxFW MFKey Nonce Collector — externalized "Extract MFC Keys" reader-attack.
+/* Valkyrie MFKey Nonce Collector — externalized "Extract MFC Keys" reader-attack.
  * See mfkey_collector_i.h for the rationale. The collection/save logic is a
  * byte-for-byte copy of the NFC app's original implementation. */
 

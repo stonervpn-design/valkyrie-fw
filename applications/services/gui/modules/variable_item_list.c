@@ -1,5 +1,5 @@
 #include "variable_item_list.h"
-#include "fox_theme.h"
+#include "valkyrie_theme.h"
 #include <gui/elements.h>
 #include <gui/canvas.h>
 #include <furi.h>
@@ -46,10 +46,10 @@ static void variable_item_list_process_ok(VariableItemList* variable_item_list);
 static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
     VariableItemListModel* model = _model;
 
-    const bool fox = fox_theme_is_active();
+    const bool valkyrie = valkyrie_theme_is_active();
 
-    const uint8_t item_height    = fox ? 21u : 16u;
-    const uint8_t items_on_screen_base = fox ? 3u : 4u;
+    const uint8_t item_height    = valkyrie ? 21u : 16u;
+    const uint8_t items_on_screen_base = valkyrie ? 3u : 4u;
     const uint8_t item_width = 123;
 
     canvas_clear(canvas);
@@ -73,7 +73,7 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
 
             if(position == model->position) {
                 canvas_set_color(canvas, ColorBlack);
-                if(fox) {
+                if(valkyrie) {
                     canvas_draw_rbox(canvas, 0, item_y + 1, item_width, item_height - 2, 4);
                 } else {
                     elements_slightly_rounded_box(canvas, 0, item_y + 1, item_width, item_height - 2);
@@ -87,7 +87,7 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
                 }
             } else {
                 canvas_set_color(canvas, ColorBlack);
-                if(fox) {
+                if(valkyrie) {
                     canvas_draw_rframe(canvas, 0, item_y + 1, item_width, item_height - 2, 4);
                 }
             }
@@ -95,7 +95,7 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
             bool has_value = !(item->current_value_index == 0 &&
                                furi_string_empty(item->current_value_text));
 
-            if(fox) {
+            if(valkyrie) {
                 if(!has_value) {
 
                     canvas_draw_str_aligned(
@@ -124,9 +124,9 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
                             }
                         }
                     } else {
-                    uint8_t fox_label_y = item_y + item_height - 6;
+                    uint8_t valkyrie_label_y = item_y + item_height - 6;
                     elements_scrollable_text_line_str(
-                        canvas, 5, fox_label_y, 58,
+                        canvas, 5, valkyrie_label_y, 58,
                         item->label, scroll_counter, false, false);
 
                     if(item->locked) {
@@ -326,7 +326,7 @@ void variable_item_list_process_up(VariableItemList* variable_item_list) {
         variable_item_list->view,
         VariableItemListModel * model,
         {
-            uint8_t items_on_screen = fox_theme_is_active() ? 3u : 4u;
+            uint8_t items_on_screen = valkyrie_theme_is_active() ? 3u : 4u;
             uint8_t items_size = VariableItemArray_size(model->items);
 
             if(model->position > 0) {
@@ -352,7 +352,7 @@ void variable_item_list_process_down(VariableItemList* variable_item_list) {
         variable_item_list->view,
         VariableItemListModel * model,
         {
-            uint8_t items_on_screen = fox_theme_is_active() ? 3u : 4u;
+            uint8_t items_on_screen = valkyrie_theme_is_active() ? 3u : 4u;
             uint8_t items_size = VariableItemArray_size(model->items);
 
             if(model->position < (items_size - 1)) {

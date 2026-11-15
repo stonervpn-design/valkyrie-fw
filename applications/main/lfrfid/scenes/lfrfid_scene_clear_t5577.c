@@ -49,7 +49,7 @@ void lfrfid_scene_clear_t5577_on_enter(void* context) {
     lfrfid_clear_t5577_password_and_config_to_EM(app);
 
     notification_message(app->notifications, &sequence_success);
-    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(popup, "Success!", 96, 32, AlignCenter, AlignCenter);
 
     popup_set_context(popup, app);

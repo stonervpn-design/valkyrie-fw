@@ -1,4 +1,4 @@
-/* enc_urmet.fal : SD encoder for urmet (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_urmet.fal : SD encoder for urmet (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_urmet_alloc enc_urmet__subghz_protocol_encoder_urmet_alloc
 #define subghz_protocol_encoder_urmet_deserialize enc_urmet__subghz_protocol_encoder_urmet_deserialize

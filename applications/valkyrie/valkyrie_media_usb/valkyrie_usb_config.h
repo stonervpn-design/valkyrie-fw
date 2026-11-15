@@ -1,0 +1,13 @@
+#pragma once
+
+#include <storage/storage.h>
+
+#define VALKYRIE_USB_SOURCE_DIR        EXT_PATH("MEDIA")
+#define VALKYRIE_USB_IMAGE_PATH        APP_DATA_PATH("VALKYRIE.img")
+#define VALKYRIE_USB_VOLUME_LABEL      "VALKYRIE"
+#define VALKYRIE_USB_PAGE_TITLE        "MEDIA USB MODE"
+#define VALKYRIE_USB_DRIVE_LABEL       "MEDIA DRIVE"
+#define VALKYRIE_USB_RECURSIVE         true
+#define VALKYRIE_USB_ENSURE_MEDIA_DIRS 1
+
+#define VALKYRIE_USB_META_PATH     APP_DATA_PATH("VALKYRIE.meta")

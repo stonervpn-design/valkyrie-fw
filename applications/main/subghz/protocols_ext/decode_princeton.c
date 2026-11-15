@@ -4,7 +4,7 @@
  * on demand when a captured Princeton item is opened. It receives the shared
  * captured frame (SubGhzBlockGeneric) plus the protocol scalars te and guard_time
  * via SubGhzDecodeInput.extra, and formats exactly as the former internal
- * get_string did. FoxFW2.0 2026-10-21 split detect/decode PoC. */
+ * get_string did. Valkyrie2.0 2026-10-21 split detect/decode PoC. */
 
 #include "subghz_decode_plugin_desc.h"
 

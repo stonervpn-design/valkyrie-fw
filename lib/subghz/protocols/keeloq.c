@@ -1357,7 +1357,7 @@ static uint8_t subghz_protocol_keeloq_get_btn_code(uint8_t last_btn_code) {
 void subghz_protocol_decoder_keeloq_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderKeeloq* instance = context;
-    // Detect/decode split (FoxFW2.0 v2.1): crypto + live state stay internal.
+    // Detect/decode split (Valkyrie2.0 v2.1): crypto + live state stay internal.
     // Re-derive the hop exactly as the original get_string did, then read the
     // prog-mode (after: the derivation can set it) and hand both to the SD
     // plugin, which only formats.

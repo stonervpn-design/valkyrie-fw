@@ -1170,14 +1170,14 @@ static void loader_do_next_deferred_launch_if_available(Loader* loader) {
 static const char* const loader_wheel_force_include[] = {
     "subghz",
     "subghz_randomattack",
-    "fox_rf_jammer",
+    "valkyrie_rf_jammer",
 };
 
 static const char* const loader_wheel_force_exclude[] = {
     "ffb",
-    "fox_xbm_converter",
-    "fox_hitag2_hell",
-    "fox_chill",
+    "valkyrie_xbm_converter",
+    "valkyrie_hitag2_hell",
+    "valkyrie_chill",
     "subghz_frequency_analyzer",
     "subghz_modulation_analyzer",
     "subghz_raw_edit",

@@ -10,7 +10,7 @@
 
 #define TAG "SubGhzCaptureTune"
 
-#define CT_POINTER "/ext/apps_data/fox_companion/capture_sound.txt"
+#define CT_POINTER "/ext/apps_data/valkyrie_companion/capture_sound.txt"
 #define CT_VOLUME  0.8f
 #define CT_STACK   4096u
 

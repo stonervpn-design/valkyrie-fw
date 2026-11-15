@@ -30,7 +30,7 @@ void lfrfid_scene_raw_read_on_enter(void* context) {
     LfRfid* app = context;
     Popup* popup = app->popup;
 
-    popup_set_icon(popup, 0, 0, &I_fox_64x64);
+    popup_set_icon(popup, 0, 0, &I_valkyrie_64x64);
     popup_set_header(popup, "Reading\nASK", 96, 12, AlignCenter, AlignCenter);
     popup_set_text(popup, "Don't move\nfor 5 sec.", 96, 42, AlignCenter, AlignCenter);
 

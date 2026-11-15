@@ -1,4 +1,4 @@
-/* enc_continental_rke.fal : SD encoder for continental_rke (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_continental_rke.fal : SD encoder for continental_rke (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_continental_rke enc_continental_rke__subghz_protocol_continental_rke
 #define subghz_protocol_encoder_common_free enc_continental_rke__subghz_protocol_encoder_common_free

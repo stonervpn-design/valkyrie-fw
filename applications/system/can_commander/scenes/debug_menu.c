@@ -40,7 +40,7 @@ void cancommander_scene_debug_menu_on_enter(void* context) {
     App* app = context;
 
     variable_item_list_reset(app->var_list);
-    // FoxFW: SDK has no variable_item_list_set_header (see args_editor_scene.c)
+    // Valkyrie: SDK has no variable_item_list_set_header (see args_editor_scene.c)
     //variable_item_list_set_header(app->var_list, "Settings");
 
     /* Action items: num_values=0 means no left/right, just clickable */

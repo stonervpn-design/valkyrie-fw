@@ -1,4 +1,4 @@
-/* enc_hitag2.fal : SD encoder for hitag2 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_hitag2.fal : SD encoder for hitag2 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_hitag2 enc_hitag2__subghz_protocol_hitag2
 #include <lib/subghz/encode_plugin.h>

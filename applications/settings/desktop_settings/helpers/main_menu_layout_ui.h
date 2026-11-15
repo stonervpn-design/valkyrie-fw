@@ -13,14 +13,14 @@ extern "C" {
  *
  * The firmware (applications/services/loader/loader_main_menu_layout.*) owns the
  * canonical format and writes the full default file at boot. This external
- * "Fox Settings" .fap only reads and rewrites that file, so it does NOT need
+ * "Valkyrie Settings" .fap only reads and rewrites that file, so it does NOT need
  * (and cannot link) the firmware's FLIPPER_APPS tables; it edits the generic
  * entries. The on-disk format is the contract between the two and MUST stay in
  * sync:
  *
- *   # FoxFW main menu layout v1
+ *   # Valkyrie main menu layout v1
  *   <kind>|<enabled>|<identifier>|<label>
- *     kind     app int ext usr fox sys
+ *     kind     app int ext usr valkyrie sys
  *     enabled  1 / 0
  *     ...
  */
@@ -38,7 +38,7 @@ typedef enum {
     MmKindInternal,
     MmKindExternal,
     MmKindUser,
-    MmKindFoxSettings,
+    MmKindValkyrieSettings,
     MmKindSettings,
 } MmKind;
 

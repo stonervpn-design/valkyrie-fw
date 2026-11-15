@@ -1,0 +1,15 @@
+App(
+    appid="dolphin_valkyrie",
+    name="Dolphin (Valkyrie)",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="dolphin_valkyrie_main",
+    requires=["gui", "storage"],
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_icon_assets="images",
+    resources="sd_resources",
+    fap_category="Valkyrie",
+    fap_version="1.0",
+    fap_author="Valkyrie",
+    fap_description="Dolphin (Valkyrie Version) - classic dolphin animations plus the mood/level passport, as a standalone app.",
+)

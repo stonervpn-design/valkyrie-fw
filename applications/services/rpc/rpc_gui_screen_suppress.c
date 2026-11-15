@@ -77,14 +77,14 @@ static bool build_placeholder_frame(void) {
     CompressIcon* compress_icon = compress_icon_alloc(ICON_DECOMPRESSOR_BUFFER_SIZE);
     if(compress_icon) {
         uint8_t* icon_data = NULL;
-        compress_icon_decode(compress_icon, icon_get_frame_data(&I_fox_32x32, 0), &icon_data);
+        compress_icon_decode(compress_icon, icon_get_frame_data(&I_valkyrie_32x32, 0), &icon_data);
         if(icon_data) {
             canvas_draw_u8g2_bitmap(
                 &u8g2,
                 4,
                 16,
-                icon_get_width(&I_fox_32x32),
-                icon_get_height(&I_fox_32x32),
+                icon_get_width(&I_valkyrie_32x32),
+                icon_get_height(&I_valkyrie_32x32),
                 icon_data,
                 IconRotation0);
         }

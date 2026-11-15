@@ -1,4 +1,4 @@
-/* enc_x10.fal : SD encoder for x10 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_x10.fal : SD encoder for x10 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_x10 enc_x10__subghz_protocol_x10
 #include <lib/subghz/encode_plugin.h>

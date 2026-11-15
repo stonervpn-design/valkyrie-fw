@@ -52,7 +52,7 @@ static int32_t jammer_worker_thread(void* context) {
     NotificationApp* notifications = furi_record_open(RECORD_NOTIFICATION);
 
     /* Bring up the SubGHz device stack.
-       Try the external GPIO CC1101 attachment first (same priority as fox_rf_jammer
+       Try the external GPIO CC1101 attachment first (same priority as valkyrie_rf_jammer
        and the main SubGHz app).  If OTG power isn't already on, enable it briefly
        so the external board can be detected.  Fall back to the internal CC1101 if
        no external device is found. */

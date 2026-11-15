@@ -16,7 +16,7 @@ void nfc_magic_scene_change_key_fail_on_enter(void* context) {
 
     notification_message(instance->notifications, &sequence_error);
 
-    widget_add_icon_element(widget, 0, 0, &I_fox_64x64);
+    widget_add_icon_element(widget, 0, 0, &I_valkyrie_64x64);
     widget_add_text_box_element(
         widget, 66, 2, 60, 48, AlignCenter, AlignCenter, "\e#Can't change password!\e#", true);
 

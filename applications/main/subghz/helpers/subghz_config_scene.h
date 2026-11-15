@@ -1,6 +1,6 @@
 #pragma once
 
-/* FoxFW2.0 config-externalization contract (2026-10-31, API v2).
+/* Valkyrie2.0 config-externalization contract (2026-10-31, API v2).
  * The Host-API is the ONLY way a config .fal reaches SubGhz state. The resident
  * loader (subghz_config_scene_loader.c) is the sole place that dereferences the
  * SubGhz struct (and the only place that touches furi_hal radio ops), exposing

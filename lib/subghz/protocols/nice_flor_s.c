@@ -170,7 +170,7 @@ bool subghz_protocol_nice_flor_s_create_data_ic(
         for(size_t i = 0; i < 7; i++) {
             add_data[i] = (instance->generic.data >> (48 - i * 8)) & 0xFF;
         }
-        /* non-O-Code keeps Fox's original parcel-0 Nice One tail (byte-identical to prior
+        /* non-O-Code keeps Valkyrie's original parcel-0 Nice One tail (byte-identical to prior
          * generation); O-Code uses parcel 3 + the O-Code k-table. */
         nice_o_one_get_data(
             add_data, o_code ? NICE_FLOR_S_CREATE_PARCEL : 0, o_code ? 0x4 : 0x0);

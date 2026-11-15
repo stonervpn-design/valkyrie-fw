@@ -34,7 +34,7 @@ void desktop_settings_scene_alarm_edit_on_enter(void* context) {
     uint8_t index = (uint8_t)scene_manager_get_scene_state(
         app->scene_manager, DesktopSettingsAppSceneAlarmEdit);
 
-    FoxAlarm alarm;
+    ValkyrieAlarm alarm;
     if(index < app->settings.alarm_count) {
         alarm = app->settings.alarms[index];
     } else {
@@ -57,7 +57,7 @@ static void desktop_settings_scene_alarm_edit_save(DesktopSettingsApp* app) {
         app->scene_manager, DesktopSettingsAppSceneAlarmEdit);
     if(index >= app->settings.alarm_count) return;
 
-    FoxAlarm alarm;
+    ValkyrieAlarm alarm;
     desktop_settings_view_alarm_edit_get_alarm(app->alarm_edit_view, &alarm);
     app->settings.alarms[index] = alarm;
     ds_alarm_edit_push_settings(app);

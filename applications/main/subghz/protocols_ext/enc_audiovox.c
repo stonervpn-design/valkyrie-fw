@@ -1,4 +1,4 @@
-/* enc_audiovox.fal : SD encoder for audiovox (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_audiovox.fal : SD encoder for audiovox (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_audiovox enc_audiovox__subghz_protocol_audiovox
 #define subghz_protocol_encoder_common_free enc_audiovox__subghz_protocol_encoder_common_free

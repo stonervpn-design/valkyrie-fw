@@ -1,4 +1,4 @@
-/* enc_ditec_gol4.fal : SD encoder for ditec_gol4 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_ditec_gol4.fal : SD encoder for ditec_gol4 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_ditec_gol4 enc_ditec_gol4__subghz_protocol_ditec_gol4
 #define subghz_protocol_encoder_common_free enc_ditec_gol4__subghz_protocol_encoder_common_free
@@ -480,7 +480,7 @@ void* subghz_protocol_encoder_ditec_gol4_alloc(SubGhzEnvironment* environment) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_ditec_gol4_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

@@ -5,24 +5,24 @@
 
 #define DESKTOP_PIN_CODE_MIN_LEN (1)
 #define DESKTOP_PIN_CODE_MAX_LEN (10)
-#define FOX_RECOVERY_FILE_PATH "/ext/System/Fox.data"
+#define VALKYRIE_RECOVERY_FILE_PATH "/ext/System/Valkyrie.data"
 
 #define DESKTOP_PIN_DATA_LEN     ((DESKTOP_PIN_CODE_MAX_LEN * 2) + 1)
 
-#define FOX_SETTINGS_EXT_PATH    "/ext/System/Fox.data"
-#define FOX_SETTINGS_INT_PATH    "/int/Fox.data"
-#define FOX_SETTINGS_MAGIC       0x464F5853u
-#define FOX_SETTINGS_VERSION     1u
-#define FOX_SETTINGS_XOR_KEY     0xAD
+#define VALKYRIE_SETTINGS_EXT_PATH    "/ext/System/Valkyrie.data"
+#define VALKYRIE_SETTINGS_INT_PATH    "/int/Valkyrie.data"
+#define VALKYRIE_SETTINGS_MAGIC       0x464F5853u
+#define VALKYRIE_SETTINGS_VERSION     1u
+#define VALKYRIE_SETTINGS_XOR_KEY     0xAD
 
-#define FOX_SETTINGS_OVERRIDE    0xF0u
+#define VALKYRIE_SETTINGS_OVERRIDE    0xF0u
 
-#define FOX_LOCKOUT_FLAG_PATH    "/int/Fox.lock"
-#define FOX_FORMAT_FLAG_PATH     "/int/Fox.fmt"
-#define FOX_PIN_FILE_MAGIC       (0xFE)
+#define VALKYRIE_LOCKOUT_FLAG_PATH    "/int/Valkyrie.lock"
+#define VALKYRIE_FORMAT_FLAG_PATH     "/int/Valkyrie.fmt"
+#define VALKYRIE_PIN_FILE_MAGIC       (0xFE)
 
-#define FOX_ESCROW_MAX_USED_TOKENS (8)
-#define FOX_TOKEN_SIZE             (16)
+#define VALKYRIE_ESCROW_MAX_USED_TOKENS (8)
+#define VALKYRIE_TOKEN_SIZE             (16)
 
 typedef struct {
     uint32_t magic;
@@ -56,7 +56,7 @@ typedef struct {
     uint8_t  reserved[32];
 
     uint32_t checksum;
-} __attribute__((packed)) FoxSettingsData;
+} __attribute__((packed)) ValkyrieSettingsData;
 
 typedef struct {
     char    data[DESKTOP_PIN_DATA_LEN];
@@ -69,16 +69,16 @@ typedef struct {
     uint8_t hardware_uid_hash[16];
     uint8_t wipe_limit;
     uint8_t wipe_method;
-    char used_tokens[FOX_ESCROW_MAX_USED_TOKENS][FOX_TOKEN_SIZE];
+    char used_tokens[VALKYRIE_ESCROW_MAX_USED_TOKENS][VALKYRIE_TOKEN_SIZE];
     uint8_t recorded_tokens_count;
-} FoxEscrowData;
+} ValkyrieEscrowData;
 
 typedef struct {
     uint8_t device_name[16];
     uint32_t attempts_x_prime;
     uint32_t verification_key;
-    char recovery_token[FOX_TOKEN_SIZE];
-} FoxRecoveryData;
+    char recovery_token[VALKYRIE_TOKEN_SIZE];
+} ValkyrieRecoveryData;
 
 #ifdef __cplusplus
 extern "C" {
@@ -93,30 +93,30 @@ void desktop_pin_lock_error_notify(void);
 uint32_t desktop_pin_lock_get_fail_timeout(void);
 void desktop_pin_code_load_from_storage(void);
 
-bool fox_escrow_load_and_verify(FoxEscrowData* escrow_out);
-bool fox_escrow_save_state(const FoxEscrowData* escrow_in);
-void fox_escrow_trigger_wiper_screen(void);
-void fox_escrow_execute_wipe(void);
+bool valkyrie_escrow_load_and_verify(ValkyrieEscrowData* escrow_out);
+bool valkyrie_escrow_save_state(const ValkyrieEscrowData* escrow_in);
+void valkyrie_escrow_trigger_wiper_screen(void);
+void valkyrie_escrow_execute_wipe(void);
 
-bool fox_recovery_check_and_reset(void);
-bool fox_recovery_generate_file(uint8_t current_attempts);
-bool fox_recovery_validate_and_register_token(const char* incoming_token);
+bool valkyrie_recovery_check_and_reset(void);
+bool valkyrie_recovery_generate_file(uint8_t current_attempts);
+bool valkyrie_recovery_validate_and_register_token(const char* incoming_token);
 
-void fox_settings_write(void);
-bool fox_settings_read(void);
-bool fox_settings_import_override(void);
-void fox_settings_update_wizard(bool complete, const char* build_hash);
-void fox_settings_update_desktop_settings(uint32_t auto_lock_ms, uint8_t usb_inhibit, uint8_t exceed_action);
+void valkyrie_settings_write(void);
+bool valkyrie_settings_read(void);
+bool valkyrie_settings_import_override(void);
+void valkyrie_settings_update_wizard(bool complete, const char* build_hash);
+void valkyrie_settings_update_desktop_settings(uint32_t auto_lock_ms, uint8_t usb_inhibit, uint8_t exceed_action);
 
-void fox_settings_sync_int_to_sd(void);
-void fox_settings_sync_sd_to_int(void);
+void valkyrie_settings_sync_int_to_sd(void);
+void valkyrie_settings_sync_sd_to_int(void);
 
-/* Notification-text mode (stored in FoxSettingsData.reserved[0]). */
-#define FOX_NOTIFY_TEXT_ALL      0u
-#define FOX_NOTIFY_TEXT_CRITICAL 1u
-#define FOX_NOTIFY_TEXT_NONE     2u
-uint8_t fox_settings_get_notification_text(void);
-void    fox_settings_set_notification_text(uint8_t mode);
+/* Notification-text mode (stored in ValkyrieSettingsData.reserved[0]). */
+#define VALKYRIE_NOTIFY_TEXT_ALL      0u
+#define VALKYRIE_NOTIFY_TEXT_CRITICAL 1u
+#define VALKYRIE_NOTIFY_TEXT_NONE     2u
+uint8_t valkyrie_settings_get_notification_text(void);
+void    valkyrie_settings_set_notification_text(uint8_t mode);
 
 #ifdef __cplusplus
 }

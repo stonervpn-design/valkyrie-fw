@@ -1,4 +1,4 @@
-/* decode_chevrolet_v0.fal : SD get_string for chevrolet_v0 (auto-split v5). FoxFW2.0 2026-10-21. */
+/* decode_chevrolet_v0.fal : SD get_string for chevrolet_v0 (auto-split v5). Valkyrie2.0 2026-10-21. */
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/chevrolet_v0.h>

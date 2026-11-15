@@ -1,4 +1,4 @@
-/* enc_fiat_v2_v3_v5.fal : SD encoder for fiat_v2_v3_v5 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_fiat_v2_v3_v5.fal : SD encoder for fiat_v2_v3_v5 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define subghz_protocol_encoder_fiat_alloc enc_fiat_v2_v3_v5__subghz_protocol_encoder_fiat_alloc
 #define subghz_protocol_encoder_fiat_deserialize enc_fiat_v2_v3_v5__subghz_protocol_encoder_fiat_deserialize
@@ -136,8 +136,8 @@ static const uint8_t fiat_v3_btns[] = {FIAT_V3_BTN_LOCK, FIAT_V3_BTN_UNLOCK, FIA
 
 static const uint8_t fiat_v5_btns[] = {FIAT_V5_BTN_CLOSE, FIAT_V5_BTN_OPEN, FIAT_V5_BTN_TRUNK};
 
-/* FoxFW: positional custom-button helpers. The applab source used map-less "_positional"
- * variants that FoxFW's custom_btn lib does not provide; defined file-local so nothing is
+/* Valkyrie: positional custom-button helpers. The applab source used map-less "_positional"
+ * variants that Valkyrie's custom_btn lib does not provide; defined file-local so nothing is
  * added to the core lib. Positional mode: btns[] is the selectable set, custom_id (1-based)
  * picks btns[custom_id-1] (custom_max == count); custom_id 0 / out-of-range falls back to the
  * decoded button. fill_labels is a no-op, matching lib/subghz/blocks/custom_btn.c. */
@@ -190,8 +190,8 @@ static size_t
 
 static void fiat_build_upload(SubGhzProtocolEncoderFiat* enc);
 
-/* FoxFW: positional custom-button helpers. The applab source used map-less "_positional"
- * variants that FoxFW's custom_btn lib does not provide; defined file-local so nothing is
+/* Valkyrie: positional custom-button helpers. The applab source used map-less "_positional"
+ * variants that Valkyrie's custom_btn lib does not provide; defined file-local so nothing is
  * added to the core lib. Positional mode: btns[] is the selectable set, custom_id (1-based)
  * picks btns[custom_id-1] (custom_max == count); custom_id 0 / out-of-range falls back to the
  * decoded button. fill_labels is a no-op, matching lib/subghz/blocks/custom_btn.c. */
@@ -464,7 +464,7 @@ LevelDuration subghz_protocol_encoder_fiat_yield(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_fiat_deserialize(void* context, FlipperFormat* flipper_format) {
-    { /* FoxFW mismatch protection: reject a .sub whose Protocol != this encoder */
+    { /* Valkyrie mismatch protection: reject a .sub whose Protocol != this encoder */
         FuriString* _ff_proto = furi_string_alloc();
         flipper_format_rewind(flipper_format);
         bool _ff_match = flipper_format_read_string(flipper_format, "Protocol", _ff_proto) &&

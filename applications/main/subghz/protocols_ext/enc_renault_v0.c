@@ -1,4 +1,4 @@
-/* enc_renault_v0.fal : SD encoder for renault_v0 (auto-split enc v1). FoxFW2.0 2026-10-21. */
+/* enc_renault_v0.fal : SD encoder for renault_v0 (auto-split enc v1). Valkyrie2.0 2026-10-21. */
 /* plugin-unique globals (fbt also links plugin sources into firmware.elf) */
 #define renault_v0_protocol enc_renault_v0__renault_v0_protocol
 #define subghz_protocol_encoder_common_free enc_renault_v0__subghz_protocol_encoder_common_free
