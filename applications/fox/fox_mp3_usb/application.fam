@@ -1,6 +1,6 @@
 App(
     appid="fox_mp3_usb",
-    name="Fox MP3 USB",
+    name="Valkyrie MP3 USB",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="fox_mp3_usb_app",
     requires=[

@@ -1,6 +1,6 @@
 App(
     appid="foxdeflock",
-    name="FoxDeFlock (Fox Edition)",
+    name="Valkyrie DeFlock",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
     entry_point="foxdeflock_app",

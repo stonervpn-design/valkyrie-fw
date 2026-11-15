@@ -234,7 +234,7 @@ void main_menu_layout_build_default(MainMenuLayout* layout) {
     }
 
     /* Fox Settings and Settings. */
-    main_menu_layout_append(layout, MainMenuEntryKindFoxSettings, true, "", "Fox Settings");
+    main_menu_layout_append(layout, MainMenuEntryKindFoxSettings, true, "", "Valkyrie Settings");
     main_menu_layout_append(layout, MainMenuEntryKindSettings, true, "", "Settings");
 }
 

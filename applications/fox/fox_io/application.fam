@@ -1,6 +1,6 @@
 App(
     appid="fox_io",
-    name="Fox IO",
+    name="Valkyrie IO",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_io_app",

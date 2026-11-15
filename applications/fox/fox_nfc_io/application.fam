@@ -1,6 +1,6 @@
 App(
     appid="fox_nfc_io",
-    name="Fox NFC IO",
+    name="Valkyrie NFC IO",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_nfc_io_app",

@@ -1,6 +1,6 @@
 App(
     appid="fox_subghz_io",
-    name="Fox SubGHz IO",
+    name="Valkyrie SubGHz IO",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_subghz_io_app",

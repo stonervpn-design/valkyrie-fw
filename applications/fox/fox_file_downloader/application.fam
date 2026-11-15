@@ -1,6 +1,6 @@
 App(
     appid="fox_file_downloader",
-    name="Fox File Downloader",
+    name="Valkyrie File Downloader",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
     entry_point="fox_file_downloader_main",

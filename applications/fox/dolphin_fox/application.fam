@@ -1,6 +1,6 @@
 App(
     appid="dolphin_fox",
-    name="Dolphin (Fox Version)",
+    name="Dolphin (Valkyrie)",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="dolphin_fox_main",
     requires=["gui", "storage"],

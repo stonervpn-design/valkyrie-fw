@@ -1,6 +1,6 @@
 App(
     appid="fox_freqmod_helper",
-    name="Fox FreqMod Helper",
+    name="Valkyrie FreqMod Helper",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     targets=["f7"],

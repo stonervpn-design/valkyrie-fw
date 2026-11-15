@@ -193,7 +193,7 @@ App(
         "helpers/felica_*.c",
         "felica_bundle/*.c*",
     ],
-    fal_embedded=False,
+    fal_embedded=True,
 )
 
 App(
