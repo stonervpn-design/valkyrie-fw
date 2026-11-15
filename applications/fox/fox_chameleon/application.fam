@@ -1,6 +1,6 @@
 App(
     appid="fox_chameleon",
-    name="Fox Chameleon",
+    name="Valkyrie Chameleon",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
     entry_point="fox_chameleon_main",

@@ -242,7 +242,7 @@ static void loader_menu_add_layout_entry(
             label = MAIN_MENU_APPLICATIONS_NAME;
             break;
         case MainMenuEntryKindFoxSettings:
-            label = "Fox Settings";
+            label = "Valkyrie Settings";
             break;
         case MainMenuEntryKindSettings:
             label = "Settings";

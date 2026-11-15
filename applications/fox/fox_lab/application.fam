@@ -1,6 +1,6 @@
 App(
     appid="fox_lab",
-    name="FoxLAB",
+    name="Valkyrie Lab",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
     entry_point="fox_lab_main",

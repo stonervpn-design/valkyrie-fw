@@ -1,6 +1,6 @@
 App(
     appid="fox_ram_monitor",
-    name="Fox RAM Monitor",
+    name="Valkyrie RAM Monitor",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_ram_monitor_app",

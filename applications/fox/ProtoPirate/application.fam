@@ -63,7 +63,7 @@ else:
 
 App(
     appid="proto_pirate",
-    name="ProtoPirate (Fox Edition)",
+    name="ProtoPirate (Valkyrie)",
     apptype=FlipperAppType.EXTERNAL,
     targets=["f7"],
     entry_point="protopirate_app",

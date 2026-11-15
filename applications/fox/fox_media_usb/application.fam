@@ -1,6 +1,6 @@
 App(
     appid="fox_media_usb",
-    name="Fox Media USB",
+    name="Valkyrie Media USB",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="fox_media_usb_app",
     requires=[

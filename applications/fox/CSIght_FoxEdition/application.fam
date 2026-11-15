@@ -1,6 +1,6 @@
 App(
     appid="csight",
-    name="CSIght (Fox Edition)",
+    name="CSIght (Valkyrie)",
     apptype=FlipperAppType.EXTERNAL,
     # 14x14 home-screen Apps-menu icon. Inert for an EXTERNAL app today -
     # only a MENUEXTERNAL app's FLIPPER_EXTERNAL_APPS entry actually reads

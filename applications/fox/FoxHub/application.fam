@@ -1,6 +1,6 @@
 App(
     appid="foxhub",
-    name="FoxHub",
+    name="Valkyrie Hub",
     apptype=FlipperAppType.MENUEXTERNAL,
     # 14x14 home-screen Apps-menu icon. This is the one Fox app where this
     # field takes effect immediately (MENUEXTERNAL is the only apptype

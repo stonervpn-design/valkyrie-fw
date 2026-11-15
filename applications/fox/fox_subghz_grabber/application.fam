@@ -1,6 +1,6 @@
 App(
     appid="fox_subghz_grabber",
-    name="Fox SubGHz Grabber",
+    name="Valkyrie SubGHz Grabber",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_subghz_grabber_app",

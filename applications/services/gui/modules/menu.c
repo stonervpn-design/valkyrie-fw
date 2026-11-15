@@ -98,7 +98,7 @@ static const char* menu_fox_label(const char* label) {
     if(s_menu_theme != 1) return label;
     if(strcmp(label, "Sub-GHz") == 0)             return "SubGhz";
     if(strcmp(label, "125 kHz RFID") == 0)        return "RFID";
-    if(strcmp(label, "Fox Settings") == 0)         return "Fox";
+    if(strcmp(label, "Valkyrie Settings") == 0)    return "Valk";
     if(strcmp(label, "Sub-GHz Bruteforcer") == 0) return "S-Brute";
     if(strcmp(label, "Infrared") == 0)            return "IR";
     /* Hard-cap anything longer than the box (renamed / user-added / unmapped

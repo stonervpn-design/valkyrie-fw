@@ -1,6 +1,6 @@
 App(
     appid="fox_marauder_io",
-    name="Fox Marauder IO",
+    name="Valkyrie Marauder IO",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",
     entry_point="fox_marauder_io_app",

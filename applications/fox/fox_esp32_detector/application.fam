@@ -1,6 +1,6 @@
 App(
     appid="fox_esp32_detector",
-    name="Fox ESP32 Detector",
+    name="Valkyrie ESP32 Detector",
     apptype=FlipperAppType.EXTERNAL,
     icon="I_fox_generic_14x14",  # 14x14 Apps-menu icon; see assets/icons/Fox/fox_generic_14x14.png
     entry_point="fox_esp32_detector_main",
