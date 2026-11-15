@@ -209,6 +209,21 @@ class AppBuilder:
                         .Dir("plugins"),
                         source=app_artifacts.compact,
                     )
+                    # Valkyrie fix: also ship the embedded plugin to the SD
+                    # resources tree so it reaches /ext/apps_assets/<parent>/
+                    # plugins/ at runtime (APP_ASSETS_PATH). Upstream only
+                    # Install()s it to the build work-dir, so embedded plugins
+                    # (e.g. every NFC render plugin incl. nfc_felica) never
+                    # reached the SD — the "plugin not loaded" bug. This
+                    # mirrors the fal_embedded=False branch but targets
+                    # apps_assets instead of apps_data.
+                    app_artifacts.dist_entries.append(
+                        (
+                            parent_app.is_default_deployable,
+                            f"apps_assets/{parent_app_id}/plugins/"
+                            f"{app_artifacts.compact.name}",
+                        )
+                    )
                 else:
                     fal_path = f"apps_data/{parent_app_id}/plugins/{app_artifacts.compact.name}"
                     deployable = True
