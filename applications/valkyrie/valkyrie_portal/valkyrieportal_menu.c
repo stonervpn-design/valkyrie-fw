@@ -556,14 +556,14 @@ void valkyrieportal_ssid_submitted(App* app) {
         valkyrieportal_strip_newlines(thanks_html);
 
         if(start_html[0] != '\0') {
-            static char cmd[VALKYRIE_PORTAL_HTML_TRANSFER_MAX + 32];
+            static char cmd[VALKYRIE_PORTAL_HTML_TRANSFER_MAX + 64];
             snprintf(cmd, sizeof(cmd), "WIFIVALKYRIEPORTAL:SETPAGE:START:%s", start_html);
             esp_at_send(app->esp_at, cmd);
             EspAtMsg msg;
             if(esp_at_receive(app->esp_at, &msg, 5000)) app_log(app, "Start page: %s", msg.line);
         }
         if(thanks_html[0] != '\0') {
-            static char cmd[VALKYRIE_PORTAL_HTML_TRANSFER_MAX + 32];
+            static char cmd[VALKYRIE_PORTAL_HTML_TRANSFER_MAX + 64];
             snprintf(cmd, sizeof(cmd), "WIFIVALKYRIEPORTAL:SETPAGE:THANKS:%s", thanks_html);
             esp_at_send(app->esp_at, cmd);
             EspAtMsg msg;
