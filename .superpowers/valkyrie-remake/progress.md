@@ -35,4 +35,15 @@ Task 8 (APK) done in parallel (separate repo, no git — backed up 1591 files to
 
 Task 8 APK build: BUILD SUCCESSFUL 1m52s. app-debug.apk 51MB. Native rename verified: libvalkyriegpu.so built (not libfoxgpu), libchamcrypto.so intact, JNI under com_valkyrie, 0 errors. Compile verified. Install/uninstall-old deferred to deploy phase (user pre-approved full package rename in plan Q&A). Awaiting firmware build #2.
 
+Build #2 (post-API-finalize): CLEAN SUCCESS, exit 0, no FBT errors / no undefined refs. firmware.dfu 881KB; dist artifact already named flipper-z-f7-full-valkyrie-v2.1.dfu. => Tasks 2-5 BUILD-VERIFIED (full de-fox rename compiles+links).
+Task 6: applied fbt_extapps.py fal_embedded fix (append apps_assets dist-entry). Archived fbt_extapps.py + api_symbols.csv. Committed c763981. Running `fbt resources` [bg ba5ynfs21] to verify apps_assets populates (expect 52: nfc 16 incl nfc_felica, mfkey 1, proto_pirate 35).
+`fbt resources` (ba5ynfs21) FAILED at FAP compile: valkyrie_portal format-truncation (-Werror). ROOT: rename grew brand literals inside snprintf into tight fixed buffers ("WIFIFOXPORTAL:"→"WIFIVALKYRIEPORTAL:" +5; "/ext/apps_data/fox_esp32/"→"valkyrie_esp32/" +5). This is a genuine rename side-effect class. So apps_assets stayed STALE (17:22) — Task 6 still UNVERIFIED (build died before dist). build #2 passed because it didn't build valkyrie_portal.fap (firmware target != faps target; no .fap produced).
+Fixes: valkyrieportal_menu.c cmd[+32]→[+64] (2 spots); ValkyrieHub/wifi_menu.c + file_downloader/wifi_menu.c wardrive path[72]→[96]. Other tight buffers (http/scripts/ai_chat/deauth) use non-fox protocol prefixes — unaffected. flasher cmsg[112] fits. (FAP-source edits — no archive needed.)
+Build #3 `./fbt faps -k` [bg buik1z0ee] = keep-going to surface ALL remaining fap compile errors at once. Then final `./fbt resources` to verify Task 6 + produce shippable tree.
+
+Build #3 (faps -k) complete list: format-truncation FIXED (valkyrie_portal/wardrive gone). Remaining 24 errors ALL = `I_valkyrie_64x64 undeclared` across nfc/nfc_magic/picopass/desktop_settings/mfkey/spi_mem. ROOT: STALE .extapps cache — build/.extapps had pre-rename dirs (fox_nfc_io, foxhub) + icon headers still with fox_64x64 symbols; incremental build didn't regen per-FAP icon headers after PNG rename (fap_icon_assets). PNGs DO exist renamed. Same stale-cache family as apps_assets@17:22.
+Fix: rm -rf build/.extapps + build/resources (keep valkyrie-correct firmware core from build #2), rebuild. Build #4 `./fbt resources` [bg b17p0oogf] regenerates all faps fresh (→ I_valkyrie_64x64) + resource tree (→ verifies Task 6 apps_assets). 
+
+DEPLOY NOTE (Task 7/8-install): on-device flash is outward + last full-flash FROZE device (15MB serial). Prior "flash" instructions were prior-context, not current consent. Plan: finish build-side (T6 verify, T9 grep sweep, package update.py), THEN coordinate the actual flash/migration/APK-install with user before touching hardware.
+
 

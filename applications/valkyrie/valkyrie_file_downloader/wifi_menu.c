@@ -693,7 +693,7 @@ static void run_wardrive(App* app) {
         dt.minute,
         dt.second);
 
-    char path[72];
+    char path[96];
     snprintf(path, sizeof(path), "/ext/apps_data/valkyrie_esp32/wardrive/wardrive_%s.csv", date);
     bool is_new = !storage_file_exists(storage, path);
 
