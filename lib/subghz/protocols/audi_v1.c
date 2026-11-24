@@ -241,7 +241,7 @@ static void audi_v1_decoder_check_complete(SubGhzProtocolDecoderAudiV1* instance
 
     subghz_block_generic_global.current_btn = btn_id;
     subghz_block_generic_global.btn_length_bit = 4;
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "Decoded 88-bit: Sn=%08lX Btn=%s(0x%02X) Cnt=%lu Hop=%012llX",
         (unsigned long)instance->generic.serial,

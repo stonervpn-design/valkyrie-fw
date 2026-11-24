@@ -7,9 +7,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define ESP_AT_RX_BUFFER          2048
+#ifndef ESP_AT_RX_BUFFER
+#define ESP_AT_RX_BUFFER 8192
+#endif
+#ifndef ESP_AT_RAW_CAPTURE_BUFFER
 #define ESP_AT_RAW_CAPTURE_BUFFER 4096
-#define ESP_AT_QUEUE_DEPTH        16
+#endif
+// Queue holds parsed lines by value (depth * ESP_AT_LINE_MAX bytes). Large-line apps
+// (e.g. 6200-byte HTTP lines) MUST override this down (cdefine ESP_AT_QUEUE_DEPTH=2) or
+// the queue alone costs ~100 KB of heap.
+#ifndef ESP_AT_QUEUE_DEPTH
+#define ESP_AT_QUEUE_DEPTH 16
+#endif
+#define ESP_AT_RAW_TRIGGER_MAX 64
 
 struct EspAt {
     FuriHalSerialHandle* serial;
@@ -21,36 +31,63 @@ struct EspAt {
     FuriMessageQueue* msg_queue;
     FuriThread* worker;
     volatile bool running;
+
+    volatile bool raw_mode;
+    volatile bool flush_requested;
+    volatile bool raw_trigger_armed;
+    char raw_trigger[ESP_AT_RAW_TRIGGER_MAX];
 };
 
 static void esp_at_rx_callback(FuriHalSerialHandle* handle, FuriHalSerialRxEvent event, void* context) {
     EspAt* esp_at = context;
-    if(event == FuriHalSerialRxEventData) {
-        uint8_t byte = furi_hal_serial_async_rx(handle);
-        furi_stream_buffer_send(esp_at->rx_stream, &byte, 1, 0);
-        if(esp_at->raw_capture_enabled) {
-            furi_stream_buffer_send(esp_at->raw_capture_stream, &byte, 1, 0);
+    // Mask the event bitfield with & (not ==): a data byte can arrive with an
+    // Overrun/Frame/Noise error bit also set; == would both drop the byte and never
+    // service the error, wedging RX. Drain the whole FIFO so high-baud bursts (the
+    // detector sweeps 921600) don't overrun between IRQs.
+    if(event & FuriHalSerialRxEventData) {
+        while(furi_hal_serial_async_rx_available(handle)) {
+            uint8_t byte = furi_hal_serial_async_rx(handle);
+            furi_stream_buffer_send(esp_at->rx_stream, &byte, 1, 0);
+            if(esp_at->raw_capture_enabled) {
+                furi_stream_buffer_send(esp_at->raw_capture_stream, &byte, 1, 0);
+            }
         }
     }
 }
 
-static void esp_at_emit_line(EspAt* esp_at, const char* text, size_t length) {
+// Fill the caller-owned (heap) msg buffer and enqueue it. msg lives on the worker's
+// heap, never the stack, so ESP_AT_LINE_MAX can be large without overflowing the
+// worker's 1536-byte stack.
+static void esp_at_emit_line(EspAt* esp_at, EspAtMsg* msg, const char* text, size_t length) {
     if(length == 0) return;
-    EspAtMsg msg;
-    memset(&msg, 0, sizeof(msg));
     size_t copy_len = length < (ESP_AT_LINE_MAX - 1) ? length : (ESP_AT_LINE_MAX - 1);
-    memcpy(msg.line, text, copy_len);
-    msg.line[copy_len] = '\0';
-    furi_message_queue_put(esp_at->msg_queue, &msg, 0);
+    memcpy(msg->line, text, copy_len);
+    msg->line[copy_len] = '\0';
+    furi_message_queue_put(esp_at->msg_queue, msg, 0);
 }
 
 static int32_t esp_at_worker(void* context) {
     EspAt* esp_at = context;
 
-    char line[ESP_AT_LINE_MAX];
+    // line + msg on the heap (not the stack): ESP_AT_LINE_MAX is up to 6200 here, which
+    // would overflow the worker's 1536-byte stack if placed as stack arrays.
+    char* line = malloc(ESP_AT_LINE_MAX);
+    EspAtMsg* msg = malloc(sizeof(EspAtMsg));
     size_t line_len = 0;
 
     while(esp_at->running) {
+        if(esp_at->raw_mode) {
+            furi_delay_ms(2);
+            continue;
+        }
+
+        if(esp_at->flush_requested) {
+            line_len = 0;
+            furi_stream_buffer_reset(esp_at->rx_stream);
+            esp_at->flush_requested = false;
+            continue;
+        }
+
         uint8_t byte;
         size_t got = furi_stream_buffer_receive(esp_at->rx_stream, &byte, 1, 100);
         if(got == 0) continue;
@@ -58,17 +95,26 @@ static int32_t esp_at_worker(void* context) {
         if(byte == '\n') {
             size_t n = line_len;
             if(n > 0 && line[n - 1] == '\r') n--;
-            esp_at_emit_line(esp_at, line, n);
+            esp_at_emit_line(esp_at, msg, line, n);
+            if(esp_at->raw_trigger_armed) {
+                size_t trig_len = strlen(esp_at->raw_trigger);
+                if(n >= trig_len && strncmp(line, esp_at->raw_trigger, trig_len) == 0) {
+                    esp_at->raw_trigger_armed = false;
+                    esp_at->raw_mode = true;
+                }
+            }
             line_len = 0;
         } else if(line_len < ESP_AT_LINE_MAX - 1) {
             line[line_len++] = (char)byte;
         } else {
-            esp_at_emit_line(esp_at, line, line_len);
+            esp_at_emit_line(esp_at, msg, line, line_len);
             line_len = 0;
             line[line_len++] = (char)byte;
         }
     }
 
+    free(line);
+    free(msg);
     return 0;
 }
 
@@ -93,6 +139,10 @@ EspAt* esp_at_alloc(FuriHalSerialId serial_id, uint32_t baud_rate) {
     esp_at->raw_capture_enabled = false;
     esp_at->msg_queue = furi_message_queue_alloc(ESP_AT_QUEUE_DEPTH, sizeof(EspAtMsg));
     esp_at->running = true;
+    esp_at->raw_mode = false;
+    esp_at->flush_requested = false;
+    esp_at->raw_trigger_armed = false;
+    esp_at->raw_trigger[0] = '\0';
     esp_at->serial = handle;
     esp_at->expansion = expansion;
 
@@ -150,4 +200,54 @@ void esp_at_send(EspAt* esp_at, const char* command) {
 
 bool esp_at_receive(EspAt* esp_at, EspAtMsg* msg, uint32_t timeout_ms) {
     return furi_message_queue_get(esp_at->msg_queue, msg, timeout_ms) == FuriStatusOk;
+}
+
+void esp_at_set_baud(EspAt* esp_at, uint32_t baud_rate) {
+    furi_hal_serial_tx_wait_complete(esp_at->serial);
+    furi_hal_serial_set_br(esp_at->serial, baud_rate);
+}
+
+void esp_at_flush_rx(EspAt* esp_at) {
+    esp_at->flush_requested = true;
+    uint32_t start = furi_get_tick();
+    while(esp_at->flush_requested) {
+        if((furi_get_tick() - start) > 200) break;
+        furi_delay_ms(1);
+    }
+}
+
+void esp_at_begin_raw(EspAt* esp_at) {
+    esp_at->raw_mode = true;
+    furi_delay_ms(10);
+}
+
+size_t esp_at_read_raw(EspAt* esp_at, uint8_t* buf, size_t len, uint32_t timeout_ms) {
+    size_t got = 0;
+    uint32_t start = furi_get_tick();
+    while(got < len) {
+        uint32_t elapsed = furi_get_tick() - start;
+        if(elapsed >= timeout_ms) break;
+        uint32_t remaining = timeout_ms - elapsed;
+        size_t chunk =
+            furi_stream_buffer_receive(esp_at->rx_stream, buf + got, len - got, remaining);
+        if(chunk == 0) break;
+        got += chunk;
+    }
+    return got;
+}
+
+void esp_at_end_raw(EspAt* esp_at) {
+    esp_at->raw_mode = false;
+}
+
+void esp_at_arm_raw_trigger(EspAt* esp_at, const char* line_prefix) {
+    size_t len = strlen(line_prefix);
+    if(len >= ESP_AT_RAW_TRIGGER_MAX) len = ESP_AT_RAW_TRIGGER_MAX - 1;
+    memcpy(esp_at->raw_trigger, line_prefix, len);
+    esp_at->raw_trigger[len] = '\0';
+    esp_at->raw_trigger_armed = true;
+}
+
+void esp_at_disarm_raw_trigger(EspAt* esp_at) {
+    esp_at->raw_trigger_armed = false;
 }

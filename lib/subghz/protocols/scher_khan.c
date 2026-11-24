@@ -541,7 +541,7 @@ SubGhzProtocolStatus
             instance->generic.cnt = 0;
         }
 
-        FURI_LOG_I(TAG, "Decoder deserialized");
+        FURI_LOG_D(TAG, "Decoder deserialized");
         ret = SubGhzProtocolStatusOk;
     } while(false);
 

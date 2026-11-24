@@ -5804,7 +5804,7 @@ FFEEDDCCBBAA
 00005AF4CCEE
 
 # -----------------------------------------------------------------------------
-# FoxFW 2026-10-04 reconcile (FoxFW2.0 v2.0.12):
+# Valkyrie 2026-10-04 reconcile (Valkyrie v2.0.12):
 #   Verified this dict is a superset of unleashed, ARF, Momentum, the SD-card
 #   user dicts, AND the full current Proxmark3 set (mfc_default/bmp/icbmp/mrzd).
 #   Added the only 2 keys not already present, from Proxmark3 upstream master.

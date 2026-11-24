@@ -79,6 +79,13 @@ struct Desktop {
     uint8_t* wallpaper_scratch;
     FuriMutex* wallpaper_mutex;
 
+    /* Animated wallpaper: frames loaded from /ext/wallpapers/.anim/frame_N.xbm,
+     * cycled by wallpaper_anim_timer (static wallpaper used when count < 2). */
+    uint8_t* wallpaper_anim[8];
+    uint8_t wallpaper_anim_count;
+    uint8_t wallpaper_anim_pos;
+    FuriTimer* wallpaper_anim_timer;
+
 
     Loader* loader;
     Storage* storage;

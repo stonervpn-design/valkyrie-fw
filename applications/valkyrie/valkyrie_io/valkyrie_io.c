@@ -29,6 +29,7 @@
 #include <furi_hal.h>
 #include <furi_hal_serial.h>
 #include <furi_hal_serial_control.h>
+#include <expansion/expansion.h>
 #include <storage/storage.h>
 #include <gui/gui.h>
 #include <gui/view_port.h>
@@ -326,8 +327,11 @@ typedef struct {
 static void valkyrie_mar_on_irq(FuriHalSerialHandle* h, FuriHalSerialRxEvent ev, void* ctx) {
     RelayCtx* c = ctx;
     if(ev & FuriHalSerialRxEventData) {
-        uint8_t b = furi_hal_serial_async_rx(h);
-        furi_stream_buffer_send(c->rx, &b, 1, 0);
+        // Drain the whole FIFO: one read per IRQ drops bytes on bursty ESP output.
+        while(furi_hal_serial_async_rx_available(h)) {
+            uint8_t b = furi_hal_serial_async_rx(h);
+            furi_stream_buffer_send(c->rx, &b, 1, 0);
+        }
     }
 }
 
@@ -560,6 +564,13 @@ int32_t valkyrie_io_app(void* p) {
     Storage* storage = furi_record_open(RECORD_STORAGE);
     storage_common_mkdir(storage, VALKYRIE_DIR);
 
+    // Disable the Expansion service (owns GPIO 13/14) before acquiring the USART, and
+    // move the log/console off USART1 so FURI_LOG does not collide with pin 13. Restored
+    // at cleanup (single exit path below).
+    Expansion* expansion = furi_record_open(RECORD_EXPANSION);
+    expansion_disable(expansion);
+    furi_hal_serial_control_set_logging_config(FuriHalSerialIdLpuart, 230400);
+
     FuriHalSerialHandle* serial = furi_hal_serial_control_acquire(FuriHalSerialIdUsart);
     bool uart_ok = (serial != NULL);
     if(uart_ok) {
@@ -669,6 +680,9 @@ int32_t valkyrie_io_app(void* p) {
         furi_hal_serial_deinit(serial);
         furi_hal_serial_control_release(serial);
     }
+    furi_hal_serial_control_set_logging_config(FuriHalSerialIdUsart, 230400);
+    expansion_enable(expansion);
+    furi_record_close(RECORD_EXPANSION);
     furi_record_close(RECORD_STORAGE);
     furi_stream_buffer_free(ctx.rx);
     return 0;

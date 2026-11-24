@@ -1,0 +1,11 @@
+App(
+    appid="keeloq_dump2",
+    name="KeeLoq Dump v2",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="keeloq_dump_app",
+    stack_size=4 * 1024,
+    fap_category="Sub-GHz",
+    fap_author="stone",
+    fap_description="Decrypt keeloq_mfcodes to plaintext (KEY:TYPE:NAME) using the on-device secure enclave",
+    fap_version="1.0",
+)

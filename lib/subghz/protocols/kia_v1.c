@@ -164,7 +164,7 @@ static void subghz_protocol_encoder_kia_v1_get_upload(SubGhzProtocolEncoderKiaV1
     instance->encoder.size_upload = index;
     instance->encoder.front = 0;
 
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "Upload built: %d bursts, size_upload=%zu, data_count_bit=%u, data=0x%016llX",
         KIA_V1_TOTAL_BURSTS,
@@ -178,7 +178,7 @@ void subghz_protocol_encoder_kia_v1_set_button(void* context, uint8_t button) {
     SubGhzProtocolEncoderKiaV1* instance = context;
     instance->generic.btn = button & 0xFF;
     subghz_protocol_encoder_kia_v1_get_upload(instance);
-    FURI_LOG_I(TAG, "Button set to 0x%02X, upload rebuilt with new CRC", instance->generic.btn);
+    FURI_LOG_D(TAG, "Button set to 0x%02X, upload rebuilt with new CRC", instance->generic.btn);
 }
 
 void subghz_protocol_encoder_kia_v1_set_counter(void* context, uint16_t counter) {
@@ -186,7 +186,7 @@ void subghz_protocol_encoder_kia_v1_set_counter(void* context, uint16_t counter)
     SubGhzProtocolEncoderKiaV1* instance = context;
     instance->generic.cnt = counter & 0xFFF;
     subghz_protocol_encoder_kia_v1_get_upload(instance);
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "Counter set to 0x%03X, upload rebuilt with new CRC",
         (uint16_t)instance->generic.cnt);
@@ -197,7 +197,7 @@ void subghz_protocol_encoder_kia_v1_increment_counter(void* context) {
     SubGhzProtocolEncoderKiaV1* instance = context;
     instance->generic.cnt = (instance->generic.cnt + 1) & 0xFFF;
     subghz_protocol_encoder_kia_v1_get_upload(instance);
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "Counter incremented to 0x%03X, upload rebuilt with new CRC",
         (uint16_t)instance->generic.cnt);

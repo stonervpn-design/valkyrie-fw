@@ -361,7 +361,7 @@ static void subghz_protocol_decoder_urmet_finish(SubGhzProtocolDecoderUrmet* ins
         instance->decoder.decode_data = instance->generic.data;
         instance->decoder.decode_count_bit = instance->generic.data_count_bit;
 
-        FURI_LOG_I(
+        FURI_LOG_D(
             TAG,
             "DECODED %u bytes gaps=%u Key=%02X%02X%02X%02X%02X%02X%02X%02X",
             n,

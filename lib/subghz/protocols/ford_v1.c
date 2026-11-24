@@ -321,7 +321,7 @@ static bool ford_v1_process_data(SubGhzProtocolDecoderFordV1* instance) {
         (void)rolling_ok;
     }
 
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "DECODED OK: Sn=%08lX Btn=%02X Cnt=%05lX CRC=%04lX",
         (unsigned long)instance->generic.serial,

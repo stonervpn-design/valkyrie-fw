@@ -103,8 +103,9 @@
 #include "x10.h"
 #include "ducato_v0.h"
 // --- Valkyrie2.0 2026-10 protocol port batch (decode-only; KeeLoq-RX arke ports) ---
+// gm_v0.h dropped 2026-11-17 (size: C2 boundary). See protocol_items.c.
 #include "jeep_v0.h"
-#include "ldv_v0.h"
+// ldv_v0.h dropped 2026-11-17 (size: C2 boundary). See protocol_items.c.
 #include "renault_v2.h"
 #include "renault_v3.h"
 #include "renault_v4.h"
