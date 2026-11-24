@@ -1,7 +1,7 @@
 ﻿	CC	lib\subghz\protocols\datsun_lada.c
 cmd : lib\subghz\protocols\datsun_lada.c: In function 'subghz_protocol_decoder_datsun_lada_get_string':
 At line:2 char:1
-+ cmd /c "cd /d C:\Users\stone\foxfw-firmware-current && C:\Users\stone ...
++ cmd /c "cd /d C:\Users\stone\valkyrie-firmware-current && C:\Users\stone ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (lib\subghz\prot...da_get_string'::String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError

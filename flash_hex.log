@@ -181,13 +181,13 @@
 	CC	lib\subghz\subghz_setting.c
 	LINK	build\f7-firmware-C\.extapps\csight_d.elf
 	AR	build\f7-updater-C\subghz\libsubghz.a
-	LINK	build\f7-firmware-C\.extapps\foxdeflock_d.elf
+	LINK	build\f7-firmware-C\.extapps\valkyriedeflock_d.elf
 	CC	applications\fox\ProtoPirate\protocols\protocols_common.c
 	APPMETA	build\f7-firmware-C\.extapps\csight.fap
 	CC	applications\fox\ProtoPirate\protocols\protocol_bf_probe.c
 	CC	applications\fox\ProtoPirate\helpers\RemoteAnalyzer\protopirate_remote_analyzer_worker.c
 	CC	applications\fox\ProtoPirate\helpers\protopirate_bruteforce_host.c
-	APPMETA	build\f7-firmware-C\.extapps\foxdeflock.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyriedeflock.fap
 	CC	applications\fox\ProtoPirate\helpers\protopirate_plugins.c
 	CC	applications\fox\ProtoPirate\helpers\protopirate_plugins_host_api.c
 	CC	applications\fox\ProtoPirate\helpers\protopirate_protocol_plugin_host.c
@@ -215,9 +215,9 @@
 	CC	applications\fox\ProtoPirate\views\protopirate_receiver.c
 	CC	applications\fox\ProtoPirate\views\protopirate_remote_analyzer.c
 	FAP	build\f7-firmware-C\.extapps\csight.fap
-	FAP	build\f7-firmware-C\.extapps\foxdeflock.fap
+	FAP	build\f7-firmware-C\.extapps\valkyriedeflock.fap
 	FASTFAP	build\f7-firmware-C\.extapps\csight.fap
-	FASTFAP	build\f7-firmware-C\.extapps\foxdeflock.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyriedeflock.fap
 	CC	applications\fox\ProtoPirate\protopirate_app.c
 	INFO	
 Loaded 546 app definitions.
@@ -502,11 +502,11 @@ Firmware size
 	FASTFAP	build\f7-firmware-C\.extapps\tx_kia_v7.fal
 	LINK	build\f7-firmware-C\.extapps\tx_mazda_v0_d.elf
 	FASTFAP	build\f7-firmware-C\.extapps\tx_kia_v5.fal
-	APPMETA	build\f7-firmware-C\.extapps\dolphin_fox.fap
-	FAP	build\f7-firmware-C\.extapps\dolphin_fox.fap
-	FASTFAP	build\f7-firmware-C\.extapps\dolphin_fox.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_ai_chat.fap
-	FAP	build\f7-firmware-C\.extapps\fox_ai_chat.fap
+	APPMETA	build\f7-firmware-C\.extapps\dolphin_valkyrie.fap
+	FAP	build\f7-firmware-C\.extapps\dolphin_valkyrie.fap
+	FASTFAP	build\f7-firmware-C\.extapps\dolphin_valkyrie.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_ai_chat.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_ai_chat.fap
 	APPMETA	build\f7-firmware-C\.extapps\tx_kia_v6.fal
 	FAP	build\f7-firmware-C\.extapps\tx_kia_v6.fal
 	APPMETA	build\f7-firmware-C\.extapps\tx_renault_v0.fal
@@ -516,7 +516,7 @@ Firmware size
 	APPMETA	build\f7-firmware-C\.extapps\tx_psa.fal
 	FAP	build\f7-firmware-C\.extapps\tx_psa.fal
 	APPMETA	build\f7-firmware-C\.extapps\tagtinker.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_ai_chat.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_ai_chat.fap
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_kia_v3_v4.fal
 	FAP	build\f7-firmware-C\.extapps\tagtinker.fap
 	FASTFAP	build\f7-firmware-C\.extapps\tx_kia_v6.fal
@@ -524,20 +524,20 @@ Firmware size
 	FASTFAP	build\f7-firmware-C\.extapps\tx_mazda_v0.fal
 	FASTFAP	build\f7-firmware-C\.extapps\tx_psa.fal
 	FASTFAP	build\f7-firmware-C\.extapps\tagtinker.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_chameleon.fap
-	FAP	build\f7-firmware-C\.extapps\fox_chameleon.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_chameleon.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_chameleon.fap
 	LINK	build\f7-firmware-C\.extapps\tx_subaru_d.elf
 	LINK	build\f7-firmware-C\.extapps\tx_renault_v1_d.elf
 	LINK	build\f7-firmware-C\.extapps\tx_star_line_d.elf
-	FASTFAP	build\f7-firmware-C\.extapps\fox_chameleon.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_chat.fap
-	FAP	build\f7-firmware-C\.extapps\fox_chat.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_chameleon.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_chat.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_chat.fap
 	LINK	build\f7-firmware-C\.extapps\tx_vag_d.elf
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_kia_v5.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_kia_v7.fal
-	FASTFAP	build\f7-firmware-C\.extapps\fox_chat.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_chill.fap
-	FAP	build\f7-firmware-C\.extapps\fox_chill.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_chat.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_chill.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_chill.fap
 	APPMETA	build\f7-firmware-C\.extapps\tx_star_line.fal
 	FAP	build\f7-firmware-C\.extapps\tx_star_line.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_kia_v6.fal
@@ -545,81 +545,81 @@ Firmware size
 	FAP	build\f7-firmware-C\.extapps\tx_renault_v1.fal
 	APPMETA	build\f7-firmware-C\.extapps\tx_subaru.fal
 	FAP	build\f7-firmware-C\.extapps\tx_subaru.fal
-	FASTFAP	build\f7-firmware-C\.extapps\fox_chill.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_chill.fap
 	FASTFAP	build\f7-firmware-C\.extapps\tx_star_line.fal
 	FASTFAP	build\f7-firmware-C\.extapps\tx_renault_v1.fal
-	APPMETA	build\f7-firmware-C\.extapps\fox_esp32_detector.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_esp32_detector.fap
 	FASTFAP	build\f7-firmware-C\.extapps\tx_subaru.fal
-	FAP	build\f7-firmware-C\.extapps\fox_esp32_detector.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_esp32_detector.fap
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_psa.fal
 	APPMETA	build\f7-firmware-C\.extapps\tx_vag.fal
 	FAP	build\f7-firmware-C\.extapps\tx_vag.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_renault_v0.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_mazda_v0.fal
-	FASTFAP	build\f7-firmware-C\.extapps\fox_esp32_detector.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_esp32_detector.fap
 	FASTFAP	build\f7-firmware-C\.extapps\tx_vag.fal
-	APPMETA	build\f7-firmware-C\.extapps\fox_esp32_flasher.fap
-	FAP	build\f7-firmware-C\.extapps\fox_esp32_flasher.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_esp32_flasher.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_esp32_terminal.fap
-	FAP	build\f7-firmware-C\.extapps\fox_esp32_terminal.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_esp32_flasher.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_esp32_flasher.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_esp32_flasher.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_esp32_terminal.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_esp32_terminal.fap
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_subaru.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_renault_v1.fal
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_star_line.fal
-	FASTFAP	build\f7-firmware-C\.extapps\fox_esp32_terminal.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_esp32_terminal.fap
 	APPMETA	build\f7-firmware-C\.extapps\ffb.fap
 	FAP	build\f7-firmware-C\.extapps\ffb.fap
 	INSTALL	build\f7-firmware-C\.extapps\proto_pirate\assets\plugins\tx_vag.fal
 	FASTFAP	build\f7-firmware-C\.extapps\ffb.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_file_downloader.fap
-	FAP	build\f7-firmware-C\.extapps\fox_file_downloader.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_file_downloader.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_file_downloader.fap
 	APPMETA	build\f7-firmware-C\.extapps\proto_pirate.fap
 	APPFILE	build\f7-firmware-C\.extapps\proto_pirate.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_import_settings.fap
-	FAP	build\f7-firmware-C\.extapps\fox_import_settings.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_file_downloader.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_import_settings.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_import_settings.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_file_downloader.fap
 	FAP	build\f7-firmware-C\.extapps\proto_pirate.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_import_settings.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_import_settings.fap
 	FASTFAP	build\f7-firmware-C\.extapps\proto_pirate.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_lab.fap
-	FAP	build\f7-firmware-C\.extapps\fox_lab.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_lab.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_marauder_io.fap
-	FAP	build\f7-firmware-C\.extapps\fox_marauder_io.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_marauder_io.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_media_usb.fap
-	FAP	build\f7-firmware-C\.extapps\fox_media_usb.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_media_usb.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_mp3_usb.fap
-	FAP	build\f7-firmware-C\.extapps\fox_mp3_usb.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_mp3_usb.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_nfc_io.fap
-	FAP	build\f7-firmware-C\.extapps\fox_nfc_io.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_nfc_io.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_portal.fap
-	APPFILE	build\f7-firmware-C\.extapps\fox_portal.fap
-	FAP	build\f7-firmware-C\.extapps\fox_portal.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_ram_monitor.fap
-	FAP	build\f7-firmware-C\.extapps\fox_ram_monitor.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_portal.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_ram_monitor.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_rf_jammer.fap
-	FAP	build\f7-firmware-C\.extapps\fox_rf_jammer.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_subghz_grabber.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_rf_jammer.fap
-	FAP	build\f7-firmware-C\.extapps\fox_subghz_grabber.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_subghz_grabber.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_subghz_io.fap
-	FAP	build\f7-firmware-C\.extapps\fox_subghz_io.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_subghz_io.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_update_downloader.fap
-	FAP	build\f7-firmware-C\.extapps\fox_update_downloader.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_xbm_converter.fap
-	FAP	build\f7-firmware-C\.extapps\fox_xbm_converter.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_update_downloader.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_lab.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_lab.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_lab.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_marauder_io.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_marauder_io.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_marauder_io.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_media_usb.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_media_usb.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_media_usb.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_mp3_usb.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_mp3_usb.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_mp3_usb.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_nfc_io.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_nfc_io.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_nfc_io.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_portal.fap
+	APPFILE	build\f7-firmware-C\.extapps\valkyrie_portal.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_portal.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_ram_monitor.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_ram_monitor.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_portal.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_ram_monitor.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_rf_jammer.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_rf_jammer.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_subghz_grabber.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_rf_jammer.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_subghz_grabber.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_subghz_grabber.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_subghz_io.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_subghz_io.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_subghz_io.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_update_downloader.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_update_downloader.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_xbm_converter.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_xbm_converter.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_update_downloader.fap
 	APPMETA	build\f7-firmware-C\.extapps\hue_remote.fap
 	FAP	build\f7-firmware-C\.extapps\hue_remote.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_xbm_converter.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_xbm_converter.fap
 	FASTFAP	build\f7-firmware-C\.extapps\hue_remote.fap
 	APPMETA	build\f7-firmware-C\.extapps\ble_spam.fap
 	APPFILE	build\f7-firmware-C\.extapps\ble_spam.fap
@@ -845,13 +845,13 @@ Firmware size
 	FAP	build\f7-firmware-C\.extapps\gpio_sentry_safe.fap
 	FASTFAP	build\f7-firmware-C\.extapps\subghz_keeloq_tool.fap
 	FASTFAP	build\f7-firmware-C\.extapps\gpio_sentry_safe.fap
-	CC	applications\fox\fox_tpms\protocols\schrader_gg4.c
-	APPMETA	build\f7-firmware-C\.extapps\fox_hitag2_hell.fap
-	FAP	build\f7-firmware-C\.extapps\fox_hitag2_hell.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_hitag2_hell.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_freqmod_helper.fap
-	FAP	build\f7-firmware-C\.extapps\fox_freqmod_helper.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_freqmod_helper.fap
+	CC	applications\fox\valkyrie_tpms\protocols\schrader_gg4.c
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_hitag2_hell.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_hitag2_hell.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_hitag2_hell.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_freqmod_helper.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_freqmod_helper.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_freqmod_helper.fap
 	APPMETA	build\f7-firmware-C\.extapps\nrf24_mouse_jacker.fap
 	FAP	build\f7-firmware-C\.extapps\nrf24_mouse_jacker.fap
 	LINK	build\f7-firmware-C\.extapps\subghz_frequency_analyzer_d.elf
@@ -861,10 +861,10 @@ Firmware size
 	FASTFAP	build\f7-firmware-C\.extapps\nrf24_scanner.fap
 	APPMETA	build\f7-firmware-C\.extapps\nrf24_sniffer.fap
 	FAP	build\f7-firmware-C\.extapps\nrf24_sniffer.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_tpms.fap
-	FAP	build\f7-firmware-C\.extapps\fox_tpms.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_tpms.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_tpms.fap
 	FASTFAP	build\f7-firmware-C\.extapps\nrf24_sniffer.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_tpms.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_tpms.fap
 	APPMETA	build\f7-firmware-C\.extapps\doom.fap
 	FAP	build\f7-firmware-C\.extapps\doom.fap
 	APPMETA	build\f7-firmware-C\.extapps\subghz_frequency_analyzer.fap
@@ -2326,11 +2326,11 @@ Firmware size
 	FASTFAP	build\f7-firmware-C\.extapps\enc_telcoma_edge.fal
 	FASTFAP	build\f7-firmware-C\.extapps\enc_roger.fal
 	FASTFAP	build\f7-firmware-C\.extapps\decode_doorbell32.fal
-	APPMETA	build\f7-firmware-C\.extapps\foxhub.fap
-	FAP	build\f7-firmware-C\.extapps\foxhub.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyriehub.fap
+	FAP	build\f7-firmware-C\.extapps\valkyriehub.fap
 	FASTFAP	build\f7-firmware-C\.extapps\enc_phoenix_v2.fal
 	FASTFAP	build\f7-firmware-C\.extapps\enc_treadmill37.fal
-	FASTFAP	build\f7-firmware-C\.extapps\foxhub.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyriehub.fap
 	APPMETA	build\f7-firmware-C\.extapps\nfc_emv.fal
 	FAP	build\f7-firmware-C\.extapps\nfc_emv.fal
 	FASTFAP	build\f7-firmware-C\.extapps\nfc_emv.fal
@@ -2489,37 +2489,37 @@ Firmware size
 	APPMETA	build\f7-firmware-C\.extapps\notification_settings.fap
 	FAP	build\f7-firmware-C\.extapps\notification_settings.fap
 	FASTFAP	build\f7-firmware-C\.extapps\input_settings.fap
-	APPMETA	build\f7-firmware-C\.extapps\fox_setup.fap
+	APPMETA	build\f7-firmware-C\.extapps\valkyrie_setup.fap
 	FASTFAP	build\f7-firmware-C\.extapps\notification_settings.fap
-	FAP	build\f7-firmware-C\.extapps\fox_setup.fap
-	FASTFAP	build\f7-firmware-C\.extapps\fox_setup.fap
-	APPCHK	build\f7-firmware-C\.extapps\foxdeflock.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_update_downloader.fap
+	FAP	build\f7-firmware-C\.extapps\valkyrie_setup.fap
+	FASTFAP	build\f7-firmware-C\.extapps\valkyrie_setup.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyriedeflock.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_update_downloader.fap
 	APPCHK	build\f7-firmware-C\.extapps\csight.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_xbm_converter.fap
-	APPCHK	build\f7-firmware-C\.extapps\dolphin_fox.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_xbm_converter.fap
+	APPCHK	build\f7-firmware-C\.extapps\dolphin_valkyrie.fap
 	APPCHK	build\f7-firmware-C\.extapps\hue_remote.fap
 	APPCHK	build\f7-firmware-C\.extapps\proto_pirate.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_chameleon.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_chill.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_chameleon.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_chill.fap
 	APPCHK	build\f7-firmware-C\.extapps\tagtinker.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_chat.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_esp32_flasher.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_esp32_detector.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_chat.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_esp32_flasher.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_esp32_detector.fap
 	APPCHK	build\f7-firmware-C\.extapps\ffb.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_file_downloader.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_subghz_io.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_marauder_io.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_media_usb.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_ram_monitor.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_rf_jammer.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_esp32_terminal.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_lab.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_nfc_io.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_ai_chat.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_mp3_usb.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_subghz_grabber.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_portal.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_file_downloader.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_subghz_io.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_marauder_io.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_media_usb.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_ram_monitor.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_rf_jammer.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_esp32_terminal.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_lab.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_nfc_io.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_ai_chat.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_mp3_usb.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_subghz_grabber.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_portal.fap
 	APPCHK	build\f7-firmware-C\.extapps\ble_spam.fap
 	APPCHK	build\f7-firmware-C\.extapps\ghost_esp.fap
 	APPCHK	build\f7-firmware-C\.extapps\keeloq_keystore_decryptor.fap
@@ -2559,7 +2559,7 @@ Firmware size
 	APPCHK	build\f7-firmware-C\.extapps\nfc_rfid_detector.fap
 	APPCHK	build\f7-firmware-C\.extapps\nrf24tool.fap
 	APPCHK	build\f7-firmware-C\.extapps\nice_o_code.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_import_settings.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_import_settings.fap
 	APPCHK	build\f7-firmware-C\.extapps\nyx.fap
 	APPCHK	build\f7-firmware-C\.extapps\picopass.fap
 	APPCHK	build\f7-firmware-C\.extapps\protopirate_to_subghz.fap
@@ -2588,9 +2588,9 @@ Firmware size
 	APPCHK	build\f7-firmware-C\.extapps\subghz_frequency_analyzer.fap
 	APPCHK	build\f7-firmware-C\.extapps\subghz_keeloq_tool.fap
 	APPCHK	build\f7-firmware-C\.extapps\gpio_sentry_safe.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_tpms.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_hitag2_hell.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_freqmod_helper.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_tpms.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_hitag2_hell.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_freqmod_helper.fap
 	APPCHK	build\f7-firmware-C\.extapps\nrf24_mouse_jacker.fap
 	APPCHK	build\f7-firmware-C\.extapps\nrf24_scanner.fap
 	APPCHK	build\f7-firmware-C\.extapps\nrf24_sniffer.fap
@@ -2981,7 +2981,7 @@ Firmware size
 	APPCHK	build\f7-firmware-C\.extapps\pp_ra.fal
 	APPCHK	build\f7-firmware-C\.extapps\mfkey_init_plugin.fal
 	APPCHK	build\f7-firmware-C\.extapps\radio_device_cc1101_ext.fal
-	APPCHK	build\f7-firmware-C\.extapps\foxhub.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyriehub.fap
 	APPCHK	build\f7-firmware-C\.extapps\nfc.fap
 	APPCHK	build\f7-firmware-C\.extapps\subghz_randomattack.fap
 	APPCHK	build\f7-firmware-C\.extapps\lfrfid.fap
@@ -2996,7 +2996,7 @@ Firmware size
 	APPCHK	build\f7-firmware-C\.extapps\expansion_settings.fap
 	APPCHK	build\f7-firmware-C\.extapps\input_settings.fap
 	APPCHK	build\f7-firmware-C\.extapps\notification_settings.fap
-	APPCHK	build\f7-firmware-C\.extapps\fox_setup.fap
+	APPCHK	build\f7-firmware-C\.extapps\valkyrie_setup.fap
 	RESDIST	build\f7-firmware-C\resources
 	MANIFST	build\f7-firmware-C\resources\Manifest
 2026-11-06 20:01:00,777 [INFO] Creating temporary Manifest for directory "build\f7-firmware-C\resources"[0m
@@ -3009,13 +3009,13 @@ Firmware size
 2026-11-06 20:01:01,144 [INFO] Using guessed radio address 0x080D7000, verify with Release_Notes or specify --radioaddr
 2026-11-06 20:01:04,890 [INFO] Resources compression ratio: 59.21%
 2026-11-06 20:01:04,941 [INFO] [1;32mUse this directory to self-update your Flipper:
-	dist\f7-C\f7-update-foxfw-v2.1[0m
+	dist\f7-C\f7-update-valkyrie-v2.1[0m
 2026-11-06 20:01:05,421 [INFO] Bundling SDK
 2026-11-06 20:01:06,650 [INFO] [1;32mSDK bundle can be found at:
-	dist\f7-C\flipper-z-f7-sdk-foxfw-v2.1.zip[0m
-python scripts/selfupdate.py -p COM6 dist/f7-C/f7-update-foxfw-v2.1/update.fuf
-2026-11-06 20:01:06,767 [INFO] Installing "f7-update-foxfw-v2.1" from /ext/update/f7-update-foxfw-v2.1
-2026-11-06 20:01:08,431 [INFO] Sending "C:\Users\stone\foxfw-firmware-current\dist\f7-C\f7-update-foxfw-v2.1\firmware.dfu" to "/ext/update/f7-update-foxfw-v2.1/firmware.dfu"
+	dist\f7-C\flipper-z-f7-sdk-valkyrie-v2.1.zip[0m
+python scripts/selfupdate.py -p COM6 dist/f7-C/f7-update-valkyrie-v2.1/update.fuf
+2026-11-06 20:01:06,767 [INFO] Installing "f7-update-valkyrie-v2.1" from /ext/update/f7-update-valkyrie-v2.1
+2026-11-06 20:01:08,431 [INFO] Sending "C:\Users\stone\valkyrie-firmware-current\dist\f7-C\f7-update-valkyrie-v2.1\firmware.dfu" to "/ext/update/f7-update-valkyrie-v2.1/firmware.dfu"
 
 <  1%, chunk  1 of 107 @ 101.16 kb/s
 <  2%, chunk  2 of 107 @ 94.16 kb/s
@@ -3124,7 +3124,7 @@ python scripts/selfupdate.py -p COM6 dist/f7-C/f7-update-foxfw-v2.1/update.fuf
 < 99%, chunk 105 of 107 @ 88.74 kb/s
 <100%, chunk 106 of 107 @ 88.73 kb/s
 <100%, chunk 107 of 107 @ 88.52 kb/s
-2026-11-06 20:01:37,382 [INFO] Sending "C:\Users\stone\foxfw-firmware-current\dist\f7-C\f7-update-foxfw-v2.1\resources.ths" to "/ext/update/f7-update-foxfw-v2.1/resources.ths"
+2026-11-06 20:01:37,382 [INFO] Sending "C:\Users\stone\valkyrie-firmware-current\dist\f7-C\f7-update-valkyrie-v2.1\resources.ths" to "/ext/update/f7-update-valkyrie-v2.1/resources.ths"
 
 <  1%, chunk  1 of 1792 @ 83.02 kb/s
 <  1%, chunk  2 of 1792 @ 85.12 kb/s

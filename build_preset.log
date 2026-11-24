@@ -20,9 +20,9 @@ Loaded 546 app definitions.
 [32mStartupHook:
 	[0m cli, rpc_start, gps_start, network_start, crypto_start, bt_start, power_start, storage_start, locale, loader_start, updater_start, expansion_start, subghz_load_dangerous_settings, clock_settings_start, gpio_remap, screen_color, namechanger_srv
 [32mMenuExternal:
-	[0m foxhub, nfc, subghz_randomattack, lfrfid, infrared, ibutton, rolljam, gpio
+	[0m valkyriehub, nfc, subghz_randomattack, lfrfid, infrared, ibutton, rolljam, gpio
 [32mExtSettings:
-	[0m desktop_settings, about, bt_settings, clock_settings, expansion_settings, input_settings, notification_settings, fox_setup
+	[0m desktop_settings, about, bt_settings, clock_settings, expansion_settings, input_settings, notification_settings, valkyrie_setup
 [32mPackage:
 	[0m main_apps_on_start, foxapps, basic_services, main_apps, settings_apps, system_apps
 Firmware size
