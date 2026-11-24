@@ -597,7 +597,7 @@ SubGhzProtocolStatus
         }
 
         instance->generic.data = key;
-        FURI_LOG_I(TAG, "Parsed key: 0x%016llX", instance->generic.data);
+        FURI_LOG_D(TAG, "Parsed key: 0x%016llX", instance->generic.data);
 
         if(instance->generic.data == 0) {
             FURI_LOG_E(TAG, "Key is zero after parsing!");
@@ -606,24 +606,24 @@ SubGhzProtocolStatus
 
         if(!flipper_format_read_uint32(flipper_format, "Serial", &instance->generic.serial, 1)) {
             instance->generic.serial = instance->generic.data >> 24;
-            FURI_LOG_I(TAG, "Extracted serial: 0x%08lX", instance->generic.serial);
+            FURI_LOG_D(TAG, "Extracted serial: 0x%08lX", instance->generic.serial);
         } else {
-            FURI_LOG_I(TAG, "Read serial: 0x%08lX", instance->generic.serial);
+            FURI_LOG_D(TAG, "Read serial: 0x%08lX", instance->generic.serial);
         }
 
         uint32_t btn_temp;
         if(flipper_format_read_uint32(flipper_format, "Btn", &btn_temp, 1)) {
             instance->generic.btn = (uint8_t)btn_temp;
-            FURI_LOG_I(TAG, "Read button: 0x%02X", instance->generic.btn);
+            FURI_LOG_D(TAG, "Read button: 0x%02X", instance->generic.btn);
         } else {
             instance->generic.btn = (instance->generic.data >> 16) & 0xFF;
-            FURI_LOG_I(TAG, "Extracted button: 0x%02X", instance->generic.btn);
+            FURI_LOG_D(TAG, "Extracted button: 0x%02X", instance->generic.btn);
         }
 
         uint32_t cnt_temp;
         if(flipper_format_read_uint32(flipper_format, "Cnt", &cnt_temp, 1)) {
             instance->generic.cnt = (uint16_t)cnt_temp;
-            FURI_LOG_I(TAG, "Read counter: 0x%03lX", (unsigned long)instance->generic.cnt);
+            FURI_LOG_D(TAG, "Read counter: 0x%03lX", (unsigned long)instance->generic.cnt);
         }
 
         if(!flipper_format_rewind(flipper_format)) {
@@ -639,7 +639,7 @@ SubGhzProtocolStatus
             FURI_LOG_D(TAG, "DECODER: Missing Manufacture");
         }
 
-        FURI_LOG_I(TAG, "Decoder deserialized");
+        FURI_LOG_D(TAG, "Decoder deserialized");
 
         ret = SubGhzProtocolStatusOk;
     } while(false);

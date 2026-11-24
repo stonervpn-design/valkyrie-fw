@@ -185,7 +185,7 @@ static bool subghz_protocol_decoder_hitag2_find_and_emit(
         instance->decoder.decode_data = instance->generic.data;
         instance->decoder.decode_count_bit = HITAG2_DATA_BITS;
 
-        FURI_LOG_I(
+        FURI_LOG_D(
             TAG,
             "Hitag2: UID=%08lX btn=%X lctr=%03X ks=%08lX chk=%02X",
             (unsigned long)instance->uid,

@@ -140,11 +140,13 @@ uint32_t cc1101_set_frequency(const FuriHalSpiBusHandle* handle, uint32_t value)
 
 uint32_t cc1101_set_intermediate_frequency(const FuriHalSpiBusHandle* handle, uint32_t value) {
     uint64_t real_value = value * CC1101_IFDIV / CC1101_QUARTZ;
-    assert((real_value & 0xFF) == real_value);
+    /* FREQ_IF is 5 bits (FSCTRL1[4:0]); bits [7:5] are reserved and must stay 0. */
+    assert((real_value & 0x1F) == real_value);
 
     /* ported from doctor-firmware: FREQ_IF lives in FSCTRL1[4:0], not FSCTRL0
-     * (which is FREQOFF). Previously wrote the wrong register. */
-    cc1101_write_reg(handle, CC1101_FSCTRL1, (real_value >> 0) & 0xFF);
+     * (which is FREQOFF). Previously wrote the wrong register. Mask to 5 bits so
+     * a large IF value can never spill into the reserved high bits. */
+    cc1101_write_reg(handle, CC1101_FSCTRL1, (real_value >> 0) & 0x1F);
 
     uint64_t real_frequency = real_value * CC1101_QUARTZ / CC1101_IFDIV;
 
@@ -165,12 +167,19 @@ void cc1101_set_pa_table(const FuriHalSpiBusHandle* handle, const uint8_t value[
 }
 
 uint8_t cc1101_write_fifo(const FuriHalSpiBusHandle* handle, const uint8_t* data, uint8_t size) {
-    uint8_t buff_tx[64];
-    uint8_t buff_rx[64];
+    /* The CC1101 TX FIFO is 64 bytes; a burst write is 1 address byte + up to 64
+     * data bytes = 65 SPI bytes. The buffers must therefore be 65, and `size`
+     * must be clamped to 64 — a caller passing size >= 64 into a 64-byte buffer
+     * (header at [0], data from [1]) overflowed the stack by one or more bytes. */
+    if(size > 64) {
+        size = 64;
+    }
+    uint8_t buff_tx[65];
+    uint8_t buff_rx[65];
     buff_tx[0] = CC1101_FIFO | CC1101_BURST;
     memcpy(&buff_tx[1], data, size);
 
-    cc1101_spi_trx(handle, buff_tx, (uint8_t*)buff_rx, size + 1);
+    cc1101_spi_trx(handle, buff_tx, buff_rx, size + 1);
 
     return size;
 }

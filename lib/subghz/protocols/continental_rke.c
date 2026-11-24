@@ -58,6 +58,18 @@
 #define CONTINENTAL_RKE_PAYLOAD_BITS  112 /* 14 bytes */
 #define CONTINENTAL_RKE_KEY_BITS      64  /* MSB 8 bytes kept as the Key */
 
+/* Frame-period confirmation. The XOR-8 MIC is a shared construction (Honda V8
+ * and other RKE protocols also carry a trailing XOR-8 byte), so it cannot
+ * distinguish protocols on its own: on a 3024-capture real-automotive sweep it
+ * mislocked 748 Honda frames and 0 genuine Continental. A genuine KR5V2X burst
+ * repeats preamble(20)+payload(112) = 132 bits apart; Honda's coincidental
+ * preamble hits recur at 148, never 132 (verified 0/725). So a CRC lock is
+ * asserted only when a prior preamble sits exactly one frame period earlier.
+ * Bits are counted continuously across inter-frame reset gaps, which carry no
+ * data bits, so the period still resolves. */
+#define CONTINENTAL_RKE_FRAME_PERIOD  132
+#define CONTINENTAL_RKE_NO_PREAMBLE   0xFFFFFFFFUL
+
 static const SubGhzBlockConst subghz_protocol_continental_rke_const = {
     .te_short = CONTINENTAL_RKE_TE_SHORT,
     .te_long = CONTINENTAL_RKE_TE_LONG,
@@ -79,6 +91,9 @@ struct SubGhzProtocolDecoderContinentalRke {
     bool collecting; /* true once preamble matched, collecting payload bits */
     uint16_t frame_bit; /* payload bits collected so far */
     uint8_t frame[CONTINENTAL_RKE_PAYLOAD_BYTES];
+    uint32_t bit_index; /* continuous count of demodulated bits (periodicity) */
+    uint32_t last_preamble_bit; /* bit_index of the previous preamble match */
+    bool frame_confirmed; /* current frame's preamble is 132 bits after a prior */
 };
 SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(SubGhzProtocolDecoderContinentalRke);
 
@@ -131,6 +146,11 @@ static void
     if(xor_sum != 0) {
         return; /* checksum fail — reject (prevents false positives) */
     }
+    if(!instance->frame_confirmed) {
+        /* XOR-8 alone is too weak (shared with Honda V8 and other RKE
+         * protocols); require the 132-bit frame-period confirmation. */
+        return;
+    }
 
     const uint8_t* b = instance->frame;
 
@@ -179,11 +199,19 @@ static void
 static void
     subghz_protocol_continental_rke_add_bit(SubGhzProtocolDecoderContinentalRke* instance, uint8_t bit) {
     bit &= 1;
+    instance->bit_index++;
 
     if(!instance->collecting) {
         instance->preamble_shift =
             ((instance->preamble_shift << 1) | bit) & CONTINENTAL_RKE_PREAMBLE_MASK;
         if(instance->preamble_shift == CONTINENTAL_RKE_PREAMBLE_20) {
+            /* Confirm this frame only if a prior preamble sits exactly one
+             * 132-bit frame period earlier (genuine periodic KR5V2X burst). */
+            instance->frame_confirmed =
+                (instance->last_preamble_bit != CONTINENTAL_RKE_NO_PREAMBLE) &&
+                ((instance->bit_index - instance->last_preamble_bit) ==
+                 CONTINENTAL_RKE_FRAME_PERIOD);
+            instance->last_preamble_bit = instance->bit_index;
             instance->collecting = true;
             instance->frame_bit = 0;
             for(size_t i = 0; i < CONTINENTAL_RKE_PAYLOAD_BYTES; i++) {
@@ -211,10 +239,21 @@ static void
 
 static void
     subghz_protocol_continental_rke_restart(SubGhzProtocolDecoderContinentalRke* instance) {
+    /* Burst-framing reset (fires on TE_RESET gaps). Periodicity-tracking state
+     * (bit_index / last_preamble_bit) is deliberately NOT cleared here so the
+     * 132-bit frame period resolves across inter-frame gaps; it is cleared only
+     * on a full decoder reset (alloc / reset) below. */
     instance->te_accum = 0;
     instance->preamble_shift = 0;
     instance->collecting = false;
     instance->frame_bit = 0;
+}
+
+static void subghz_protocol_continental_rke_reset_periodicity(
+    SubGhzProtocolDecoderContinentalRke* instance) {
+    instance->bit_index = 0;
+    instance->last_preamble_bit = CONTINENTAL_RKE_NO_PREAMBLE;
+    instance->frame_confirmed = false;
 }
 
 // ============================================================================
@@ -228,6 +267,7 @@ void* subghz_protocol_decoder_continental_rke_alloc(SubGhzEnvironment* environme
     furi_check(instance);
     instance->base.protocol = &subghz_protocol_continental_rke;
     instance->generic.protocol_name = subghz_protocol_continental_rke.name;
+    subghz_protocol_continental_rke_reset_periodicity(instance);
     subghz_protocol_continental_rke_restart(instance);
     return instance;
 }
@@ -237,6 +277,7 @@ void* subghz_protocol_decoder_continental_rke_alloc(SubGhzEnvironment* environme
 void subghz_protocol_decoder_continental_rke_reset(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderContinentalRke* instance = context;
+    subghz_protocol_continental_rke_reset_periodicity(instance);
     subghz_protocol_continental_rke_restart(instance);
 }
 

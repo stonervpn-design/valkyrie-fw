@@ -103,9 +103,11 @@ typedef struct {
 static void link_rx_callback(FuriHalSerialHandle* handle, FuriHalSerialRxEvent event, void* context) {
     UNUSED(handle);
     Link* link = context;
-    if(event == FuriHalSerialRxEventData) {
-        uint8_t byte = furi_hal_serial_async_rx(handle);
-        furi_stream_buffer_send(link->rx_stream, &byte, 1, 0);
+    if(event & FuriHalSerialRxEventData) {
+        while(furi_hal_serial_async_rx_available(handle)) {
+            uint8_t byte = furi_hal_serial_async_rx(handle);
+            furi_stream_buffer_send(link->rx_stream, &byte, 1, 0);
+        }
     }
 }
 

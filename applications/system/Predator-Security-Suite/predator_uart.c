@@ -64,13 +64,14 @@ static void predator_uart_on_irq_cb(FuriHalSerialHandle* handle, FuriHalSerialRx
     PredatorUart* uart = (PredatorUart*)context;
     
     // Handle receive event with null pointer protections
-    if(event == FuriHalSerialRxEventData && uart && uart->serial_handle && uart->rx_stream) {
+    if((event & FuriHalSerialRxEventData) && uart && uart->serial_handle && uart->rx_stream) {
         // Get data safely
-        uint8_t data = furi_hal_serial_async_rx(uart->serial_handle);
-        
-        // Momentum SDK does not expose an ISR variant; use zero-timeout send.
-        if(uart->running) {
-            furi_stream_buffer_send(uart->rx_stream, &data, 1, 0);
+        // Drain the whole FIFO; one read per IRQ drops bytes on bursty output.
+        while(furi_hal_serial_async_rx_available(uart->serial_handle)) {
+            uint8_t data = furi_hal_serial_async_rx(uart->serial_handle);
+            if(uart->running) {
+                furi_stream_buffer_send(uart->rx_stream, &data, 1, 0);
+            }
         }
     }
 }

@@ -7,10 +7,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define ESP_AT_RX_BUFFER          8192
+#ifndef ESP_AT_RX_BUFFER
+#define ESP_AT_RX_BUFFER 8192
+#endif
+#ifndef ESP_AT_RAW_CAPTURE_BUFFER
 #define ESP_AT_RAW_CAPTURE_BUFFER 4096
-#define ESP_AT_QUEUE_DEPTH        16
-#define ESP_AT_RAW_TRIGGER_MAX    64
+#endif
+// Queue holds parsed lines by value (depth * ESP_AT_LINE_MAX bytes). Large-line apps
+// (e.g. 6200-byte HTTP lines) MUST override this down (cdefine ESP_AT_QUEUE_DEPTH=2) or
+// the queue alone costs ~100 KB of heap.
+#ifndef ESP_AT_QUEUE_DEPTH
+#define ESP_AT_QUEUE_DEPTH 16
+#endif
+#define ESP_AT_RAW_TRIGGER_MAX 64
 
 struct EspAt {
     FuriHalSerialHandle* serial;
@@ -31,29 +40,39 @@ struct EspAt {
 
 static void esp_at_rx_callback(FuriHalSerialHandle* handle, FuriHalSerialRxEvent event, void* context) {
     EspAt* esp_at = context;
-    if(event == FuriHalSerialRxEventData) {
-        uint8_t byte = furi_hal_serial_async_rx(handle);
-        furi_stream_buffer_send(esp_at->rx_stream, &byte, 1, 0);
-        if(esp_at->raw_capture_enabled) {
-            furi_stream_buffer_send(esp_at->raw_capture_stream, &byte, 1, 0);
+    // Mask the event bitfield with & (not ==): a data byte can arrive with an
+    // Overrun/Frame/Noise error bit also set; == would both drop the byte and never
+    // service the error, wedging RX. Drain the whole FIFO so high-baud bursts (the
+    // detector sweeps 921600) don't overrun between IRQs.
+    if(event & FuriHalSerialRxEventData) {
+        while(furi_hal_serial_async_rx_available(handle)) {
+            uint8_t byte = furi_hal_serial_async_rx(handle);
+            furi_stream_buffer_send(esp_at->rx_stream, &byte, 1, 0);
+            if(esp_at->raw_capture_enabled) {
+                furi_stream_buffer_send(esp_at->raw_capture_stream, &byte, 1, 0);
+            }
         }
     }
 }
 
-static void esp_at_emit_line(EspAt* esp_at, const char* text, size_t length) {
+// Fill the caller-owned (heap) msg buffer and enqueue it. msg lives on the worker's
+// heap, never the stack, so ESP_AT_LINE_MAX can be large without overflowing the
+// worker's 1536-byte stack.
+static void esp_at_emit_line(EspAt* esp_at, EspAtMsg* msg, const char* text, size_t length) {
     if(length == 0) return;
-    EspAtMsg msg;
-    memset(&msg, 0, sizeof(msg));
     size_t copy_len = length < (ESP_AT_LINE_MAX - 1) ? length : (ESP_AT_LINE_MAX - 1);
-    memcpy(msg.line, text, copy_len);
-    msg.line[copy_len] = '\0';
-    furi_message_queue_put(esp_at->msg_queue, &msg, 0);
+    memcpy(msg->line, text, copy_len);
+    msg->line[copy_len] = '\0';
+    furi_message_queue_put(esp_at->msg_queue, msg, 0);
 }
 
 static int32_t esp_at_worker(void* context) {
     EspAt* esp_at = context;
 
-    char line[ESP_AT_LINE_MAX];
+    // line + msg on the heap (not the stack): ESP_AT_LINE_MAX is up to 6200 here, which
+    // would overflow the worker's 1536-byte stack if placed as stack arrays.
+    char* line = malloc(ESP_AT_LINE_MAX);
+    EspAtMsg* msg = malloc(sizeof(EspAtMsg));
     size_t line_len = 0;
 
     while(esp_at->running) {
@@ -76,7 +95,7 @@ static int32_t esp_at_worker(void* context) {
         if(byte == '\n') {
             size_t n = line_len;
             if(n > 0 && line[n - 1] == '\r') n--;
-            esp_at_emit_line(esp_at, line, n);
+            esp_at_emit_line(esp_at, msg, line, n);
             if(esp_at->raw_trigger_armed) {
                 size_t trig_len = strlen(esp_at->raw_trigger);
                 if(n >= trig_len && strncmp(line, esp_at->raw_trigger, trig_len) == 0) {
@@ -88,12 +107,14 @@ static int32_t esp_at_worker(void* context) {
         } else if(line_len < ESP_AT_LINE_MAX - 1) {
             line[line_len++] = (char)byte;
         } else {
-            esp_at_emit_line(esp_at, line, line_len);
+            esp_at_emit_line(esp_at, msg, line, line_len);
             line_len = 0;
             line[line_len++] = (char)byte;
         }
     }
 
+    free(line);
+    free(msg);
     return 0;
 }
 

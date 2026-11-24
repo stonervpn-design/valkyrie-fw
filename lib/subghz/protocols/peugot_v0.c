@@ -234,7 +234,7 @@ static void peugot_v0_process_frame(SubGhzProtocolDecoderPeugotV0* instance) {
     uint32_t key_hi = (uint32_t)(data >> 32);
     uint32_t key_lo = (uint32_t)(data & 0xFFFFFFFF);
 
-    FURI_LOG_I(
+    FURI_LOG_D(
         TAG,
         "Decoded %dbit: Key=%08lX%08lX Key2=%04X (preamble=%d, sync@%d)",
         data_bits,

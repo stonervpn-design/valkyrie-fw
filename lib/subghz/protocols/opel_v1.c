@@ -189,7 +189,7 @@ static void opel_v1_emit(SubGhzProtocolDecoderOpelV1* instance) {
     instance->generic.data_count_bit = OPEL_V1_FRAME_BITS;
     opel_v1_parse(&instance->generic);
 
-    FURI_LOG_I(TAG, "Decoded frame %015llX", (unsigned long long)data);
+    FURI_LOG_D(TAG, "Decoded frame %015llX", (unsigned long long)data);
 
     if(instance->base.callback) {
         instance->base.callback(&instance->base, instance->base.context);

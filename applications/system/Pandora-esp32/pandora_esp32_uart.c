@@ -117,9 +117,11 @@ static void pandora_esp32_uart_on_irq_cb(
     FuriHalSerialRxEvent event,
     void* context) {
     PandoraEsp32Uart* uart = (PandoraEsp32Uart*)context;
-    if(event == FuriHalSerialRxEventData) {
-        uint8_t data = furi_hal_serial_async_rx(handle);
-        furi_stream_buffer_send(uart->rx_stream, &data, 1, 0);
+    if(event & FuriHalSerialRxEventData) {
+        while(furi_hal_serial_async_rx_available(handle)) {
+            uint8_t data = furi_hal_serial_async_rx(handle);
+            furi_stream_buffer_send(uart->rx_stream, &data, 1, 0);
+        }
         furi_thread_flags_set(furi_thread_get_id(uart->rx_thread), WorkerEvtRxDone);
     }
 }

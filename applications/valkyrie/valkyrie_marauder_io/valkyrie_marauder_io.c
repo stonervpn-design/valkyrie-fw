@@ -17,6 +17,7 @@
 #include <furi_hal.h>
 #include <furi_hal_serial.h>
 #include <furi_hal_serial_control.h>
+#include <expansion/expansion.h>
 #include <storage/storage.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,8 +39,11 @@ typedef struct {
 static void valkyrie_mar_on_irq(FuriHalSerialHandle* h, FuriHalSerialRxEvent ev, void* ctx) {
     RelayCtx* c = ctx;
     if(ev & FuriHalSerialRxEventData) {
-        uint8_t b = furi_hal_serial_async_rx(h);
-        furi_stream_buffer_send(c->rx, &b, 1, 0);
+        // Drain the whole FIFO: one read per IRQ drops bytes on bursty ESP output.
+        while(furi_hal_serial_async_rx_available(h)) {
+            uint8_t b = furi_hal_serial_async_rx(h);
+            furi_stream_buffer_send(c->rx, &b, 1, 0);
+        }
     }
 }
 
@@ -96,6 +100,13 @@ int32_t valkyrie_marauder_io_app(void* p) {
     RelayCtx ctx;
     ctx.rx = furi_stream_buffer_alloc(RX_STREAM_SZ, 1);
 
+    // The Expansion service owns GPIO 13/14 by default; disable it before acquiring the
+    // USART (acquire returns NULL / the HAL furi_check-crashes otherwise), and move the
+    // log/console off USART1 so FURI_LOG does not collide with pin 13. Restored on exit.
+    Expansion* expansion = furi_record_open(RECORD_EXPANSION);
+    expansion_disable(expansion);
+    furi_hal_serial_control_set_logging_config(FuriHalSerialIdLpuart, 230400);
+
     FuriHalSerialHandle* serial = furi_hal_serial_control_acquire(FuriHalSerialIdUsart);
     Storage* storage = furi_record_open(RECORD_STORAGE);
     storage_common_mkdir(storage, VALKYRIE_DIR);
@@ -106,6 +117,9 @@ int32_t valkyrie_marauder_io_app(void* p) {
         furi_string_free(e);
         furi_record_close(RECORD_STORAGE);
         furi_stream_buffer_free(ctx.rx);
+        furi_hal_serial_control_set_logging_config(FuriHalSerialIdUsart, 230400);
+        expansion_enable(expansion);
+        furi_record_close(RECORD_EXPANSION);
         return -2;
     }
     furi_hal_serial_init(serial, UART_BAUD);
@@ -159,6 +173,9 @@ int32_t valkyrie_marauder_io_app(void* p) {
     furi_hal_serial_async_rx_stop(serial);
     furi_hal_serial_deinit(serial);
     furi_hal_serial_control_release(serial);
+    furi_hal_serial_control_set_logging_config(FuriHalSerialIdUsart, 230400);
+    expansion_enable(expansion);
+    furi_record_close(RECORD_EXPANSION);
     furi_record_close(RECORD_STORAGE);
     furi_stream_buffer_free(ctx.rx);
     return 0;

@@ -44,6 +44,15 @@ Build #3 `./fbt faps -k` [bg buik1z0ee] = keep-going to surface ALL remaining fa
 Build #3 (faps -k) complete list: format-truncation FIXED (valkyrie_portal/wardrive gone). Remaining 24 errors ALL = `I_valkyrie_64x64 undeclared` across nfc/nfc_magic/picopass/desktop_settings/mfkey/spi_mem. ROOT: STALE .extapps cache — build/.extapps had pre-rename dirs (fox_nfc_io, foxhub) + icon headers still with fox_64x64 symbols; incremental build didn't regen per-FAP icon headers after PNG rename (fap_icon_assets). PNGs DO exist renamed. Same stale-cache family as apps_assets@17:22.
 Fix: rm -rf build/.extapps + build/resources (keep valkyrie-correct firmware core from build #2), rebuild. Build #4 `./fbt resources` [bg b17p0oogf] regenerates all faps fresh (→ I_valkyrie_64x64) + resource tree (→ verifies Task 6 apps_assets). 
 
+Build #4 (clean fap+resources): CLEAN, 0 errors. Task 6 VERIFIED: apps_assets = 52 FRESH plugins (01:41 today) nfc 16 (incl nfc_felica) + mfkey 1 + proto_pirate 35. Icon errors cleared (I_valkyrie_64x64 generates). Committed fap buffer fixes 84ff424.
+Task 9 parity sweep: firmware 0 non-Firefox fox hits, 0 fox app IDs; APK 0 fox source/paths. BOTH TREES FOX-CLEAN.
+Build #5 `./fbt updater_package` [bg bw533k17x] = produce flashable bundle.
+STATUS: build+verify phase COMPLETE (T1-6, T8-build, T9-sweep). Remaining = DEPLOY (T7 flash/migrate, T8 install, T9 on-device smoke) — holding for user (outward + freeze history).
+
+Build #5 updater_package: hit the copro/radio SAFETY GUARD (radio.bin bundling needs --I-understand-what-I-am-doing=yes = brick risk). Components all built fine. Regenerated RADIO-LESS package via update.py generate (--stage = dist pkg updater.bin): dist/f7-C/valkyrie-update/ = update.fuf(350B) + firmware.dfu(881KB) + resources.ths(15.06MB, plugins confirmed) + updater.bin. No radio = no brick risk. READY TO FLASH.
+Note: firmware core built incrementally-clean (build #2 compiled all renamed src); faps/resources wiped+rebuilt clean (build #4). Full-from-scratch ./fbt not run (optional; ~45min; evidence says unnecessary).
+DEPLOY READY. Awaiting user: device connected? method (qFlipper/SD-reader recommended over 15MB serial that froze last time). APK app-debug.apk ready to adb install.
+
 DEPLOY NOTE (Task 7/8-install): on-device flash is outward + last full-flash FROZE device (15MB serial). Prior "flash" instructions were prior-context, not current consent. Plan: finish build-side (T6 verify, T9 grep sweep, package update.py), THEN coordinate the actual flash/migration/APK-install with user before touching hardware.
 
 

@@ -180,7 +180,7 @@ static void toyota_v0_check_frame(SubGhzProtocolDecoderToyotaV0* instance) {
     uint32_t key_hi = (uint32_t)(instance->generic.data >> 32);
     uint32_t key_lo = (uint32_t)(instance->generic.data & 0xFFFFFFFF);
 
-    FURI_LOG_I(TAG, "Decoded 88-bit: Key=%08lX%08lX Key2=%08lX",
+    FURI_LOG_D(TAG, "Decoded 88-bit: Key=%08lX%08lX Key2=%08lX",
         (unsigned long)key_hi, (unsigned long)key_lo,
         (unsigned long)instance->data_32);
 

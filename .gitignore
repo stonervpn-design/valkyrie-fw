@@ -118,3 +118,8 @@ scripts/deploy_flipper_docs.py
 clean_build_output.tmp.log
 /_to_delete
 
+
+# downloaded tools / backups (not part of the firmware source)
+/dfu-util.tar.xz
+/dfu-util-0.11-binaries/
+**/_orig_backup/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fbt_build_menu.sh - interactive FoxFW build menu (Linux/macOS)
+# fbt_build_menu.sh - interactive Valkyrie build menu (Linux/macOS)
 
 set -u
 

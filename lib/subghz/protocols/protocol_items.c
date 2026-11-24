@@ -41,8 +41,10 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_mazda_v0,
     &subghz_protocol_ducato_v0,
     // --- Valkyrie2.0 2026-10 protocol port batch (decode-only) ---
+    // gm_v0 dropped 2026-11-17: firmware exceeded C2/radio boundary by ~908B;
+    // gm_v0 was the newest addition. Re-add as external plugin to restore.
     &subghz_protocol_jeep_v0,
-    &subghz_protocol_ldv_v0,
+    // ldv_v0 dropped 2026-11-17 (size: C2 boundary; LDV = defunct van brand).
     &subghz_protocol_renault_v2,
     &subghz_protocol_renault_v3,
     &subghz_protocol_renault_v4,
