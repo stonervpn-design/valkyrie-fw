@@ -260,6 +260,14 @@ vars.AddVariables(
         "Official",
     ),
     (
+        "VALKYRIE_VARIANT",
+        "Valkyrie Sub-GHz protocol domain: 'full' (all), 'auto' (cars only) or "
+        "'gates' (gates/garage/shutter only). Emits a C define VALKYRIE_VARIANT_<variant> "
+        "used by lib/subghz/protocols/protocol_items.c to shed the other domain's decoders "
+        "and free flash.",
+        "full",
+    ),
+    (
         "FLIP_PORT",
         "Full port name of Flipper to use, if multiple Flippers are connected",
         "auto",

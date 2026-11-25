@@ -49,6 +49,8 @@ env = ENV.Clone(
             "CPPDEFINES": [
                 "NDEBUG",
                 "FURI_DEBUG" if ENV["LIB_DEBUG"] else "FURI_NDEBUG",
+                # Valkyrie Sub-GHz domain variant -> reaches lib/subghz protocol_items.c
+                "VALKYRIE_VARIANT_" + ENV["VALKYRIE_VARIANT"],
             ],
             # You can add other entries named after libraries
             # If they are present, they have precedence over Default
