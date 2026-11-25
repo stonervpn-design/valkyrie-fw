@@ -125,6 +125,9 @@ static void ducato_v0_finish(SubGhzProtocolDecoderDucatoV0* instance) {
     instance->btn = btn;
     instance->crc = crc;
     instance->crc_ok = ducato_v0_check_crc(key, crc);
+    // Enforce the genuine 1-bit firmware checksum: drop frames that fail CRC so
+    // noise/malformed captures don't emit as valid (crc_ok was computed but never gated).
+    if(!instance->crc_ok) return;
 
     instance->generic.data = key;
     instance->generic.data_count_bit = DUCATO_V0_DATA_BITS;

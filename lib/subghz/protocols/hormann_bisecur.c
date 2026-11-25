@@ -204,6 +204,14 @@ static void subghz_protocol_decoder_hormann_bisecur_add_bit(
 
     if(instance->generic.data_count_bit >=
        subghz_protocol_hormann_bisecur_const.min_count_bit_for_found) {
+        // Enforce the standard CRC-8 (poly 0x07) the frame carries in data[21].
+        // The detect/decode split moved parse_data into get_string, which dropped the
+        // CRC gate upstream has; restore it so malformed/noise frames don't emit.
+        subghz_protocol_hormann_bisecur_parse_data(instance);
+        if(!subghz_protocol_decoder_hormann_bisecur_check_crc(instance)) {
+            subghz_protocol_decoder_hormann_bisecur_reset(instance);
+            return;
+        }
         if(instance->base.callback) {
             instance->base.callback(&instance->base, instance->base.context);
         } else {
