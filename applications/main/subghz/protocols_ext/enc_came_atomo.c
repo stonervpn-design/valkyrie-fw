@@ -168,6 +168,10 @@ static void subghz_protocol_encoder_came_atomo_get_upload(
         btn = 0x4;
     } else if(btn == 0x4) {
         btn = 0x6;
+    } else if(btn == 0x5) {
+        btn = 0xC;
+    } else if(btn == 0x6) {
+        btn = 0xE;
     }
 
     if(subghz_block_generic_global_button_override_get(&btn))

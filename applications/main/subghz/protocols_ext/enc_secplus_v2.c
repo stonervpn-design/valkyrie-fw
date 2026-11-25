@@ -442,7 +442,7 @@ static void
         index++;
     }
     instance->encoder.upload[index++] =
-        level_duration_make(false, (uint32_t)subghz_protocol_secplus_v2_const.te_long * 136);
+        level_duration_make(false, (uint32_t)subghz_protocol_secplus_v2_const.te_long * 138);
 
     manchester_encoder_reset(&enc_state);
     for(uint8_t i = instance->generic.data_count_bit; i > 0; i--) {
@@ -462,7 +462,7 @@ static void
         index++;
     }
     instance->encoder.upload[index++] =
-        level_duration_make(false, (uint32_t)subghz_protocol_secplus_v2_const.te_long * 136);
+        level_duration_make(false, (uint32_t)subghz_protocol_secplus_v2_const.te_long * 138);
 
     instance->encoder.size_upload = index;
 }
