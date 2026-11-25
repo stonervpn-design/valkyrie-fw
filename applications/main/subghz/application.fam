@@ -1479,6 +1479,15 @@ App(
 )
 
 App(
+    appid="enc_freezer",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_freezer_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_freezer.c"],
+)
+
+App(
     appid="enc_psa",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],

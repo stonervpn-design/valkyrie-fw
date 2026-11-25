@@ -181,3 +181,5 @@
 #include "datsun_lada.h"
 #include "mercedes_v1.h"
 #include "bmw.h"
+/* 2026-11-25 KAT port (Group B): gate remotes */
+#include "freezer.h"

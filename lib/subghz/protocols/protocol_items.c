@@ -165,6 +165,8 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_opel_v1,
 
     &subghz_protocol_bmw_cas3,
+    // 2026-11-25 KAT port (Group B): gate remotes
+    &subghz_protocol_freezer,
     &subghz_protocol_cardin_s508,
     &subghz_protocol_prastel,
     &subghz_protocol_hormann_bisecur,
