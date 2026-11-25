@@ -1,5 +1,6 @@
 #include "gate_debruijn_tx.h"
 #include "debruijn.h"
+#include "gate_waveform.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -14,13 +15,12 @@ extern const uint8_t subghz_device_cc1101_preset_ook_650khz_async_regs[];
 /* Protect the heap: largest unrolled sequence we will allocate (symbols). */
 #define GATE_DEBRUIJN_MAX_SYMBOLS 70000u
 
-/* PT2262 symbol geometry: 4 level-durations per symbol (H,L,H,L), widths in te. */
-#define SYM_STEPS 4u
-/* Sync gap after each pass: H(1te) then L(SYNC_LOW_TE * te). */
+/* Sync gap after each pass: H(1 short) then L(SYNC_LOW_TE shorts). */
 #define SYNC_LOW_TE 31u
 
 struct GateDebruijnTx {
     GateDebruijnTxConfig cfg;
+    uint8_t elements; /* level-durations per symbol (2 or 4) */
     uint8_t* buf; /* De Bruijn symbols, one per byte */
     size_t sym_per_pass; /* unrolled length (k^n + n-1) */
     size_t codes; /* k^n */
@@ -28,13 +28,18 @@ struct GateDebruijnTx {
     /* async-TX state (written in DMA callback context) */
     volatile uint16_t pass; /* 1..passes; > passes means finished */
     size_t sym_idx; /* symbol within current pass */
-    uint8_t sub; /* 0..3 within the current symbol */
+    uint8_t sub; /* element within the current symbol */
     bool in_sync; /* emitting the inter-pass sync gap */
     uint8_t sync_sub; /* 0 = high tick, 1 = long low */
     volatile uint32_t emitted; /* completed symbols across all passes */
 
     bool running;
 };
+
+static uint32_t symbol_airtime_us(const GateDebruijnTxConfig* cfg) {
+    uint32_t pair = cfg->te_short_us + cfg->te_long_us;
+    return (gate_waveform_elements(cfg->encoding) == 2u) ? pair : (2u * pair);
+}
 
 size_t gate_debruijn_tx_symbols_per_pass(const GateDebruijnTx* tx) {
     return tx ? tx->sym_per_pass : 0;
@@ -46,10 +51,8 @@ size_t gate_debruijn_tx_codes(const GateDebruijnTx* tx) {
 
 uint32_t gate_debruijn_tx_airtime_ms(const GateDebruijnTx* tx) {
     if(!tx) return 0;
-    /* Each symbol is 8te of airtime (4 elements averaging 2te), plus a
-     * 32te sync per pass. */
-    uint64_t per_pass_us = (uint64_t)tx->sym_per_pass * 8u * tx->cfg.te_us +
-                           (uint64_t)(1u + SYNC_LOW_TE) * tx->cfg.te_us;
+    uint64_t per_pass_us = (uint64_t)tx->sym_per_pass * symbol_airtime_us(&tx->cfg) +
+                           (uint64_t)(1u + SYNC_LOW_TE) * tx->cfg.te_short_us;
     uint64_t total_us = per_pass_us * tx->cfg.passes;
     return (uint32_t)(total_us / 1000u);
 }
@@ -58,7 +61,9 @@ GateDebruijnTx* gate_debruijn_tx_alloc(const GateDebruijnTxConfig* cfg) {
     if(!cfg) return NULL;
     if(cfg->k < DEBRUIJN_MIN_K || cfg->k > DEBRUIJN_MAX_K) return NULL;
     if(cfg->n < DEBRUIJN_MIN_N || cfg->n > DEBRUIJN_MAX_N) return NULL;
-    if(cfg->te_us == 0 || cfg->passes == 0) return NULL;
+    if(cfg->te_short_us == 0 || cfg->te_long_us == 0 || cfg->passes == 0) return NULL;
+    /* PWM is binary only; tri-state requires PT2262. */
+    if(cfg->encoding == GateEncPwm && cfg->k != 2) return NULL;
 
     size_t need = debruijn_unrolled_len(cfg->k, cfg->n);
     if(need == 0 || need > GATE_DEBRUIJN_MAX_SYMBOLS) {
@@ -69,6 +74,7 @@ GateDebruijnTx* gate_debruijn_tx_alloc(const GateDebruijnTxConfig* cfg) {
     GateDebruijnTx* tx = malloc(sizeof(GateDebruijnTx));
     memset(tx, 0, sizeof(GateDebruijnTx));
     tx->cfg = *cfg;
+    tx->elements = gate_waveform_elements(cfg->encoding);
     tx->buf = malloc(need);
     size_t got = debruijn_generate(cfg->k, cfg->n, true, tx->buf, need);
     if(got != need) {
@@ -90,19 +96,6 @@ void gate_debruijn_tx_free(GateDebruijnTx* tx) {
     free(tx);
 }
 
-/* Width (in te units) of element `sub` (0..3) for a PT2262-style symbol. */
-static uint32_t symbol_width_te(uint8_t symbol, uint8_t sub) {
-    /* element order: H, L, H, L */
-    switch(symbol) {
-    case 0: /* '0' : H1 L3 H1 L3 */
-        return (sub == 0) ? 1 : (sub == 1) ? 3 : (sub == 2) ? 1 : 3;
-    case 1: /* '1' : H3 L1 H3 L1 */
-        return (sub == 0) ? 3 : (sub == 1) ? 1 : (sub == 2) ? 3 : 1;
-    default: /* 'F' : H1 L3 H3 L1 */
-        return (sub == 0) ? 1 : (sub == 1) ? 3 : (sub == 2) ? 3 : 1;
-    }
-}
-
 static LevelDuration gate_debruijn_tx_yield(void* context) {
     GateDebruijnTx* tx = context;
 
@@ -115,31 +108,32 @@ static LevelDuration gate_debruijn_tx_yield(void* context) {
     if(tx->in_sync) {
         if(tx->sync_sub == 0) {
             tx->sync_sub = 1;
-            return level_duration_make(true, tx->cfg.te_us);
+            return level_duration_make(true, tx->cfg.te_short_us);
         }
-        /* long low, then advance to next pass */
         tx->in_sync = false;
         tx->sync_sub = 0;
         tx->pass++;
         tx->sym_idx = 0;
         tx->sub = 0;
-        return level_duration_make(false, tx->cfg.te_us * SYNC_LOW_TE);
+        return level_duration_make(false, tx->cfg.te_short_us * SYNC_LOW_TE);
     }
 
     /* End of this pass -> begin sync gap (emit its first element now). */
     if(tx->sym_idx >= tx->sym_per_pass) {
         tx->in_sync = true;
         tx->sync_sub = 1;
-        return level_duration_make(true, tx->cfg.te_us);
+        return level_duration_make(true, tx->cfg.te_short_us);
     }
 
     /* Emit one element of the current symbol. */
     uint8_t symbol = tx->buf[tx->sym_idx];
-    bool level = (tx->sub == 0) || (tx->sub == 2); /* H on even elements */
-    uint32_t dur = tx->cfg.te_us * symbol_width_te(symbol, tx->sub);
+    bool level = true;
+    uint32_t dur = tx->cfg.te_short_us;
+    gate_waveform_element(
+        tx->cfg.encoding, symbol, tx->sub, tx->cfg.te_short_us, tx->cfg.te_long_us, &level, &dur);
 
     tx->sub++;
-    if(tx->sub >= SYM_STEPS) {
+    if(tx->sub >= tx->elements) {
         tx->sub = 0;
         tx->sym_idx++;
         tx->emitted++;
@@ -169,7 +163,6 @@ bool gate_debruijn_tx_start(GateDebruijnTx* tx) {
 
     furi_hal_subghz_flush_tx();
 
-    /* reset run state */
     tx->pass = 1;
     tx->sym_idx = 0;
     tx->sub = 0;

@@ -6,6 +6,7 @@
  * useless against rolling-code gates (KeeLoq / Somfy etc.) by design.
  */
 #include "gate_debruijn_tx.h"
+#include "gate_waveform.h"
 #include "debruijn.h"
 
 #include <furi.h>
@@ -24,27 +25,66 @@ typedef enum {
 } ViewId;
 
 /* ---- config option tables ---- */
-static const uint32_t FREQS[] = {433920000, 315000000, 390000000, 868350000};
-static const char* const FREQ_LABELS[] = {"433.92", "315.00", "390.00", "868.35"};
+static const uint32_t FREQS[] =
+    {433920000, 300000000, 310000000, 315000000, 390000000, 868350000};
+static const char* const FREQ_LABELS[] =
+    {"433.92", "300.00", "310.00", "315.00", "390.00", "868.35"};
 #define FREQ_COUNT (sizeof(FREQS) / sizeof(FREQS[0]))
 
-static const uint8_t KS[] = {2, 3};
-static const char* const K_LABELS[] = {"Binary", "Tri 0/1/F"};
-#define K_COUNT (sizeof(KS) / sizeof(KS[0]))
+/* encoding+alphabet combined selector */
+static const char* const ENC_LABELS[] = {"PWM bin", "PT 0/1", "PT 0/1/F"};
+#define ENC_COUNT (sizeof(ENC_LABELS) / sizeof(ENC_LABELS[0]))
+static GateEncoding enc_encoding(uint8_t i) {
+    return (i == 0) ? GateEncPwm : GateEncPt2262;
+}
+static uint8_t enc_k(uint8_t i) {
+    return (i == 2) ? 3 : 2;
+}
 
 #define N_MIN 4u
 #define N_MAX 16u
 #define N_COUNT (N_MAX - N_MIN + 1u)
 
-static const uint32_t TES[] = {200, 250, 300, 350, 400, 450, 500};
-static const char* const TE_LABELS[] = {"200", "250", "300", "350", "400", "450", "500"};
-#define TE_COUNT (sizeof(TES) / sizeof(TES[0]))
+static const uint32_t TES_SHORT[] =
+    {200, 250, 300, 320, 350, 385, 390, 400, 430, 500, 555, 700, 1000};
+static const char* const TES_SHORT_LBL[] =
+    {"200", "250", "300", "320", "350", "385", "390", "400", "430", "500", "555", "700", "1000"};
+#define TES_SHORT_COUNT (sizeof(TES_SHORT) / sizeof(TES_SHORT[0]))
+
+static const uint32_t TES_LONG[] =
+    {640, 700, 870, 1000, 1100, 1111, 1170, 1400, 1500, 2000, 2695, 3000};
+static const char* const TES_LONG_LBL[] =
+    {"640", "700", "870", "1000", "1100", "1111", "1170", "1400", "1500", "2000", "2695", "3000"};
+#define TES_LONG_COUNT (sizeof(TES_LONG) / sizeof(TES_LONG[0]))
 
 static const uint16_t PASSES[] = {1, 2, 3, 5, 10};
 static const char* const PASS_LABELS[] = {"1", "2", "3", "5", "10"};
 #define PASS_COUNT (sizeof(PASSES) / sizeof(PASSES[0]))
 
-#define ITEM_START_INDEX 5u
+/* ---- manufacturer presets (fixed-code, De-Bruijn-feasible N<=16 only) ----
+ * te/bit values taken from the in-tree decoders (lib/subghz/protocols). */
+typedef struct {
+    const char* name;
+    uint32_t freq;
+    uint8_t enc_idx; /* index into ENC_LABELS */
+    uint8_t n;
+    uint32_t te_short;
+    uint32_t te_long;
+} Preset;
+
+static const Preset PRESETS[] = {
+    {"Custom", 433920000, 0, 12, 350, 700}, /* index 0 = no override sentinel */
+    {"CAME 12", 433920000, 0, 12, 320, 640},
+    {"NICE FLO 12", 433920000, 0, 12, 700, 1400},
+    {"Holtek 12", 433920000, 0, 12, 320, 640},
+    {"Ansonic 12", 433920000, 0, 12, 555, 1111},
+    {"Linear 10", 300000000, 0, 10, 500, 1500},
+    {"Linear D3 8", 310000000, 0, 8, 500, 2000},
+    {"PT2262 10 /F", 433920000, 2, 10, 390, 1170},
+};
+#define PRESET_COUNT (sizeof(PRESETS) / sizeof(PRESETS[0]))
+
+#define ITEM_START_INDEX 7u
 
 typedef struct {
     float progress;
@@ -69,45 +109,89 @@ typedef struct {
     FuriTimer* timer;
     GateDebruijnTx* tx;
 
+    /* item handles, for preset application */
+    VariableItem* it_freq;
+    VariableItem* it_enc;
+    VariableItem* it_n;
+    VariableItem* it_tes;
+    VariableItem* it_tel;
+
+    uint8_t preset_idx;
     uint8_t freq_idx;
-    uint8_t k_idx;
-    uint8_t n_idx; /* 0..N_COUNT-1 -> N = N_MIN + idx */
-    uint8_t te_idx;
+    uint8_t enc_idx;
+    uint8_t n_idx; /* N = N_MIN + n_idx */
+    uint8_t tes_idx;
+    uint8_t tel_idx;
     uint8_t passes_idx;
 } App;
 
+static uint8_t idx_of_u32(const uint32_t* arr, uint8_t count, uint32_t v) {
+    for(uint8_t i = 0; i < count; i++)
+        if(arr[i] == v) return i;
+    return 0;
+}
+
+static void set_n_text(VariableItem* item, uint8_t n_idx) {
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%u", (unsigned)(N_MIN + n_idx));
+    variable_item_set_current_value_text(item, buf);
+}
+
 /* ---------- config change callbacks ---------- */
+static void cfg_preset_cb(VariableItem* item) {
+    App* app = variable_item_get_context(item);
+    uint8_t i = variable_item_get_current_value_index(item);
+    app->preset_idx = i;
+    variable_item_set_current_value_text(item, PRESETS[i].name);
+    if(i == 0) return; /* Custom: leave the rest as-is */
+
+    const Preset* p = &PRESETS[i];
+    app->freq_idx = idx_of_u32(FREQS, FREQ_COUNT, p->freq);
+    app->enc_idx = p->enc_idx;
+    app->n_idx = (uint8_t)(p->n - N_MIN);
+    app->tes_idx = idx_of_u32(TES_SHORT, TES_SHORT_COUNT, p->te_short);
+    app->tel_idx = idx_of_u32(TES_LONG, TES_LONG_COUNT, p->te_long);
+
+    variable_item_set_current_value_index(app->it_freq, app->freq_idx);
+    variable_item_set_current_value_text(app->it_freq, FREQ_LABELS[app->freq_idx]);
+    variable_item_set_current_value_index(app->it_enc, app->enc_idx);
+    variable_item_set_current_value_text(app->it_enc, ENC_LABELS[app->enc_idx]);
+    variable_item_set_current_value_index(app->it_n, app->n_idx);
+    set_n_text(app->it_n, app->n_idx);
+    variable_item_set_current_value_index(app->it_tes, app->tes_idx);
+    variable_item_set_current_value_text(app->it_tes, TES_SHORT_LBL[app->tes_idx]);
+    variable_item_set_current_value_index(app->it_tel, app->tel_idx);
+    variable_item_set_current_value_text(app->it_tel, TES_LONG_LBL[app->tel_idx]);
+}
 static void cfg_freq_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
-    uint8_t i = variable_item_get_current_value_index(item);
-    app->freq_idx = i;
-    variable_item_set_current_value_text(item, FREQ_LABELS[i]);
+    app->freq_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, FREQ_LABELS[app->freq_idx]);
 }
-static void cfg_k_cb(VariableItem* item) {
+static void cfg_enc_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
-    uint8_t i = variable_item_get_current_value_index(item);
-    app->k_idx = i;
-    variable_item_set_current_value_text(item, K_LABELS[i]);
+    app->enc_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, ENC_LABELS[app->enc_idx]);
 }
 static void cfg_n_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
-    uint8_t i = variable_item_get_current_value_index(item);
-    app->n_idx = i;
-    char buf[8];
-    snprintf(buf, sizeof(buf), "%u", (unsigned)(N_MIN + i));
-    variable_item_set_current_value_text(item, buf);
+    app->n_idx = variable_item_get_current_value_index(item);
+    set_n_text(item, app->n_idx);
 }
-static void cfg_te_cb(VariableItem* item) {
+static void cfg_tes_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
-    uint8_t i = variable_item_get_current_value_index(item);
-    app->te_idx = i;
-    variable_item_set_current_value_text(item, TE_LABELS[i]);
+    app->tes_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, TES_SHORT_LBL[app->tes_idx]);
+}
+static void cfg_tel_cb(VariableItem* item) {
+    App* app = variable_item_get_context(item);
+    app->tel_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, TES_LONG_LBL[app->tel_idx]);
 }
 static void cfg_passes_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
-    uint8_t i = variable_item_get_current_value_index(item);
-    app->passes_idx = i;
-    variable_item_set_current_value_text(item, PASS_LABELS[i]);
+    app->passes_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, PASS_LABELS[app->passes_idx]);
 }
 
 /* ---------- transmit view ---------- */
@@ -119,8 +203,8 @@ static void tx_draw_cb(Canvas* canvas, void* model) {
     canvas_set_font(canvas, FontSecondary);
 
     if(m->error) {
-        canvas_draw_str(canvas, 2, 28, "Error:");
-        elements_multiline_text_aligned(canvas, 2, 38, AlignLeft, AlignTop, m->err);
+        canvas_draw_str(canvas, 2, 24, "Error:");
+        elements_multiline_text_aligned(canvas, 2, 34, AlignLeft, AlignTop, m->err);
         canvas_draw_str(canvas, 2, 62, "Back to return");
         return;
     }
@@ -130,13 +214,18 @@ static void tx_draw_cb(Canvas* canvas, void* model) {
         line,
         sizeof(line),
         "%lu.%02lu MHz %s N=%u",
-        m->freq / 1000000UL,
-        (m->freq % 1000000UL) / 10000UL,
+        (unsigned long)(m->freq / 1000000UL),
+        (unsigned long)((m->freq % 1000000UL) / 10000UL),
         m->k == 2 ? "bin" : "tri",
         (unsigned)m->n);
     canvas_draw_str(canvas, 2, 22, line);
 
-    snprintf(line, sizeof(line), "%lu codes  ~%lums", (unsigned long)m->codes, (unsigned long)m->airtime_ms);
+    snprintf(
+        line,
+        sizeof(line),
+        "%lu codes  ~%lums",
+        (unsigned long)m->codes,
+        (unsigned long)m->airtime_ms);
     canvas_draw_str(canvas, 2, 33, line);
 
     snprintf(line, sizeof(line), "pass %u/%u", (unsigned)m->pass, (unsigned)m->passes);
@@ -193,9 +282,11 @@ static void start_transmission(App* app) {
 
     GateDebruijnTxConfig cfg = {
         .frequency = FREQS[app->freq_idx],
-        .k = KS[app->k_idx],
+        .encoding = enc_encoding(app->enc_idx),
+        .k = enc_k(app->enc_idx),
         .n = (uint8_t)(N_MIN + app->n_idx),
-        .te_us = TES[app->te_idx],
+        .te_short_us = TES_SHORT[app->tes_idx],
+        .te_long_us = TES_LONG[app->tel_idx],
         .passes = PASSES[app->passes_idx],
     };
 
@@ -206,7 +297,7 @@ static void start_transmission(App* app) {
     uint32_t codes = 0, airtime = 0;
     if(!app->tx) {
         error = true;
-        snprintf(err, sizeof(err), "Seq too large\nfor %s N=%u", K_LABELS[app->k_idx], cfg.n);
+        snprintf(err, sizeof(err), "Seq too large or\nbad params (%s N=%u)", ENC_LABELS[app->enc_idx], cfg.n);
     } else {
         codes = (uint32_t)gate_debruijn_tx_codes(app->tx);
         airtime = gate_debruijn_tx_airtime_ms(app->tx);
@@ -256,7 +347,6 @@ static void config_enter_cb(void* ctx, uint32_t index) {
 
 static bool nav_cb(void* ctx) {
     App* app = ctx;
-    /* Back from the config list exits the app. */
     view_dispatcher_stop(app->vd);
     return false;
 }
@@ -264,25 +354,29 @@ static bool nav_cb(void* ctx) {
 static void build_config(App* app) {
     VariableItem* item;
 
-    item = variable_item_list_add(app->config, "Frequency MHz", FREQ_COUNT, cfg_freq_cb, app);
-    variable_item_set_current_value_index(item, app->freq_idx);
-    variable_item_set_current_value_text(item, FREQ_LABELS[app->freq_idx]);
+    item = variable_item_list_add(app->config, "Preset", PRESET_COUNT, cfg_preset_cb, app);
+    variable_item_set_current_value_index(item, app->preset_idx);
+    variable_item_set_current_value_text(item, PRESETS[app->preset_idx].name);
 
-    item = variable_item_list_add(app->config, "Alphabet", K_COUNT, cfg_k_cb, app);
-    variable_item_set_current_value_index(item, app->k_idx);
-    variable_item_set_current_value_text(item, K_LABELS[app->k_idx]);
+    app->it_freq = variable_item_list_add(app->config, "Frequency MHz", FREQ_COUNT, cfg_freq_cb, app);
+    variable_item_set_current_value_index(app->it_freq, app->freq_idx);
+    variable_item_set_current_value_text(app->it_freq, FREQ_LABELS[app->freq_idx]);
 
-    item = variable_item_list_add(app->config, "Code length N", N_COUNT, cfg_n_cb, app);
-    variable_item_set_current_value_index(item, app->n_idx);
-    {
-        char buf[8];
-        snprintf(buf, sizeof(buf), "%u", (unsigned)(N_MIN + app->n_idx));
-        variable_item_set_current_value_text(item, buf);
-    }
+    app->it_enc = variable_item_list_add(app->config, "Encoding", ENC_COUNT, cfg_enc_cb, app);
+    variable_item_set_current_value_index(app->it_enc, app->enc_idx);
+    variable_item_set_current_value_text(app->it_enc, ENC_LABELS[app->enc_idx]);
 
-    item = variable_item_list_add(app->config, "te (us)", TE_COUNT, cfg_te_cb, app);
-    variable_item_set_current_value_index(item, app->te_idx);
-    variable_item_set_current_value_text(item, TE_LABELS[app->te_idx]);
+    app->it_n = variable_item_list_add(app->config, "Code length N", N_COUNT, cfg_n_cb, app);
+    variable_item_set_current_value_index(app->it_n, app->n_idx);
+    set_n_text(app->it_n, app->n_idx);
+
+    app->it_tes = variable_item_list_add(app->config, "te short us", TES_SHORT_COUNT, cfg_tes_cb, app);
+    variable_item_set_current_value_index(app->it_tes, app->tes_idx);
+    variable_item_set_current_value_text(app->it_tes, TES_SHORT_LBL[app->tes_idx]);
+
+    app->it_tel = variable_item_list_add(app->config, "te long us", TES_LONG_COUNT, cfg_tel_cb, app);
+    variable_item_set_current_value_index(app->it_tel, app->tel_idx);
+    variable_item_set_current_value_text(app->it_tel, TES_LONG_LBL[app->tel_idx]);
 
     item = variable_item_list_add(app->config, "Passes", PASS_COUNT, cfg_passes_cb, app);
     variable_item_set_current_value_index(item, app->passes_idx);
@@ -297,11 +391,13 @@ static App* app_alloc(void) {
     App* app = malloc(sizeof(App));
     memset(app, 0, sizeof(App));
 
-    /* defaults: 433.92, binary, N=12, te=350, passes=3 */
+    /* defaults: Custom, 433.92, PWM, N=12, te 350/700, passes=3 */
+    app->preset_idx = 0;
     app->freq_idx = 0;
-    app->k_idx = 0;
+    app->enc_idx = 0;
     app->n_idx = 12 - N_MIN;
-    app->te_idx = 3;
+    app->tes_idx = idx_of_u32(TES_SHORT, TES_SHORT_COUNT, 350);
+    app->tel_idx = idx_of_u32(TES_LONG, TES_LONG_COUNT, 700);
     app->passes_idx = 2;
 
     app->gui = furi_record_open(RECORD_GUI);

@@ -17,6 +17,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "gate_waveform.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,9 +27,11 @@ typedef struct GateDebruijnTx GateDebruijnTx;
 
 typedef struct {
     uint32_t frequency; /* Hz, e.g. 433920000 */
-    uint8_t k; /* 2 (binary) or 3 (tri-state) */
+    GateEncoding encoding; /* GateEncPwm or GateEncPt2262 */
+    uint8_t k; /* 2 (binary) or 3 (tri-state; PT2262 only) */
     uint8_t n; /* code length in symbols */
-    uint32_t te_us; /* base element time, microseconds */
+    uint32_t te_short_us; /* short element time, microseconds */
+    uint32_t te_long_us; /* long element time, microseconds */
     uint16_t passes; /* number of full sweeps */
 } GateDebruijnTxConfig;
 
