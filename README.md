@@ -62,7 +62,6 @@ companion firmware, **Valkyrie ESP32 Firmware**, flashed once to the ESP32 itsel
 | **Valkyrie Update Downloader** | Checks GitHub for newer Valkyrie and Valkyrie ESP32 Firmware releases, downloads them over the ESP32 bridge, and hands off to install |
 | **Valkyrie File Downloader** | App Catalog browsing/installs, GitHub repo installs, and resumable URL/file downloads — all over the ESP32 bridge |
 | **Valkyrie ESP32 Terminal** | A focused live-terminal companion — streaming console, quick command send, and per-session logs saved to your SD card |
-| **Valkyrie Chat** | Post to and read from a Discord channel through the ESP32's internet connection |
 | **Valkyrie Portal** | A configurable, consent-based lead-capture WiFi captive portal with QR join and auto-detected field logging |
 | **Valkyrie Chameleon** | BLE bridge between the Flipper and a Chameleon Ultra, relayed over the ESP32's BLE stack |
 
