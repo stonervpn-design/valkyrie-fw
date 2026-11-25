@@ -39,39 +39,18 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_chrysler,
     &subghz_protocol_kia_v7,
     &subghz_protocol_mazda_v0,
-    &subghz_protocol_ducato_v0,
-    // --- Valkyrie2.0 2026-10 protocol port batch (decode-only) ---
-    // gm_v0 dropped 2026-11-17: firmware exceeded C2/radio boundary by ~908B;
-    // gm_v0 was the newest addition. Re-add as external plugin to restore.
-    &subghz_protocol_jeep_v0,
-    // ldv_v0 dropped 2026-11-17 (size: C2 boundary; LDV = defunct van brand).
-    &subghz_protocol_renault_v2,
-    &subghz_protocol_renault_v3,
-    &subghz_protocol_renault_v4,
-    &subghz_protocol_audi_v2,
-    &subghz_protocol_audi_v3,
-    &subghz_protocol_nissan_v0,
-    &subghz_protocol_vag_polo,
-    &subghz_protocol_chevrolet_v0,
-    &subghz_protocol_mazda_v1,
+    // --- 2026-11-25: decode-only (no encoder = replay-only) protocols REMOVED
+    //     per user request to shed replay-only decoders. Previously here:
+    //     ducato_v0, jeep_v0, renault_v2/v3/v4, audi_v2/v3, nissan_v0, vag_polo,
+    //     chevrolet_v0, mazda_v1 (+ gm_v0/ldv_v0 already dropped 2026-11-17).
+    //     .c files kept in-tree (linker-GC'd); re-register to restore.
     &subghz_protocol_mazda_v2,
     &subghz_protocol_datsun_lada,
     &subghz_protocol_mercedes_v1,
     &subghz_protocol_bmw,
-    &subghz_protocol_bmw_v2,
-    &subghz_protocol_bmw_v3,
-    &subghz_protocol_lexus_v0,
-    &subghz_protocol_mitsubishi_v1,
-    &subghz_protocol_mitsubishi_v2,
-    &subghz_protocol_keyfob1,
+    // 2026-11-25 REMOVED decode-only: bmw_v2, bmw_v3, lexus_v0, mitsubishi_v1,
+    //   mitsubishi_v2, keyfob1, honda_v4..v10 (replay-only, no encoder).
     &subghz_protocol_honda_v0,
-    &subghz_protocol_honda_v4,
-    &subghz_protocol_honda_v5,
-    &subghz_protocol_honda_v6,
-    &subghz_protocol_honda_v7,
-    &subghz_protocol_honda_v8,
-    &subghz_protocol_honda_v9,
-    &subghz_protocol_honda_v10,
     &honda_static_protocol,
     &honda_v1_protocol,
     &ford_protocol_v1,
@@ -84,7 +63,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_renault_v1,
     &subghz_protocol_gm,
     &subghz_protocol_toyota,
-    &subghz_protocol_toyota_pwm,
+    // 2026-11-25 REMOVED decode-only: toyota_pwm (replay-only, no encoder).
     &subghz_protocol_psa,
 
     // === Valkyrie2.0 v2.1 2026-10-21: formerly-externalized autos brought LIVE ===
@@ -98,12 +77,12 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_peugot_v0,
     &subghz_protocol_audi_v1,
     // --- was group g2 ---
-    &subghz_protocol_gm_rke,
+    // 2026-11-25 REMOVED non-functional encoder stubs (can't TX = replay-only):
+    //   gm_rke, opel_v0, continental_rke, siemens_vdo.
     &subghz_protocol_tesla_charge,
-    &subghz_protocol_opel_v0,
-    &subghz_protocol_continental_rke,
-    &subghz_protocol_siemens_vdo,
     // --- was group g3 ---
+    // hitag2 KEPT: encoder is a stub, but its DECODER feeds the offline Hitag2
+    // GPU cracker (capture -> crack key -> forge). Decode/ID value, not replay-only.
     &subghz_protocol_hitag2,
     &porsche_touareg_protocol,
     &subghz_protocol_astrostart,
@@ -133,21 +112,17 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_intertechno_v3,
     &subghz_protocol_magellan,
     &subghz_protocol_mastercode,
-    &subghz_protocol_x10,
     &subghz_protocol_allstar_firefly,
     &subghz_protocol_elplast,
     &subghz_protocol_linear_delta3,
 
     // === Valkyrie2.0 v2.1 2026-10-22: remaining in-tree protocols brought LIVE ===
     // Gates/garages/blinds/autos that were compiled but never registered.
-    &subghz_protocol_alps_rke,
     &subghz_protocol_alutech_at_4n,
     &subghz_protocol_audi,
     &subghz_protocol_beninca_arc,
-    &subghz_protocol_bmw_cas4,
     &subghz_protocol_came_atomo,
     &subghz_protocol_came_twee,
-    &subghz_protocol_code_alarm,
     &subghz_protocol_dickert_mahs,
     &subghz_protocol_ditec_gol4,
     &subghz_protocol_dooya,
@@ -170,7 +145,6 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_nero_radio,
     &subghz_protocol_nero_sketch,
     &subghz_protocol_nice_flor_s,
-    &subghz_protocol_nidec_rke,
     &subghz_protocol_nord_ice,
     &subghz_protocol_phoenix_v2,
     &subghz_protocol_power_smart,
