@@ -1,74 +1,41 @@
-/* decode_opel_v1.fal : SD get_string for opel_v1 (auto-split v5). Valkyrie2.0 2026-10-21. */
+/* decode_opel_v1.fal : SD get_string for opel_v1. Generic-only split (layout-safe:
+ * reads input->generic, not a mirrored decoder struct). Valkyrie 2026-11-25.
+ * The lib get_string calls opel_v1_parse() then this plugin; format matches the
+ * prior in-firmware formatter exactly. */
 #include "subghz_decode_plugin_desc.h"
-#include <string.h>
-#include <lib/subghz/protocols/opel_v1.h>
-#include <lib/subghz/blocks/const.h>
-#include <lib/subghz/blocks/decoder.h>
-#include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
-#include <lib/subghz/blocks/math.h>
-#include <lib/toolbox/manchester_decoder.h>
-#include <string.h>
 
-#define OPEL_V1_BTN_TRUNK      0x20U
-#define OPEL_V1_BTN_LOCK       0x04U
-#define OPEL_V1_BTN_UNLOCK     0x08U
+#define OPEL_V1_BTN_UNLOCK 0xA
+#define OPEL_V1_BTN_LOCK   0xB
 
-struct SubGhzProtocolDecoderOpelV1 {
-    SubGhzProtocolDecoderBase base;
-    SubGhzBlockDecoder decoder;
-    SubGhzBlockGeneric generic;
-
-    ManchesterState manchester_state;
-    uint64_t data_high;
-    uint64_t data_low;
-    uint16_t bit_count;
-
-    uint8_t xtea_key[16];
-    uint64_t cipher;
-    uint32_t serial;
-    uint8_t button;
-    uint8_t burst;
-    uint8_t tail;
-    uint8_t check_byte;
-    uint32_t count;
-    bool valid;
-};
-
-static const char* opel_v1_button_name(uint8_t button);
-
-static const char* opel_v1_button_name(uint8_t button) {
-    switch(button) {
-    case OPEL_V1_BTN_TRUNK:
-        return "Trunk";
-    case OPEL_V1_BTN_LOCK:
-        return "Lock";
+static const char* opel_v1_btn_name(uint8_t btn) {
+    switch(btn) {
     case OPEL_V1_BTN_UNLOCK:
         return "Unlock";
+    case OPEL_V1_BTN_LOCK:
+        return "Lock";
     default:
         return "Unknown";
     }
 }
 
 static void opel_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
-    if(!input || !input->decoder) return;
-    SubGhzProtocolDecoderOpelV1* instance = input->decoder;
+    if(!input || !input->generic) return;
+    const SubGhzBlockGeneric* g = input->generic;
 
-
-    furi_string_printf(
+    furi_string_cat_printf(
         output,
         "%s %dbit\r\n"
-        "Sn:%06lX  Btn:%02X - %s\r\n"
-        "Cipher:%016llX\r\n"
-        "Cnt:%08lX [%s]\r\n",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long)instance->serial,
-        instance->button,
-        opel_v1_button_name(instance->button),
-        (unsigned long long)instance->cipher,
-        (unsigned long)instance->count,
-        instance->valid ? "OK" : "BAD");
+        "Key:%015llX\r\n"
+        "Sn:%06lX Btn:%X [%s]\r\n"
+        "Hop:%08lX",
+        g->protocol_name,
+        g->data_count_bit,
+        (unsigned long long)g->data,
+        (unsigned long)g->serial,
+        g->btn,
+        opel_v1_btn_name(g->btn),
+        (unsigned long)(g->data & 0xFFFFFFFF));
 }
 
 static const SubGhzDecodeEntry opel_v1_items[] = {{.name = "Opel V1", .get_string = opel_v1_decode}};

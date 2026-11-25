@@ -18,6 +18,7 @@
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
 #include "common.h"
+#include "decode_plugin.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -246,17 +247,15 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_toyota_pwm_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderToyotaPwm* instance = context;
-    uint64_t data = instance->generic.data;
-    uint16_t d2 = (uint16_t)instance->generic.data_2;
-    furi_string_cat_printf(
-        output,
-        "%s %dbit\r\n"
-        "Key:%016llX%04X\r\n"
-        "(encrypted rolling)",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long long)data,
-        d2);
+    // get_string offloaded to the SD .fal (decode_toyota_pwm) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }
 
 // DECODE-ONLY: no encoder (payload encrypted; replay = built-in RAW send).

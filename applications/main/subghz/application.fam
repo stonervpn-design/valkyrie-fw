@@ -2460,6 +2460,51 @@ App(
 )
 
 App(
+    appid="decode_honda_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_honda_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_honda_v0.c"],
+)
+
+App(
+    appid="decode_toyota_pwm",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_toyota_pwm_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_toyota_pwm.c"],
+)
+
+App(
+    appid="decode_cardin_s508",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_cardin_s508_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_cardin_s508.c"],
+)
+
+App(
+    appid="decode_keyfob1",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_keyfob1_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_keyfob1.c"],
+)
+
+App(
+    appid="decode_mitsubishi_v2",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_mitsubishi_v2_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_mitsubishi_v2.c"],
+)
+
+App(
     appid="enc_urmet",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],

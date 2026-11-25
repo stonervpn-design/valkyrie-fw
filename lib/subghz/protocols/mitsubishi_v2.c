@@ -27,6 +27,7 @@
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
 #include "common.h"
+#include "decode_plugin.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -71,15 +72,6 @@ static const SubGhzBlockConst subghz_protocol_mitsubishi_v2_const = {
 };
 
 // ---- field helpers ----
-static const char* mv2_btn_name(uint8_t btn) {
-    switch(btn & 0xFE) {
-    case 0x16: return "Lock";
-    case 0x46: return "Unlock";
-    case 0x26: return "Btn3";
-    default: return "Unknown";
-    }
-}
-
 static bool mv2_serial_degenerate(uint32_t s) {
     return s == 0 || s == 0xFFFFFF || s == 0x555555 || s == 0xAAAAAA;
 }
@@ -253,24 +245,15 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_mitsubishi_v2_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderMitsubishiV2* instance = context;
-    uint8_t btn = (uint8_t)((instance->generic.data >> 16) & 0xFF);
-    uint64_t hop = (((uint64_t)(instance->generic.data & 0xFF)) << 32) |
-                   (uint32_t)instance->generic.data_2;
-    furi_string_cat_printf(
-        output,
-        "%s %dbit\r\n"
-        "Key:%012llX%03lX\r\n"
-        "Sn:%06lX Btn:%02X [%s]\r\n"
-        "Cnt:%02lX Hop:%010llX",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long long)instance->generic.data,
-        (unsigned long)((uint32_t)instance->generic.data_2 >> 20),
-        (unsigned long)instance->generic.serial,
-        btn,
-        mv2_btn_name(btn),
-        (unsigned long)(instance->generic.cnt & 0xFF),
-        (unsigned long long)hop);
+    // get_string offloaded to the SD .fal (decode_mitsubishi_v2) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }
 
 // ---- decoder vtable (decode-only) ----

@@ -173,6 +173,25 @@ static bool ford_v3_commit_frame(
     return true;
 }
 
+/* A Revers RB2 remote sends a 64-bit frame repeated as a stream; Ford V3's EU Manchester
+ * path reads a 104-bit cut of it and emits a bogus Ford frame. Port of KAT revers_rb2::is_stream:
+ * the 104 bits repeat with period 64, and the first 64 bits, begun at the right bit (any rotation),
+ * are a Revers message (top 32 bits all 1, low 10 bits == 0x200). Reject those. */
+static bool ford_v3_is_revers_rb2_stream(const uint8_t* raw) {
+#define FORD_V3_BIT(i) ((raw[(i) >> 3U] >> (7U - ((i) & 7U))) & 1U)
+    for(unsigned i = 64U; i < FORD_V3_DATA_BITS; i++) {
+        if(FORD_V3_BIT(i) != FORD_V3_BIT(i - 64U)) return false;
+    }
+    uint64_t word = 0;
+    for(unsigned i = 0; i < 64U; i++) word = (word << 1) | (uint64_t)FORD_V3_BIT(i);
+#undef FORD_V3_BIT
+    for(unsigned r = 0; r < 64U; r++) {
+        uint64_t w = (r == 0U) ? word : ((word << r) | (word >> (64U - r)));
+        if((w >> 32) == 0xFFFFFFFFULL && (w & 0x3FFULL) == 0x200ULL) return true;
+    }
+    return false;
+}
+
 static void ford_v3_manchester_emit_if_ready(SubGhzProtocolDecoderFordV3* instance) {
     if(instance->manchester_bit_count < FORD_V3_DATA_BITS) {
         return;
@@ -186,6 +205,9 @@ static void ford_v3_manchester_emit_if_ready(SubGhzProtocolDecoderFordV3* instan
         if(instance->manchester_raw[i] != 0xFFU) all_ff = false;
     }
     if(all_zero || all_ff) return;
+
+    /* reject a Revers RB2 repeating stream mis-read as a Ford V3 EU frame */
+    if(ford_v3_is_revers_rb2_stream(instance->manchester_raw)) return;
 
     (void)ford_v3_commit_frame(instance, instance->manchester_raw, FORD_V3_VARIANT_EU);
 }

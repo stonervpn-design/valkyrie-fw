@@ -17,6 +17,7 @@
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
 #include "common.h"
+#include "decode_plugin.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -93,14 +94,6 @@ static inline bool hv0_is_s(uint32_t d) {
 static inline bool hv0_is_l(uint32_t d) {
     return DURATION_DIFF(d, subghz_protocol_honda_v0_const.te_long) <
            subghz_protocol_honda_v0_const.te_delta;
-}
-
-static const char* hv0_btn_name(uint8_t btn) {
-    switch(btn) {
-    case 0x3: return "A";
-    case 0xB: return "B";
-    default: return "?";
-    }
 }
 
 static void hv0_reset_sm(SubGhzProtocolDecoderHondaV0* instance) {
@@ -268,28 +261,15 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_honda_v0_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderHondaV0* instance = context;
-    uint64_t val = instance->generic.data;
-    uint32_t seq = (uint32_t)((val >> 40) & 0xFFFF);
-    uint32_t id = (uint32_t)((val >> 16) & 0xFFFFFF);
-    uint8_t byte5 = (uint8_t)((val >> 8) & 0xFF);
-    uint8_t byte6 = (uint8_t)(val & 0xFF);
-    uint8_t btn = byte5 & 0x0F;
-
-    furi_string_cat_printf(
-        output,
-        "%s %dbit\r\n"
-        "Sn:%06lX  Btn:%X [%s]\r\n"
-        "Cmd:%02lX Cnt:%02lX\r\n"
-        "Hop:%02X%02X (keyed)",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long)id,
-        btn,
-        hv0_btn_name(btn),
-        (unsigned long)(seq >> 8),
-        (unsigned long)(seq & 0xFF),
-        byte5,
-        byte6);
+    // get_string offloaded to the SD .fal (decode_honda_v0) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }
 
 const SubGhzProtocolDecoder subghz_protocol_honda_v0_decoder = {

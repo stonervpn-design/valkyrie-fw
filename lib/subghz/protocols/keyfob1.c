@@ -29,6 +29,7 @@
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
 #include "common.h"
+#include "decode_plugin.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -91,16 +92,6 @@ static bool kf1_advance(uint8_t* state, uint8_t event, uint8_t* bit) {
         return true;
     }
     return false;
-}
-
-static const char* kf1_btn_name(uint8_t btn) {
-    switch(btn & 0xF) {
-    case 0xD: return "btnD";
-    case 0xB: return "btnB";
-    case 0x7: return "btn7";
-    case 0xE: return "btn0";
-    default: return "btn?";
-    }
 }
 
 // Evaluate the collected buffer. A real frame decodes to EXACTLY 109 Manchester bits
@@ -244,26 +235,15 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_keyfob1_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderKeyFob1* instance = context;
-    uint64_t data = instance->generic.data;
-    uint32_t data2 = (uint32_t)instance->generic.data_2;
-    uint64_t serial = (data >> 27) & 0x1FFFFFFFFULL; // 37-bit
-    uint8_t btn = (uint8_t)((data >> 23) & 0xF);
-    uint32_t cnt = (uint32_t)((data >> 13) & 0x3FF);
-    uint64_t auth = (((uint64_t)(data & 0x1FFF)) << 29) | data2; // 42-bit
-
-    furi_string_cat_printf(
-        output,
-        "%s %dbit\r\n"
-        "Sn:%09llX (37b)\r\n"
-        "Btn:%X [%s]  Cnt:%03lX\r\n"
-        "Auth:%011llX (42b, keyed)",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long long)serial,
-        btn,
-        kf1_btn_name(btn),
-        (unsigned long)cnt,
-        (unsigned long long)auth);
+    // get_string offloaded to the SD .fal (decode_keyfob1) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }
 
 // DECODE-ONLY: no encoder (authenticator unforgeable; replay = built-in RAW send).

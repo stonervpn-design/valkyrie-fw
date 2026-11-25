@@ -41,6 +41,7 @@
 #include "../blocks/encoder.h"
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
+#include "decode_plugin.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -131,17 +132,6 @@ static void opel_v1_parse(SubGhzBlockGeneric* generic) {
     generic->btn = (uint8_t)((generic->data >> 56) & 0xF);
     generic->serial = (uint32_t)((generic->data >> 32) & 0xFFFFFF);
     generic->cnt = 0; // no cleartext counter
-}
-
-static const char* opel_v1_btn_name(uint8_t btn) {
-    switch(btn) {
-    case OPEL_V1_BTN_UNLOCK:
-        return "Unlock";
-    case OPEL_V1_BTN_LOCK:
-        return "Lock";
-    default:
-        return "Unknown";
-    }
 }
 
 // ============================================================================
@@ -298,19 +288,15 @@ void subghz_protocol_decoder_opel_v1_get_string(void* context, FuriString* outpu
 
     opel_v1_parse(&instance->generic);
 
-    furi_string_cat_printf(
-        output,
-        "%s %dbit\r\n"
-        "Key:%015llX\r\n"
-        "Sn:%06lX Btn:%X [%s]\r\n"
-        "Hop:%08lX",
-        instance->generic.protocol_name,
-        instance->generic.data_count_bit,
-        (unsigned long long)instance->generic.data,
-        (unsigned long)instance->generic.serial,
-        instance->generic.btn,
-        opel_v1_btn_name(instance->generic.btn),
-        (unsigned long)(instance->generic.data & 0xFFFFFFFF));
+    // get_string offloaded to the SD .fal (decode_opel_v1) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }
 
 // ============================================================================

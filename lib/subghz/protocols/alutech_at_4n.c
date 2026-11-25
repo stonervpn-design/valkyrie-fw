@@ -407,7 +407,16 @@ void subghz_protocol_decoder_alutech_at_4n_feed(void* context, bool level, uint3
                 instance->decoder.parser_step = Alutech_at_4nDecoderStepReset;
                 if(instance->decoder.decode_count_bit ==
                    subghz_protocol_alutech_at_4n_const.min_count_bit_for_found) {
-                    if(instance->generic.data != instance->generic.data_2) {
+                    // Enforce the outer CRC-8 (poly 0x31): the encoder sends
+                    // reverse8(crc8(encrypted64)) as the trailing byte, over reverse64(payload).
+                    // Gate the callback so noise/malformed 72-bit frames don't emit as valid.
+                    uint8_t rx_crc = (uint8_t)(instance->decoder.decode_data & 0xFFU);
+                    uint8_t calc_crc = (uint8_t)subghz_protocol_blocks_reverse_key(
+                        subghz_protocol_alutech_at_4n_crc(
+                            subghz_protocol_blocks_reverse_key(instance->generic.data_2, 64)),
+                        8);
+                    if((instance->generic.data != instance->generic.data_2) &&
+                       (calc_crc == rx_crc)) {
                         instance->generic.data = instance->generic.data_2;
 
                         instance->generic.data_count_bit = instance->decoder.decode_count_bit;

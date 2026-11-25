@@ -6,6 +6,7 @@
 #include "../blocks/encoder.h"
 #include "../blocks/generic.h"
 #include "../blocks/math.h"
+#include "decode_plugin.h"
 
 #define TAG "SubGhzProtocolCardinS508"
 
@@ -266,15 +267,13 @@ SubGhzProtocolStatus
 void subghz_protocol_decoder_cardin_s508_get_string(void* context, FuriString* output) {
     furi_assert(context);
     SubGhzProtocolDecoderCardinS508* instance = context;
-    furi_string_cat_printf(
-        output,
-        "%s\r\n"
-        "Rolling (AES-128)\r\n"
-        "Sync:110011110100\r\n"
-        "Key:%08lX%08lX%08lX%08lX\r\n",
-        instance->generic.protocol_name,
-        (uint32_t)(instance->generic.data_2 >> 32),
-        (uint32_t)(instance->generic.data_2 & 0xFFFFFFFF),
-        (uint32_t)(instance->generic.data >> 32),
-        (uint32_t)(instance->generic.data & 0xFFFFFFFF));
+    // get_string offloaded to the SD .fal (decode_cardin_s508) to reclaim firmware flash.
+    const SubGhzDecodeInput input = {
+        .decoder = context,
+        .generic = &instance->generic,
+        .extra = NULL,
+        .extra_count = 0,
+        .aux = NULL,
+    };
+    subghz_decode_plugin_get_string(instance->generic.protocol_name, &input, output);
 }

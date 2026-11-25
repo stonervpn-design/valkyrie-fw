@@ -136,11 +136,18 @@ void subghz_protocol_decoder_marantec_feed(void* context, bool level, volatile u
                              subghz_protocol_marantec_const.te_delta)) {
                 if(instance->decoder.decode_count_bit ==
                    subghz_protocol_marantec_const.min_count_bit_for_found) {
-                    instance->generic.data = instance->decoder.decode_data;
-                    instance->generic.data_count_bit = instance->decoder.decode_count_bit;
+                    // Enforce the frame's CRC-8 (poly 0x1D): the low byte is crc8 over the
+                    // 6 payload bytes (data>>48..>>8). Gate the callback so square-wave/noise
+                    // frames don't emit as valid (previously fired for every 49-bit frame).
+                    uint64_t d = instance->decoder.decode_data;
+                    uint8_t tdata[6] = {d >> 48, d >> 40, d >> 32, d >> 24, d >> 16, d >> 8};
+                    if(subghz_protocol_marantec_crc8(tdata, sizeof(tdata)) == (uint8_t)(d & 0xFF)) {
+                        instance->generic.data = d;
+                        instance->generic.data_count_bit = instance->decoder.decode_count_bit;
 
-                    if(instance->base.callback)
-                        instance->base.callback(&instance->base, instance->base.context);
+                        if(instance->base.callback)
+                            instance->base.callback(&instance->base, instance->base.context);
+                    }
                 }
                 instance->decoder.decode_data = 1;
                 instance->decoder.decode_count_bit = 1;
