@@ -7,9 +7,12 @@
  */
 #include "gate_debruijn_tx.h"
 #include "gate_waveform.h"
+#include "gate_analyze.h"
 #include "debruijn.h"
 
 #include <furi.h>
+#include <furi_hal.h>
+#include <furi_hal_subghz.h>
 #include <gui/gui.h>
 #include <gui/view_dispatcher.h>
 #include <gui/view.h>
@@ -17,11 +20,17 @@
 #include <gui/modules/variable_item_list.h>
 #include <notification/notification_messages.h>
 
+extern const uint8_t subghz_device_cc1101_preset_ook_650khz_async_regs[];
+
+#define RX_BUF_PULSES 4096u
+#define RX_LISTEN_MS 6000u
+
 #define TAG "GateDebruijn"
 
 typedef enum {
     ViewConfig = 0,
     ViewTx = 1,
+    ViewAnalyze = 2,
 } ViewId;
 
 /* ---- config option tables ---- */
@@ -84,7 +93,8 @@ static const Preset PRESETS[] = {
 };
 #define PRESET_COUNT (sizeof(PRESETS) / sizeof(PRESETS[0]))
 
-#define ITEM_START_INDEX 7u
+#define ITEM_ANALYZE_INDEX 7u
+#define ITEM_START_INDEX 8u
 
 typedef struct {
     float progress;
@@ -100,14 +110,50 @@ typedef struct {
     char err[48];
 } TxModel;
 
+typedef enum {
+    AnPhaseListening = 0,
+    AnPhaseResult = 1,
+    AnPhaseError = 2,
+} AnPhase;
+
+typedef enum {
+    AnFixed = 0,
+    AnRolling = 1,
+    AnFixedUnconfirmed = 2,
+} AnStatus;
+
+typedef struct {
+    AnPhase phase;
+    uint32_t freq;
+    uint32_t pulses;
+    uint32_t te_short;
+    uint32_t te_long;
+    uint8_t n;
+    AnStatus status;
+    char code[20];
+} AnModel;
+
 typedef struct {
     Gui* gui;
     ViewDispatcher* vd;
     VariableItemList* config;
     View* tx_view;
+    View* an_view;
     NotificationApp* notif;
     FuriTimer* timer;
+    FuriTimer* an_timer;
     GateDebruijnTx* tx;
+
+    /* RX capture */
+    GatePulse* rxbuf;
+    volatile size_t rxlen;
+    bool rx_running;
+    uint32_t rx_elapsed_ms;
+    /* inferred timings to hand to the sweeper after a fixed result */
+    uint32_t found_te_short;
+    uint32_t found_te_long;
+    uint8_t found_n;
+    bool found_valid;
 
     /* item handles, for preset application */
     VariableItem* it_freq;
@@ -137,6 +183,33 @@ static void set_n_text(VariableItem* item, uint8_t n_idx) {
     variable_item_set_current_value_text(item, buf);
 }
 
+static uint8_t nearest_idx(const uint32_t* arr, uint8_t count, uint32_t v) {
+    uint8_t best = 0;
+    uint32_t bestd = UINT32_MAX;
+    for(uint8_t i = 0; i < count; i++) {
+        uint32_t d = (arr[i] > v) ? (arr[i] - v) : (v - arr[i]);
+        if(d < bestd) {
+            bestd = d;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/* Push app->*_idx selections into the on-screen config items. */
+static void refresh_config_items(App* app) {
+    variable_item_set_current_value_index(app->it_freq, app->freq_idx);
+    variable_item_set_current_value_text(app->it_freq, FREQ_LABELS[app->freq_idx]);
+    variable_item_set_current_value_index(app->it_enc, app->enc_idx);
+    variable_item_set_current_value_text(app->it_enc, ENC_LABELS[app->enc_idx]);
+    variable_item_set_current_value_index(app->it_n, app->n_idx);
+    set_n_text(app->it_n, app->n_idx);
+    variable_item_set_current_value_index(app->it_tes, app->tes_idx);
+    variable_item_set_current_value_text(app->it_tes, TES_SHORT_LBL[app->tes_idx]);
+    variable_item_set_current_value_index(app->it_tel, app->tel_idx);
+    variable_item_set_current_value_text(app->it_tel, TES_LONG_LBL[app->tel_idx]);
+}
+
 /* ---------- config change callbacks ---------- */
 static void cfg_preset_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
@@ -151,17 +224,7 @@ static void cfg_preset_cb(VariableItem* item) {
     app->n_idx = (uint8_t)(p->n - N_MIN);
     app->tes_idx = idx_of_u32(TES_SHORT, TES_SHORT_COUNT, p->te_short);
     app->tel_idx = idx_of_u32(TES_LONG, TES_LONG_COUNT, p->te_long);
-
-    variable_item_set_current_value_index(app->it_freq, app->freq_idx);
-    variable_item_set_current_value_text(app->it_freq, FREQ_LABELS[app->freq_idx]);
-    variable_item_set_current_value_index(app->it_enc, app->enc_idx);
-    variable_item_set_current_value_text(app->it_enc, ENC_LABELS[app->enc_idx]);
-    variable_item_set_current_value_index(app->it_n, app->n_idx);
-    set_n_text(app->it_n, app->n_idx);
-    variable_item_set_current_value_index(app->it_tes, app->tes_idx);
-    variable_item_set_current_value_text(app->it_tes, TES_SHORT_LBL[app->tes_idx]);
-    variable_item_set_current_value_index(app->it_tel, app->tel_idx);
-    variable_item_set_current_value_text(app->it_tel, TES_LONG_LBL[app->tel_idx]);
+    refresh_config_items(app);
 }
 static void cfg_freq_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
@@ -340,9 +403,202 @@ static void start_transmission(App* app) {
     furi_timer_start(app->timer, furi_ms_to_ticks(100));
 }
 
+/* ---------- analyze (RX) ---------- */
+static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
+    App* app = ctx;
+    size_t i = app->rxlen;
+    if(i < RX_BUF_PULSES) {
+        app->rxbuf[i].level = level;
+        app->rxbuf[i].duration = duration;
+        app->rxlen = i + 1;
+    }
+}
+
+static void an_stop_rx(App* app) {
+    if(!app->rx_running) return;
+    furi_hal_subghz_stop_async_rx();
+    furi_hal_subghz_idle();
+    furi_hal_subghz_sleep();
+    app->rx_running = false;
+}
+
+static void an_finish(App* app) {
+    furi_timer_stop(app->an_timer);
+    an_stop_rx(app);
+
+    size_t cnt = app->rxlen;
+    GateAnalysis fr[3];
+    int nf = 0;
+    size_t start = 0;
+    while(start < cnt && nf < 3) {
+        if(!gate_analyze(&app->rxbuf[start], cnt - start, &fr[nf])) break;
+        nf++;
+        size_t adv = gate_next_frame_start(&app->rxbuf[start], cnt - start, 0);
+        if(adv >= cnt - start) break;
+        start += adv;
+    }
+
+    notification_message(app->notif, &sequence_reset_rgb);
+
+    if(nf == 0) {
+        app->found_valid = false;
+        with_view_model(app->an_view, AnModel * m, { m->phase = AnPhaseError; }, true);
+        return;
+    }
+
+    AnStatus status;
+    if(nf >= 2) {
+        bool all_equal = true;
+        for(int i = 1; i < nf; i++)
+            if(!gate_analysis_codes_equal(&fr[0], &fr[i])) all_equal = false;
+        status = all_equal ? AnFixed : AnRolling;
+    } else {
+        status = AnFixedUnconfirmed;
+    }
+
+    /* hex of decoded bits, MSB first */
+    char code[20];
+    int pos = 0;
+    for(uint8_t i = 0; i < fr[0].n && pos < (int)sizeof(code) - 1; i += 4) {
+        uint8_t nib = 0;
+        for(uint8_t j = 0; j < 4 && (i + j) < fr[0].n; j++) nib = (uint8_t)((nib << 1) | fr[0].symbols[i + j]);
+        code[pos++] = "0123456789ABCDEF"[nib & 0x0F];
+    }
+    code[pos] = '\0';
+
+    app->found_valid = (status != AnRolling);
+    app->found_te_short = fr[0].te_short;
+    app->found_te_long = fr[0].te_long;
+    app->found_n = fr[0].n;
+
+    with_view_model(
+        app->an_view,
+        AnModel * m,
+        {
+            m->phase = AnPhaseResult;
+            m->te_short = fr[0].te_short;
+            m->te_long = fr[0].te_long;
+            m->n = fr[0].n;
+            m->status = status;
+            strncpy(m->code, code, sizeof(m->code) - 1);
+            m->code[sizeof(m->code) - 1] = '\0';
+        },
+        true);
+    notification_message(app->notif, &sequence_success);
+}
+
+static void an_timer_cb(void* ctx) {
+    App* app = ctx;
+    app->rx_elapsed_ms += 200;
+    uint32_t pulses = (uint32_t)app->rxlen;
+
+    if(app->rxlen >= RX_BUF_PULSES || app->rx_elapsed_ms >= RX_LISTEN_MS) {
+        an_finish(app);
+        return;
+    }
+    with_view_model(app->an_view, AnModel * m, { m->pulses = pulses; }, true);
+}
+
+static void an_draw_cb(Canvas* canvas, void* model) {
+    AnModel* m = model;
+    canvas_clear(canvas);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 2, 10, "Analyze (RX)");
+    canvas_set_font(canvas, FontSecondary);
+
+    char line[40];
+    if(m->phase == AnPhaseListening) {
+        snprintf(
+            line,
+            sizeof(line),
+            "Listen %lu.%02lu MHz",
+            (unsigned long)(m->freq / 1000000UL),
+            (unsigned long)((m->freq % 1000000UL) / 10000UL));
+        canvas_draw_str(canvas, 2, 24, line);
+        canvas_draw_str(canvas, 2, 36, "Press remote 2-3x");
+        snprintf(line, sizeof(line), "pulses: %lu", (unsigned long)m->pulses);
+        canvas_draw_str(canvas, 2, 48, line);
+        canvas_draw_str(canvas, 2, 62, "Back to cancel");
+        return;
+    }
+    if(m->phase == AnPhaseError) {
+        canvas_draw_str(canvas, 2, 28, "No fixed-code frame");
+        canvas_draw_str(canvas, 2, 40, "heard (or rolling)");
+        canvas_draw_str(canvas, 2, 62, "Back to return");
+        return;
+    }
+    /* result */
+    snprintf(line, sizeof(line), "te %lu/%lu N=%u", (unsigned long)m->te_short, (unsigned long)m->te_long, (unsigned)m->n);
+    canvas_draw_str(canvas, 2, 24, line);
+    const char* st = (m->status == AnFixed) ? "FIXED code" :
+                     (m->status == AnRolling) ? "ROLLING (no brute)" :
+                                                "FIXED? (1 frame)";
+    canvas_draw_str(canvas, 2, 36, st);
+    snprintf(line, sizeof(line), "code: %s", m->code);
+    canvas_draw_str(canvas, 2, 48, line);
+    canvas_draw_str(
+        canvas, 2, 62, (m->status == AnRolling) ? "Back to return" : "OK=load  Back=exit");
+}
+
+static bool an_input_cb(InputEvent* event, void* ctx) {
+    App* app = ctx;
+    if(event->type != InputTypeShort) return false;
+
+    if(event->key == InputKeyBack) {
+        furi_timer_stop(app->an_timer);
+        an_stop_rx(app);
+        view_dispatcher_switch_to_view(app->vd, ViewConfig);
+        return true;
+    }
+    if(event->key == InputKeyOk && app->found_valid) {
+        /* load inferred params into the sweeper config (PWM binary) */
+        app->enc_idx = 0;
+        uint8_t n = app->found_n;
+        if(n < N_MIN) n = N_MIN;
+        if(n > N_MAX) n = N_MAX;
+        app->n_idx = (uint8_t)(n - N_MIN);
+        app->tes_idx = nearest_idx(TES_SHORT, TES_SHORT_COUNT, app->found_te_short);
+        app->tel_idx = nearest_idx(TES_LONG, TES_LONG_COUNT, app->found_te_long);
+        refresh_config_items(app);
+        view_dispatcher_switch_to_view(app->vd, ViewConfig);
+        return true;
+    }
+    return false;
+}
+
+static void start_analyze(App* app) {
+    app->rxlen = 0;
+    app->rx_elapsed_ms = 0;
+    app->found_valid = false;
+
+    with_view_model(
+        app->an_view,
+        AnModel * m,
+        {
+            m->phase = AnPhaseListening;
+            m->freq = FREQS[app->freq_idx];
+            m->pulses = 0;
+        },
+        true);
+    view_dispatcher_switch_to_view(app->vd, ViewAnalyze);
+
+    furi_hal_subghz_reset();
+    furi_hal_subghz_idle();
+    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
+    furi_hal_subghz_set_frequency_and_path(FREQS[app->freq_idx]);
+    furi_hal_subghz_flush_rx();
+    furi_hal_subghz_start_async_rx(an_rx_cb, app);
+    app->rx_running = true;
+    notification_message(app->notif, &sequence_blink_start_cyan);
+    furi_timer_start(app->an_timer, furi_ms_to_ticks(200));
+}
+
 static void config_enter_cb(void* ctx, uint32_t index) {
     App* app = ctx;
-    if(index == ITEM_START_INDEX) start_transmission(app);
+    if(index == ITEM_START_INDEX)
+        start_transmission(app);
+    else if(index == ITEM_ANALYZE_INDEX)
+        start_analyze(app);
 }
 
 static bool nav_cb(void* ctx) {
@@ -382,6 +638,7 @@ static void build_config(App* app) {
     variable_item_set_current_value_index(item, app->passes_idx);
     variable_item_set_current_value_text(item, PASS_LABELS[app->passes_idx]);
 
+    variable_item_list_add(app->config, "Analyze RX >>", 1, NULL, app);
     variable_item_list_add(app->config, "Start >>", 1, NULL, app);
 
     variable_item_list_set_enter_callback(app->config, config_enter_cb, app);
@@ -418,20 +675,35 @@ static App* app_alloc(void) {
     view_set_input_callback(app->tx_view, tx_input_cb);
     view_dispatcher_add_view(app->vd, ViewTx, app->tx_view);
 
+    app->an_view = view_alloc();
+    view_set_context(app->an_view, app);
+    view_allocate_model(app->an_view, ViewModelTypeLocking, sizeof(AnModel));
+    view_set_draw_callback(app->an_view, an_draw_cb);
+    view_set_input_callback(app->an_view, an_input_cb);
+    view_dispatcher_add_view(app->vd, ViewAnalyze, app->an_view);
+
+    app->rxbuf = malloc(sizeof(GatePulse) * RX_BUF_PULSES);
     app->timer = furi_timer_alloc(tx_timer_cb, FuriTimerTypePeriodic, app);
+    app->an_timer = furi_timer_alloc(an_timer_cb, FuriTimerTypePeriodic, app);
 
     return app;
 }
 
 static void app_free(App* app) {
     furi_timer_stop(app->timer);
+    furi_timer_stop(app->an_timer);
+    an_stop_rx(app);
     furi_timer_free(app->timer);
+    furi_timer_free(app->an_timer);
     if(app->tx) gate_debruijn_tx_free(app->tx);
+    free(app->rxbuf);
 
     view_dispatcher_remove_view(app->vd, ViewConfig);
     view_dispatcher_remove_view(app->vd, ViewTx);
+    view_dispatcher_remove_view(app->vd, ViewAnalyze);
     variable_item_list_free(app->config);
     view_free(app->tx_view);
+    view_free(app->an_view);
     view_dispatcher_free(app->vd);
 
     furi_record_close(RECORD_NOTIFICATION);
