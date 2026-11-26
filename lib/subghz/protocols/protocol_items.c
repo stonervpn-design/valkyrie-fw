@@ -127,6 +127,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_ditec_gol4,
     &subghz_protocol_dooya,
     &subghz_protocol_faac_slh,
+    &subghz_protocol_faac_tm,
     &subghz_protocol_hay21,
     &subghz_protocol_holtek,
     &subghz_protocol_honeywell_wdb,

@@ -1002,6 +1002,15 @@ App(
 )
 
 App(
+    appid="enc_faac_tm",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_faac_tm_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_faac_tm.c"],
+)
+
+App(
     appid="enc_astrostart",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],

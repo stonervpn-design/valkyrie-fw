@@ -61,9 +61,9 @@ static const char* const TES_SHORT_LBL[] =
 #define TES_SHORT_COUNT (sizeof(TES_SHORT) / sizeof(TES_SHORT[0]))
 
 static const uint32_t TES_LONG[] =
-    {640, 700, 870, 1000, 1100, 1111, 1170, 1400, 1500, 2000, 2695, 3000};
+    {500, 640, 700, 800, 870, 1000, 1100, 1111, 1170, 1400, 1500, 2000, 2695, 3000};
 static const char* const TES_LONG_LBL[] =
-    {"640", "700", "870", "1000", "1100", "1111", "1170", "1400", "1500", "2000", "2695", "3000"};
+    {"500", "640", "700", "800", "870", "1000", "1100", "1111", "1170", "1400", "1500", "2000", "2695", "3000"};
 #define TES_LONG_COUNT (sizeof(TES_LONG) / sizeof(TES_LONG[0]))
 
 static const uint16_t PASSES[] = {1, 2, 3, 5, 10};
@@ -90,6 +90,8 @@ static const Preset PRESETS[] = {
     {"Linear 10", 300000000, 0, 10, 500, 1500},
     {"Linear D3 8", 310000000, 0, 8, 500, 2000},
     {"PT2262 10 /F", 433920000, 2, 10, 390, 1170},
+    {"FAAC TM 12", 433920000, 0, 12, 400, 800},
+    {"CAME-fast 12", 433920000, 0, 12, 250, 500},
 };
 #define PRESET_COUNT (sizeof(PRESETS) / sizeof(PRESETS[0]))
 

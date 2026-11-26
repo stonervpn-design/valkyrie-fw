@@ -10,6 +10,7 @@
 #include "nice_flo.h"
 #include "came.h"
 #include "faac_slh.h"
+#include "faac_tm.h"
 #include "nice_flor_s.h"
 #include "came_twee.h"
 #include "came_atomo.h"
