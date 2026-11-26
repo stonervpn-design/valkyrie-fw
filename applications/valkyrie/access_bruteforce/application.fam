@@ -1,0 +1,12 @@
+App(
+    appid="access_bruteforce",
+    name="Access ID Brute",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="access_bruteforce_app",
+    requires=["gui"],
+    stack_size=2 * 1024,
+    fap_category="RFID",
+    fap_version="1.0",
+    fap_author="Valkyrie",
+    fap_description="LF 125kHz access-card ID sweeper: emulates a range of EM4100 IDs to a reader (base + count, N frames each). Fixed-ID only; HID FSK to come.",
+)
