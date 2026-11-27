@@ -158,6 +158,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_cardin_s508,
     &subghz_protocol_prastel,
     &subghz_protocol_hormann_bisecur,
+    &subghz_protocol_superrollo, // 2026-11-27 ported from Mayhem (HCS361 roller shutter)
 #endif /* VALKYRIE_INCLUDE_GATES */
 
 };

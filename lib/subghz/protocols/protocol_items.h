@@ -8,6 +8,7 @@
 #include "hormann_bisecur.h"
 #include "keeloq.h"
 #include "nice_flo.h"
+#include "superrollo.h"
 #include "came.h"
 #include "faac_slh.h"
 #include "faac_tm.h"
