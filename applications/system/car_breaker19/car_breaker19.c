@@ -22,6 +22,7 @@
 
 #include "scenes/car_breaker19_scene_about.h"
 #include "car_breaker_audit.h"
+#include "radio_device_loader.h"
 
 #define TAG "CarBreaker19"
 
@@ -277,6 +278,7 @@ struct CarBreakerApp {
 
     FuriMutex* lock;
     SubGhzWorker* worker;
+    const SubGhzDevice* radio; /* selected RX radio (external if present) */
     FuriTimer* ui_timer;
 
     CarBreakerSession session;
@@ -1020,19 +1022,21 @@ static void car_breaker_apply_preset(CarBreakerApp* app, uint8_t preset_idx) {
         return;
     }
 
+    if(!app->radio) return; /* RX device is acquired by start_capture */
+
     if(subghz_worker_is_running(app->worker)) {
         subghz_worker_stop(app->worker);
-        furi_hal_subghz_stop_async_rx();
+        subghz_devices_stop_async_rx(app->radio);
     }
-    furi_hal_subghz_idle();
+    subghz_devices_idle(app->radio);
 
     const CarBreakerPreset* preset = &car_breaker_presets[preset_idx];
-    furi_hal_subghz_load_custom_preset(preset->regs);
-    furi_hal_subghz_set_frequency_and_path(preset->frequency);
-    furi_hal_subghz_flush_rx();
-    furi_hal_subghz_rx();
+    subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, (uint8_t*)preset->regs);
+    subghz_devices_set_frequency(app->radio, preset->frequency);
+    subghz_devices_flush_rx(app->radio);
+    subghz_devices_set_rx(app->radio);
 
-    furi_hal_subghz_start_async_rx(subghz_worker_rx_callback, app->worker);
+    subghz_devices_start_async_rx(app->radio, subghz_worker_rx_callback, app->worker);
     subghz_worker_start(app->worker);
 
     app->current_preset_index = preset_idx;
@@ -1052,8 +1056,15 @@ static void car_breaker_start_capture(CarBreakerApp* app) {
     car_breaker_update_status(app, "Listening...");
     dialog_ex_set_center_button_text(app->capture_dialog, "Stop");
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
+    /* Auto-select external CC1101 when present, else internal. */
+    app->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!app->radio) {
+        car_breaker_update_status(app, "No radio");
+        dialog_ex_set_center_button_text(app->capture_dialog, "Back");
+        return;
+    }
+    subghz_devices_reset(app->radio);
+    subghz_devices_idle(app->radio);
 
     subghz_worker_set_context(app->worker, app);
     subghz_worker_set_pair_callback(app->worker, car_breaker_worker_pair_callback);
@@ -1076,11 +1087,16 @@ static void car_breaker_stop_capture(CarBreakerApp* app) {
     if(!app->capturing) return;
     app->pending_capture = false;
 
-    if(subghz_worker_is_running(app->worker)) {
-        subghz_worker_stop(app->worker);
-        furi_hal_subghz_stop_async_rx();
+    if(app->radio) {
+        if(subghz_worker_is_running(app->worker)) {
+            subghz_worker_stop(app->worker);
+            subghz_devices_stop_async_rx(app->radio);
+        }
+        subghz_devices_idle(app->radio);
+        subghz_devices_sleep(app->radio);
+        radio_device_loader_end(app->radio);
+        app->radio = NULL;
     }
-    furi_hal_subghz_idle();
 
     app->capturing = false;
     // The guided audit keeps the UI timer alive for its progress display
@@ -1128,9 +1144,14 @@ static bool
         preset = &car_breaker_presets[app->current_preset_index];
     }
 
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(preset->regs);
-    furi_hal_subghz_set_frequency_and_path(preset->frequency);
+    /* Auto-select external CC1101 when present, else internal (capture is
+     * already stopped here, so the app RX device is released). */
+    const SubGhzDevice* dev = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!dev) return false;
+
+    subghz_devices_idle(dev);
+    subghz_devices_load_preset(dev, FuriHalSubGhzPresetCustom, (uint8_t*)preset->regs);
+    subghz_devices_set_frequency(dev, preset->frequency);
 
     CarBreakerTxFeed feed = {
         .durations = frame->durations,
@@ -1138,23 +1159,28 @@ static bool
         .index = 0,
     };
 
-    bool started = furi_hal_subghz_start_async_tx(car_breaker_audit_tx_yield, &feed);
+    bool started = subghz_devices_set_tx(dev) &&
+                   subghz_devices_start_async_tx(dev, car_breaker_audit_tx_yield, &feed);
     if(!started) {
         // TX refused, e.g. regulation-locked firmware
-        furi_hal_subghz_idle();
+        subghz_devices_idle(dev);
+        subghz_devices_sleep(dev);
+        radio_device_loader_end(dev);
         return false;
     }
 
     uint32_t started_at = furi_get_tick();
-    while(!furi_hal_subghz_is_async_tx_complete()) {
+    while(!subghz_devices_is_async_complete_tx(dev)) {
         if(furi_get_tick() - started_at > 3000) {
             break;
         }
         furi_delay_ms(10);
     }
 
-    furi_hal_subghz_stop_async_tx();
-    furi_hal_subghz_idle();
+    subghz_devices_stop_async_tx(dev);
+    subghz_devices_idle(dev);
+    subghz_devices_sleep(dev);
+    radio_device_loader_end(dev);
     return true;
 }
 
@@ -1929,8 +1955,10 @@ static void car_breaker_run(CarBreakerApp* app) {
 
 int32_t car_breaker19_app(void* arg) {
     UNUSED(arg);
+    subghz_devices_init();
     CarBreakerApp* app = car_breaker_alloc();
     car_breaker_run(app);
     car_breaker_free(app);
+    subghz_devices_deinit();
     return 0;
 }
