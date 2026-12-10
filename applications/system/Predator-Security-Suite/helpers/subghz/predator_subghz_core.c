@@ -19,24 +19,32 @@
  * @return true if acquisition successful, false otherwise
  * @note Puts radio in safe sleep state, resets, then idles
  */
-static bool predator_subghz_acquire_hardware(void) {
+static bool predator_subghz_acquire_hardware(PredatorApp* app) {
     FURI_LOG_I("PredatorSubGHz", "[ACQUIRE] Starting SubGHz hardware acquisition");
-    
-    // Step 1: Put radio in safe sleep state first
-    furi_hal_subghz_sleep();
-    furi_delay_ms(10);
-    FURI_LOG_I("PredatorSubGHz", "[ACQUIRE] Radio in sleep state");
-    
-    // Step 2: Reset the radio to known state
-    furi_hal_subghz_reset();
+
+    // Select external CC1101 when connected, else fall back to the internal radio.
+    subghz_devices_init();
+    app->subghz_radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!app->subghz_radio) {
+        FURI_LOG_E("PredatorSubGHz", "[ACQUIRE] No radio device available");
+        subghz_devices_deinit();
+        return false;
+    }
+    FURI_LOG_I(
+        "PredatorSubGHz",
+        "[ACQUIRE] Using radio: %s",
+        subghz_devices_get_name(app->subghz_radio));
+
+    // Reset the radio to a known state
+    subghz_devices_reset(app->subghz_radio);
     furi_delay_ms(10);
     FURI_LOG_I("PredatorSubGHz", "[ACQUIRE] Radio reset complete");
-    
-    // Step 3: Put in idle state (ready for configuration)
-    furi_hal_subghz_idle();
+
+    // Put in idle state (ready for configuration)
+    subghz_devices_idle(app->subghz_radio);
     furi_delay_ms(10);
     FURI_LOG_I("PredatorSubGHz", "[ACQUIRE] Radio in idle state - ready");
-    
+
     return true;
 }
 
@@ -58,7 +66,7 @@ void predator_subghz_init(PredatorApp* app) {
     furi_hal_power_suppress_charge_enter();
     
     // CRITICAL: Properly acquire SubGHz hardware
-    bool acquired = predator_subghz_acquire_hardware();
+    bool acquired = predator_subghz_acquire_hardware(app);
     if(!acquired) {
         FURI_LOG_E("PredatorSubGHz", "Failed to acquire SubGHz hardware");
         furi_hal_power_suppress_charge_exit();
@@ -86,14 +94,19 @@ void predator_subghz_deinit(PredatorApp* app) {
         return;
     }
     
-    // CRITICAL FIX: Don't touch hardware in deinit - causes reboot
-    // Just clean up app state - framework handles hardware
+    // Release the radio: idle first (safe), then hand it back. For the external
+    // CC1101 this powers OTG off; for the internal radio the loader ends it.
+    if(app->subghz_radio) {
+        subghz_devices_idle(app->subghz_radio);
+        radio_device_loader_end(app->subghz_radio);
+        app->subghz_radio = NULL;
+        subghz_devices_deinit();
+    }
     if(app->subghz_txrx) {
         app->subghz_txrx = NULL;
     }
-    
-    FURI_LOG_I("PredatorSubGHz", "SubGHz deinit: State cleaned - framework handles hardware");
-    // DO NOT call furi_hal_subghz_sleep() here - causes reboot!
+
+    FURI_LOG_I("PredatorSubGHz", "SubGHz deinit: radio released");
 }
 
 bool predator_subghz_stop_attack(PredatorApp* app) {
@@ -144,8 +157,8 @@ bool predator_subghz_send_raw_packet(PredatorApp* app, uint8_t* packet, size_t l
     // CRITICAL FIX: Actually transmit the packet via real SubGHz hardware
     FURI_LOG_I("PredatorSubGHz", "[REAL HW] Transmitting %u-byte encrypted packet", (unsigned)len);
     
-    // Use the actual Flipper Zero hardware SubGHz API to transmit
-    furi_hal_subghz_write_packet(packet, len);
+    // Use the selected radio (external CC1101 when present) to transmit
+    subghz_devices_write_packet(app->subghz_radio, packet, len);
     
     // Wait for transmission to complete
     furi_delay_ms(50);

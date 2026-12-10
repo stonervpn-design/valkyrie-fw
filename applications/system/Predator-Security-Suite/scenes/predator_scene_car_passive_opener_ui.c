@@ -229,12 +229,12 @@ static void car_passive_opener_ui_timer_callback(void* context) {
         
         // Real signal detection using SubGHz hardware
         // REMOVED FAKE KEY CAPTURE - only capture when actual key fob signal detected
-        if(app->subghz_txrx && furi_hal_subghz_rx_pipe_not_empty()) {
+        if(app->subghz_txrx && subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
             passive_state.signals_detected++;
-            passive_state.signal_strength = furi_hal_subghz_get_rssi();
+            passive_state.signal_strength = subghz_devices_get_rssi(app->subghz_radio);
             
             // Verify it's actually a valid key fob signal (not just noise)
-            bool signal_detected = furi_hal_subghz_get_data_gpio();
+            bool signal_detected = subghz_devices_get_data_gpio(app->subghz_radio);
             
             if(signal_detected && passive_state.signal_strength > -80) {
                 // REAL KEY FOB SIGNAL DETECTED

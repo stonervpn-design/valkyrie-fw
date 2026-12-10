@@ -19,6 +19,7 @@ App(
         "predator_uart.c",
 
         # Essential helpers only
+        "helpers/radio_device_loader.c",  # External CC1101 auto-detect + internal fallback
         "helpers/predator_boards.c",
         "helpers/predator_error.c",
         "helpers/predator_esp32.c",

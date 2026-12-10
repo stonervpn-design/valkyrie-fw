@@ -206,9 +206,9 @@ static void tesla_ui_timer_callback(void* context) {
         // REMOVED FAKE SUCCESS - only logs success when car actually responds
         if(!tesla_state.charge_port_opened) {
             // Check for REAL response from Tesla vehicle via SubGHz
-            if(furi_hal_subghz_rx_pipe_not_empty()) {
+            if(subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
                 // Verify it's actually a signal, not just noise
-                bool signal_detected = furi_hal_subghz_get_data_gpio();
+                bool signal_detected = subghz_devices_get_data_gpio(app->subghz_radio);
                 
                 if(signal_detected) {
                     tesla_state.status = TeslaStatusSuccess;

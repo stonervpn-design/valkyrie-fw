@@ -178,7 +178,7 @@ static void module_status_ui_timer_callback(void* context) {
     
     // Real signal strength from SubGHz if available
     if(status_state.subghz_ready) {
-        status_state.signal_strength = (uint8_t)(100 + furi_hal_subghz_get_rssi()); // Convert dBm to %
+        status_state.signal_strength = (uint8_t)(100 + subghz_devices_get_rssi(app->subghz_radio)); // Convert dBm to %
         if(status_state.signal_strength > 100) status_state.signal_strength = 100;
     } else {
         status_state.signal_strength = 0;

@@ -491,9 +491,9 @@ static void car_key_bruteforce_ui_timer_callback(void* context) {
         // REMOVED FAKE SUCCESS FALLBACK - only succeed if car actually responds
         if(carkey_state.found_code[0] == '\0') {
             // Check for REAL vehicle response from hardware
-            if(app->subghz_txrx && furi_hal_subghz_rx_pipe_not_empty()) {
+            if(app->subghz_txrx && subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
                 // Verify it's actually a response by checking GPIO state
-                bool signal_detected = furi_hal_subghz_get_data_gpio();
+                bool signal_detected = subghz_devices_get_data_gpio(app->subghz_radio);
                 
                 // Only succeed if we detect actual signal from car
                 if(signal_detected) {

@@ -94,13 +94,13 @@ bool predator_subghz_start_car_bruteforce(PredatorApp* app, uint32_t frequency) 
     }
     
     // PRODUCTION: Set frequency for REAL transmission (works on all boards)
-    if(!furi_hal_subghz_set_frequency_and_path(frequency)) {
+    if(!subghz_devices_set_frequency(app->subghz_radio, frequency)) {
         FURI_LOG_E("PredatorSubGHz", "Failed to set frequency");
         return false;
     }
     
     // PRODUCTION: Start carrier transmission for bruteforce (universal)
-    furi_hal_subghz_tx();
+    subghz_devices_set_tx(app->subghz_radio);
     
     FURI_LOG_I("PredatorSubGHz", "[PRODUCTION] REAL BRUTEFORCE TRANSMISSION ACTIVE on %lu Hz", frequency);
     
@@ -131,7 +131,7 @@ void predator_subghz_send_car_key(PredatorApp* app, uint32_t key_code) {
     packet[2] = (key_code >> 8) & 0xFF;
     packet[3] = key_code & 0xFF;
     
-    furi_hal_subghz_write_packet(packet, sizeof(packet));
+    subghz_devices_write_packet(app->subghz_radio, packet, sizeof(packet));
     furi_delay_ms(50);
     
     app->packets_sent++;
@@ -171,7 +171,7 @@ bool predator_subghz_send_car_command(PredatorApp* app, CarModel model, CarComma
         return false;
     }
     
-    if(!furi_hal_subghz_set_frequency_and_path(frequency)) {
+    if(!subghz_devices_set_frequency(app->subghz_radio, frequency)) {
         FURI_LOG_E("PredatorSubGHz", "Failed to set frequency");
         return false;
     }
@@ -195,7 +195,7 @@ bool predator_subghz_send_car_command(PredatorApp* app, CarModel model, CarComma
         0x55
     };
     
-    furi_hal_subghz_write_packet(packet, sizeof(packet));
+    subghz_devices_write_packet(app->subghz_radio, packet, sizeof(packet));
     furi_delay_ms(50);
     
     app->packets_sent++;
@@ -225,11 +225,11 @@ void predator_subghz_send_tesla_charge_port(PredatorApp* app) {
     uint32_t tesla_frequency = 315000000;
     
     if(app->subghz_txrx && furi_hal_subghz_is_frequency_valid(tesla_frequency)) {
-        furi_hal_subghz_set_frequency_and_path(tesla_frequency);
+        subghz_devices_set_frequency(app->subghz_radio, tesla_frequency);
         
         // Tesla-specific charge port packet
         uint8_t tesla_packet[] = {0x54, 0x45, 0x53, 0x4C, 0x41}; // "TESLA" header
-        furi_hal_subghz_write_packet(tesla_packet, sizeof(tesla_packet));
+        subghz_devices_write_packet(app->subghz_radio, tesla_packet, sizeof(tesla_packet));
         
         furi_delay_ms(100);
         

@@ -372,8 +372,8 @@ static void barrier_attack_timer_callback(void* context) {
         }
         
         // Check for success (real hardware response)
-        if(app->subghz_txrx && furi_hal_subghz_rx_pipe_not_empty()) {
-            int8_t rssi = furi_hal_subghz_get_rssi();
+        if(app->subghz_txrx && subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
+            int8_t rssi = subghz_devices_get_rssi(app->subghz_radio);
             if(rssi > -80) {
                 // Barrier responded!
                 barrier_attack_state.barriers_opened++;

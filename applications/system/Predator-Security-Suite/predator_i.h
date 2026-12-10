@@ -16,6 +16,8 @@
 
 #include "helpers/predator_boards.h"
 #include "helpers/predator_models.h"
+// External-CC1101 auto-detect with internal fallback (shared radio for all RF paths)
+#include "helpers/radio_device_loader.h"
 // Compliance and regional gating
 #include "helpers/predator_compliance.h"
 // Use generated scene IDs from config to avoid mismatches
@@ -187,6 +189,9 @@ typedef struct PredatorApp {
     
     // SubGHz data
     void* subghz_txrx;
+    // Selected radio: external CC1101 when connected, internal otherwise.
+    // Owned by predator_subghz_init/deinit; used by every RF path.
+    const SubGhzDevice* subghz_radio;
     
     // Professional VIP mode for advanced testing capabilities worldwide
     bool vip_mode;

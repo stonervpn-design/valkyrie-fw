@@ -240,7 +240,7 @@ static void execute_parking_barrier_attack(ParkingBarrierState* state) {
     
     // Start parking barrier attack - transmit rolling codes for barriers
     // Use SubGHz core to start transmission
-    furi_hal_subghz_set_frequency(state->current_frequency);
+    subghz_devices_set_frequency(state->app->subghz_radio, state->current_frequency);
     bool attack_started = true;  // Attack starts immediately with rolling codes
     
     if(attack_started) {
@@ -398,10 +398,10 @@ static void parking_barrier_timer_callback(void* context) {
         
         // ENTERPRISE: Real success detection - ONLY when barrier actually responds
         // REMOVED FAKE SUCCESS FALLBACKS - professional testing requires real results
-        if(app->subghz_txrx && furi_hal_subghz_rx_pipe_not_empty()) {
+        if(app->subghz_txrx && subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
             // Verify it's actually a barrier response signal
-            bool signal_detected = furi_hal_subghz_get_data_gpio();
-            int8_t rssi = furi_hal_subghz_get_rssi();
+            bool signal_detected = subghz_devices_get_data_gpio(app->subghz_radio);
+            int8_t rssi = subghz_devices_get_rssi(app->subghz_radio);
             
             if(signal_detected && rssi > -80) {
                 // Real barrier response detected!

@@ -45,13 +45,13 @@ bool predator_subghz_start_jamming(PredatorApp* app, uint32_t frequency) {
     }
     
     // PRODUCTION: Set frequency (universal for all boards)
-    if(!furi_hal_subghz_set_frequency_and_path(frequency)) {
+    if(!subghz_devices_set_frequency(app->subghz_radio, frequency)) {
         FURI_LOG_E("PredatorSubGHz", "Failed to set frequency");
         return false;
     }
     
     // PRODUCTION: Start continuous carrier transmission (jamming)
-    furi_hal_subghz_tx();
+    subghz_devices_set_tx(app->subghz_radio);
     
     FURI_LOG_I("PredatorSubGHz", "[PRODUCTION] REAL RF JAMMING ACTIVE on %lu Hz", frequency);
     
@@ -85,7 +85,7 @@ bool predator_subghz_start_parking_attack(PredatorApp* app, uint32_t frequency, 
               barrier_type, frequency);
     
     // Set frequency
-    if(!furi_hal_subghz_set_frequency_and_path(frequency)) {
+    if(!subghz_devices_set_frequency(app->subghz_radio, frequency)) {
         FURI_LOG_E("PredatorSubGHz", "Failed to set frequency");
         return false;
     }
@@ -153,7 +153,7 @@ bool predator_subghz_start_parking_attack(PredatorApp* app, uint32_t frequency, 
     }
     
     // Transmit packet
-    furi_hal_subghz_write_packet(packet, 4);
+    subghz_devices_write_packet(app->subghz_radio, packet, 4);
     furi_delay_ms(50);
     
     FURI_LOG_I("PredatorSubGHz", "[PRODUCTION] Parking barrier packet transmitted");

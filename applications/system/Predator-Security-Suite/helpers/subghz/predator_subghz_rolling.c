@@ -59,11 +59,11 @@ bool predator_subghz_start_rolling_code_attack(PredatorApp* app, uint32_t freque
     
     // Set frequency
     if(furi_hal_subghz_is_frequency_valid(frequency)) {
-        furi_hal_subghz_set_frequency_and_path(frequency);
+        subghz_devices_set_frequency(app->subghz_radio, frequency);
     }
     
     // Configure RX mode to capture rolling codes
-    furi_hal_subghz_rx();
+    subghz_devices_set_rx(app->subghz_radio);
     
     app->attack_running = true;
     if(app->notifications) {
@@ -122,9 +122,9 @@ void predator_subghz_rolling_code_attack_tick(PredatorApp* app) {
         // In capture mode - listen for REAL rolling code signals from actual car key fobs
         if(tick_count % 10 == 0) {
             // Check for REAL received data from hardware
-            if(furi_hal_subghz_rx_pipe_not_empty()) {
+            if(subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
                 // Verify it's actually a valid signal by checking GPIO state
-                bool signal_detected = furi_hal_subghz_get_data_gpio();
+                bool signal_detected = subghz_devices_get_data_gpio(app->subghz_radio);
                 uint32_t signal_time = furi_get_tick();
                 
                 // Only count as capture if we detect actual RF signal
@@ -148,8 +148,8 @@ void predator_subghz_rolling_code_attack_tick(PredatorApp* app) {
                         replay_counter = 0;
                         
                         // Switch to TX mode
-                        furi_hal_subghz_idle();
-                        furi_hal_subghz_tx();
+                        subghz_devices_idle(app->subghz_radio);
+                        subghz_devices_set_tx(app->subghz_radio);
                     }
                 }
             }
@@ -179,8 +179,8 @@ void predator_subghz_rolling_code_attack_tick(PredatorApp* app) {
                 replay_mode = false;
                 
                 // Switch back to RX mode
-                furi_hal_subghz_idle();
-                furi_hal_subghz_rx();
+                subghz_devices_idle(app->subghz_radio);
+                subghz_devices_set_rx(app->subghz_radio);
             }
         }
     }
@@ -244,7 +244,7 @@ void predator_subghz_start_passive_car_opener(PredatorApp* app) {
     }
     
     // Set to receive mode for car signal detection
-    furi_hal_subghz_rx();
+    subghz_devices_set_rx(app->subghz_radio);
     
     app->attack_running = true;
     
@@ -301,10 +301,10 @@ void predator_subghz_passive_car_opener_tick(PredatorApp* app) {
     // Real hardware signal detection using SubGHz receiver
     if(passive_tick_count % 10 == 0) {
         // Check for real SubGHz data in receive buffer
-        if(furi_hal_subghz_rx_pipe_not_empty()) {
+        if(subghz_devices_rx_pipe_not_empty(app->subghz_radio)) {
             LevelDuration level_duration;
             // Use available SubGHz HAL function to get received data
-            level_duration.level = furi_hal_subghz_get_data_gpio() ? 1 : 0;
+            level_duration.level = subghz_devices_get_data_gpio(app->subghz_radio) ? 1 : 0;
             level_duration.duration = furi_get_tick();
             
             if(level_duration.duration > 0) {
