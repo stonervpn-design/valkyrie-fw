@@ -350,6 +350,44 @@ uint8_t subghz_protocol_encoder_kia_v5_get_button(void* context) {
     return instance->generic.btn;
 }
 
+/* Shared by both finalize paths in subghz_protocol_decoder_kia_v5_feed():
+ * the original "unrecognized duration ends the frame" path, which only
+ * fires for a genuine over-the-air capture (real RX noise/silence between
+ * repeats happens to produce a duration outside short/long tolerance), and
+ * the "exactly min_count_bit_for_found bits received" path added below for
+ * a cleanly re-encoded/synthesized signal, where every pulse across every
+ * repeat boundary is a valid short or long duration and the unrecognized-
+ * duration path never fires at all -- without this, a freshly forged KIA
+ * V5 frame can never finalize/decode even though every bit was correct. */
+static void kia_v5_finalize_frame(SubGhzProtocolDecoderKiaV5* instance) {
+    instance->generic.data = instance->saved_key;
+    instance->generic.data_count_bit = subghz_protocol_kia_v5_const.min_count_bit_for_found;
+
+    instance->crc = (uint8_t)(instance->decoded_data & 0x07);
+
+    instance->yek = 0;
+    for(int i = 0; i < 8; i++) {
+        uint8_t byte = (instance->generic.data >> (i * 8)) & 0xFF;
+        uint8_t reversed = 0;
+        for(int b = 0; b < 8; b++) {
+            if(byte & (1 << b)) reversed |= (1 << (7 - b));
+        }
+        instance->yek |= ((uint64_t)reversed << ((7 - i) * 8));
+    }
+
+    instance->generic.serial = (uint32_t)((instance->yek >> 32) & 0x0FFFFFFF);
+    instance->generic.btn = (uint8_t)((instance->yek >> 60) & 0x0F);
+
+    uint32_t encrypted = (uint32_t)(instance->yek & 0xFFFFFFFF);
+    instance->generic.cnt = mixer_decode(encrypted);
+
+    instance->decoder.decode_data = instance->generic.data;
+    instance->decoder.decode_count_bit = instance->generic.data_count_bit;
+
+    if(instance->crc == kia_v5_calculate_crc(instance->generic.data) && instance->base.callback)
+        instance->base.callback(&instance->base, instance->base.context);
+}
+
 static void kia_v5_add_bit(SubGhzProtocolDecoderKiaV5* instance, bool bit) {
     instance->decoded_data = (instance->decoded_data << 1) | (bit ? 1 : 0);
     instance->bit_count++;
@@ -453,34 +491,7 @@ void subghz_protocol_decoder_kia_v5_feed(void* context, bool level, uint32_t dur
             event = level ? ManchesterEventLongHigh : ManchesterEventLongLow;
         } else {
             if(instance->bit_count >= subghz_protocol_kia_v5_const.min_count_bit_for_found) {
-                instance->generic.data = instance->saved_key;
-                instance->generic.data_count_bit =
-                    subghz_protocol_kia_v5_const.min_count_bit_for_found;
-
-                instance->crc = (uint8_t)(instance->decoded_data & 0x07);
-
-                instance->yek = 0;
-                for(int i = 0; i < 8; i++) {
-                    uint8_t byte = (instance->generic.data >> (i * 8)) & 0xFF;
-                    uint8_t reversed = 0;
-                    for(int b = 0; b < 8; b++) {
-                        if(byte & (1 << b)) reversed |= (1 << (7 - b));
-                    }
-                    instance->yek |= ((uint64_t)reversed << ((7 - i) * 8));
-                }
-
-                instance->generic.serial = (uint32_t)((instance->yek >> 32) & 0x0FFFFFFF);
-                instance->generic.btn = (uint8_t)((instance->yek >> 60) & 0x0F);
-
-                uint32_t encrypted = (uint32_t)(instance->yek & 0xFFFFFFFF);
-                instance->generic.cnt = mixer_decode(encrypted);
-
-                instance->decoder.decode_data = instance->generic.data;
-                instance->decoder.decode_count_bit = instance->generic.data_count_bit;
-
-                if(instance->crc == kia_v5_calculate_crc(instance->generic.data) &&
-                   instance->base.callback)
-                    instance->base.callback(&instance->base, instance->base.context);
+                kia_v5_finalize_frame(instance);
             }
 
             instance->decoder.parser_step = KiaV5DecoderStepReset;
@@ -495,6 +506,17 @@ void subghz_protocol_decoder_kia_v5_feed(void* context, bool level, uint32_t dur
             if(instance->bit_count == 64) {
                 instance->saved_key = instance->decoded_data;
                 instance->decoded_data = 0;
+            } else if(instance->bit_count == subghz_protocol_kia_v5_const.min_count_bit_for_found) {
+                /* A cleanly re-encoded/synthesized signal never produces an
+                 * "unrecognized duration" at a repeat boundary -- every
+                 * pulse, including the merged ones at each boundary, is a
+                 * valid short or long duration (see kia_v5_finalize_frame's
+                 * comment). Finalize the instant the full frame is in,
+                 * instead of only when a real capture's incidental RX gap
+                 * happens to trip the else-branch above. */
+                kia_v5_finalize_frame(instance);
+                instance->decoder.parser_step = KiaV5DecoderStepReset;
+                break;
             }
         }
 

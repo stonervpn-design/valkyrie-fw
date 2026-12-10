@@ -127,7 +127,8 @@ const SubGhzProtocol subghz_protocol_continental_rke = {
     .name = CONTINENTAL_RKE_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
-            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+    /* Valkyrie: no SD encoder (enc_continental_rke.fal is a stub); Send dropped. Decode-only. */
     .decoder = &subghz_protocol_continental_rke_decoder,
     .encoder = &subghz_protocol_continental_rke_encoder_ext.vtable,
 };

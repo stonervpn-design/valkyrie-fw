@@ -6,7 +6,7 @@ App(
     requires=["gui"],
     stack_size=4 * 1024,
     fap_category="Sub-GHz",
-    fap_version="1.0",
+    fap_version="1.1",
     fap_author="Valkyrie",
-    fap_description="Fixed-code OOK brute forcer using a De Bruijn sequence (PT2262-style 0/1/F symbols). Covers every N-symbol code in ~N times fewer transmissions than naive dialing. Fixed-code only.",
+    fap_description="Fixed-code OOK gate brute-forcer. Two engines: De Bruijn sweep (CAME/NICE/Holtek/Ansonic/Linear/FAAC/PT2262) and a frame dialer for framed systems the sweep cannot reach (Chamberlain/Liftmaster Security+ v1). Fixed-code only.",
 )

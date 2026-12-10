@@ -102,7 +102,9 @@ const SubGhzProtocol subghz_protocol_compustar = {
     .name = COMPUSTAR_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeStatic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM | SubGhzProtocolFlag_Decodable |
-            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+    /* Valkyrie: no SD encoder (enc_compustar.fal is a stub); Send dropped so the UI
+     * does not offer a transmit that always fails with "parameter error". Decode-only. */
     .decoder = &subghz_protocol_compustar_decoder,
     .encoder = &subghz_protocol_compustar_encoder_ext.vtable,
 };

@@ -160,7 +160,8 @@ const SubGhzProtocol subghz_protocol_alps_rke = {
     .name = ALPS_RKE_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable |
-            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+    /* Valkyrie: no SD encoder (enc_alps_rke.fal is a stub); Send dropped. Decode-only. */
     .decoder = &subghz_protocol_alps_rke_decoder,
     .encoder = &subghz_protocol_alps_rke_encoder_ext.vtable,
 };

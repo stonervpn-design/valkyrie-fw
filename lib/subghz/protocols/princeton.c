@@ -129,7 +129,16 @@ void subghz_protocol_decoder_princeton_feed(void* context, bool level, uint32_t 
 
                         instance->generic.data = instance->decoder.decode_data;
                         instance->generic.data_count_bit = instance->decoder.decode_count_bit;
-                        instance->guard_time = roundf((float)duration / instance->te);
+                        // instance->te can be 0 here (e.g. decode_count_bit*4+1
+                        // dividing an already-small accumulated te down to 0 on
+                        // the division two lines above) -- dividing by it below
+                        // is a float INFINITY whose cast to uint32_t is
+                        // undefined behaviour (observed in practice as a wild,
+                        // multi-billion-microsecond guard_time). Guard it the
+                        // same way the out-of-range check below already does.
+                        instance->guard_time = instance->te
+                            ? roundf((float)duration / instance->te)
+                            : PRINCETON_GUARD_TIME_DEFALUT;
 
                         if((instance->guard_time < 15) || (instance->guard_time > 72)) {
                             instance->guard_time = PRINCETON_GUARD_TIME_DEFALUT;

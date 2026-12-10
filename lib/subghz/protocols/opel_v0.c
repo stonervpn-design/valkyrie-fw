@@ -112,7 +112,8 @@ const SubGhzProtocol subghz_protocol_opel_v0 = {
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
             SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
-            SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+            SubGhzProtocolFlag_Save,
+    /* Valkyrie: no SD encoder (enc_opel_v0.fal is a stub); Send dropped. Decode-only. */
     .decoder = &subghz_protocol_opel_v0_decoder,
     .encoder = &subghz_protocol_opel_v0_encoder_ext.vtable,
 };
@@ -243,7 +244,7 @@ void subghz_protocol_decoder_opel_v0_feed(void* context, bool level, uint32_t du
 
                 if(instance->preamble_len >= OPEL_V0_PREAMBLE_MIN) {
                     /* Preamble found, start collecting data */
-                    FURI_LOG_D(TAG, "Preamble: %luus", instance->preamble_len);
+                    FURI_LOG_D(TAG, "Preamble: %luus", (unsigned long)instance->preamble_len);
                     instance->decoder.parser_step = OpelV0DecoderStepData;
                     instance->bit_count = 0;
                 }

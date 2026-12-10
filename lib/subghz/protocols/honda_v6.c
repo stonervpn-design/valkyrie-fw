@@ -1,4 +1,5 @@
 #include "honda_v6.h"
+#include "../encode_plugin.h"
 #include <lib/subghz/blocks/const.h>
 #include <lib/subghz/blocks/decoder.h>
 #include <lib/subghz/blocks/generic.h>
@@ -489,12 +490,14 @@ const SubGhzProtocolDecoder subghz_protocol_honda_v6_decoder = {
     .get_string = subghz_protocol_decoder_common_get_string,
 };
 
+static const SubGhzEncoderExternal subghz_protocol_honda_v6_encoder_ext = SUBGHZ_ENCODER_EXTERNAL("enc_honda_v6");
+
 const SubGhzProtocol subghz_protocol_honda_v6 = {
     .name = HONDA_V6_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
             SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
-            SubGhzProtocolFlag_Save,
+            SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
     .decoder = &subghz_protocol_honda_v6_decoder,
-    .encoder = NULL,
+    .encoder = &subghz_protocol_honda_v6_encoder_ext.vtable,
 };

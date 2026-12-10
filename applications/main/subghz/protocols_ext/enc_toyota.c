@@ -166,6 +166,18 @@ SubGhzProtocolStatus
         flipper_format_read_uint32(
             flipper_format, "Repeat", (uint32_t*)&inst->encoder.repeat, 1);
         flipper_format_rewind(flipper_format);
+        /* subghz_block_generic_deserialize above never touches generic.cnt
+         * (it only knows about "Bit"/"Key"), so without this explicit read
+         * the decoder's saved sub-variant (0=A, 1=B, 2=C -- see toyota.c
+         * serialize) is lost and get_upload() below always falls back to
+         * the variant-B NRZ timing scheme, producing a signal the decoder
+         * can't re-lock onto for variant A/C captures. */
+        uint32_t variant_in = 0;
+        if(!flipper_format_read_uint32(flipper_format, "Variant", &variant_in, 1)) {
+            variant_in = inst->generic.cnt; /* old captures without the field */
+        }
+        inst->generic.cnt = variant_in;
+        flipper_format_rewind(flipper_format);
 
         if(!subghz_protocol_encoder_toyota_get_upload(inst)) {
             ret = SubGhzProtocolStatusErrorEncoderGetUpload;

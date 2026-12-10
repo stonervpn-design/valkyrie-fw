@@ -996,7 +996,7 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
                 } else {
                     end_diff = duration - PSA_TE_END_1000;
                 }
-                if(end_diff <= 199) {
+                if(end_diff <= 299) { /* Valkyrie: widened from 199 -- the encoder's last data bit can merge into this end marker (adjacent same-level pulses), adding up to one full te_short, observed as 1250 not 1000 */
                     instance->validation_field = (uint16_t)(instance->decode_data_low & 0xFFFF);
                     instance->key2_low = instance->decode_data_low;
                     instance->key2_high = instance->decode_data_high;
@@ -1141,7 +1141,7 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
             } else {
                 end_diff = duration - PSA_TE_END_1000;
             }
-            if(end_diff <= 199) {
+            if(end_diff <= 299) { /* Valkyrie: widened from 199 -- the encoder's last data bit can merge into this end marker (adjacent same-level pulses), adding up to one full te_short, observed as 1250 not 1000 */
                 if(instance->decode_count_bit != PSA_KEY2_BITS) {
                     return;
                 }
@@ -1380,12 +1380,20 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_serialize(
 
     if(instance->decrypted != 0x50 && instance->status_flag == 0x80) {
         psa_decrypt_fast(instance);
+    }
 
-        if(instance->decrypted == 0x50) {
-            instance->generic.cnt = instance->decrypted_counter;
-            instance->generic.serial = instance->decrypted_serial;
-            instance->generic.btn = instance->decrypted_button;
-        }
+    /* Sync generic fields from decrypted_* whenever a decrypt has succeeded --
+     * including one that already happened during capture, before serialize()
+     * was ever called. The old code only ran this inside the `!= 0x50` branch
+     * above, so a frame that decrypted successfully during capture (the
+     * normal case) left generic.serial/cnt/btn at their zero defaults
+     * forever, even though decrypted_serial/counter/button held the real
+     * values -- Ser:/Cnt: always printed 0 and any encode from this frame
+     * used a zeroed serial/counter. */
+    if(instance->decrypted == 0x50) {
+        instance->generic.cnt = instance->decrypted_counter;
+        instance->generic.serial = instance->decrypted_serial;
+        instance->generic.btn = instance->decrypted_button;
     }
 
     instance->generic.data_count_bit = 128;

@@ -340,7 +340,7 @@ void subghz_protocol_decoder_psa2_feed(void* context, bool level, uint32_t durat
         }
 
         if(level && inst->decode_count_bit == PSA_KEY2_BITS) {
-            if(psa_duration_near(duration, PSA_TE_END_1000, 199)) {
+            if(psa_duration_near(duration, PSA_TE_END_1000, 299)) {
                 goto psa_s2_packet_complete;
             }
         }
@@ -354,7 +354,7 @@ void subghz_protocol_decoder_psa2_feed(void* context, bool level, uint32_t durat
             mc_event = level ? 4 : 6;
             process  = true;
         } else {
-            if(!level && psa_duration_near(duration, PSA_TE_END_1000, 199)) {
+            if(!level && psa_duration_near(duration, PSA_TE_END_1000, 299)) {
                 if(inst->decode_count_bit == PSA_KEY2_BITS &&
                    (inst->validation_field & 0xF) == PSA_VALID_NIBBLE) {
                     goto psa_s2_packet_complete_noend;
@@ -526,11 +526,17 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa2_serialize(
 
     if(inst->decrypted != 0x50 && inst->status_flag == 0x80) {
         psa_decrypt_fast(inst);
-        if(inst->decrypted == 0x50) {
-            inst->generic.cnt    = inst->decrypted_counter;
-            inst->generic.serial = inst->decrypted_serial;
-            inst->generic.btn    = inst->decrypted_button;
-        }
+    }
+
+    /* Sync generic fields whenever a decrypt has succeeded, including one
+     * that already happened during capture -- see psa.c's serialize() for
+     * the full explanation of why gating this on the `!= 0x50` branch above
+     * left generic.serial/cnt/btn at zero in the normal (already-decrypted)
+     * case. */
+    if(inst->decrypted == 0x50) {
+        inst->generic.cnt    = inst->decrypted_counter;
+        inst->generic.serial = inst->decrypted_serial;
+        inst->generic.btn    = inst->decrypted_button;
     }
 
     inst->generic.data_count_bit = 128;

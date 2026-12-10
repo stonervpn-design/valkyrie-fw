@@ -626,6 +626,18 @@ SubGhzProtocolStatus subghz_protocol_decoder_toyota_serialize(
             ret = SubGhzProtocolStatusErrorParserOthers;
         }
     }
+    // generic.cnt carries the decoded sub-variant (0=A, 1=B, 2=C) so the encoder
+    // can replay with the matching timing scheme. subghz_block_generic_serialize
+    // does not write a "Cnt"/variant field at all, so without this explicit write
+    // the value set above is silently dropped and every save/reload defaults back
+    // to variant A on the encode side (wrong timings for B/C captures).
+    if(ret == SubGhzProtocolStatusOk) {
+        uint32_t variant_out = (uint32_t)inst->variant;
+        if(!flipper_format_write_uint32(flipper_format, "Variant", &variant_out, 1)) {
+            FURI_LOG_E(TAG, "Unable to add Variant");
+            ret = SubGhzProtocolStatusErrorParserOthers;
+        }
+    }
     return ret;
 }
 
@@ -652,9 +664,21 @@ SubGhzProtocolStatus subghz_protocol_decoder_toyota_deserialize(
 
         inst->generic.serial = inst->serial;
         inst->generic.btn    = inst->button;
-        inst->variant        = (inst->generic.cnt == 2) ? 2 :
-                               ((inst->generic.cnt != 0) ? 1 : 0);
-        inst->generic.cnt    = inst->variant;
+
+        // "Variant" is the explicit field (see serialize); generic.cnt is not
+        // persisted by subghz_block_generic_deserialize, so without this read
+        // it stays at its default and every reload silently falls back to
+        // variant A. Fall back to the old (buggy) generic.cnt heuristic only
+        // for captures saved before this field existed.
+        uint32_t variant_in = 0xFFFFFFFF;
+        if(!flipper_format_rewind(flipper_format) ||
+           !flipper_format_read_uint32(flipper_format, "Variant", &variant_in, 1)) {
+            variant_in = (inst->generic.cnt == 2) ? 2 :
+                        ((inst->generic.cnt != 0) ? 1 : 0);
+        }
+        inst->variant      = (uint8_t)variant_in;
+        inst->generic.cnt  = inst->variant;
+        flipper_format_rewind(flipper_format);
 
         // Optional trailing frame bits (absent in captures saved before v2.0.12).
         uint32_t tail = 0;

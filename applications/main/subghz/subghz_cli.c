@@ -32,6 +32,8 @@
 
 #define TAG "SubGhzCli"
 
+static FuriHalSubGhzPreset subghz_cli_get_preset_name(const char* preset_name);
+
 static void subghz_cli_radio_device_power_on(void) {
     uint8_t attempts = 5;
     while(--attempts > 0) {
@@ -399,35 +401,71 @@ void subghz_cli_command_rx(PipeSide* pipe, FuriString* args, void* context) {
 void subghz_cli_command_rx_raw(PipeSide* pipe, FuriString* args, void* context) {
     UNUSED(context);
     uint32_t frequency = 433920000;
+    uint32_t device_ind = 0;
+    FuriHalSubGhzPreset preset = FuriHalSubGhzPresetOok650Async;
 
+    // Accepts `<Frequency> [Device] [Preset]` — the optional device index selects the radio
+    // (0 = CC1101_INT, 1 = CC1101_EXT) and the optional preset name mirrors doctor-firmware's
+    // `rx_raw`, so an external CC1101 can stream raw over the console (e.g. KAT on a host).
     if(furi_string_size(args)) {
-        if(strint_to_uint32(furi_string_get_cstr(args), NULL, &frequency, 10) !=
-           StrintParseNoError) {
-            cli_print_usage("subghz rx", "<Frequency: in Hz>", furi_string_get_cstr(args));
+        char* args_cstr = (char*)furi_string_get_cstr(args);
+        if(strint_to_uint32(args_cstr, &args_cstr, &frequency, 10) != StrintParseNoError) {
+            cli_print_usage(
+                "subghz rx_raw",
+                "<Frequency: in Hz> <Device: 0 - CC1101_INT, 1 - CC1101_EXT> <Preset>",
+                furi_string_get_cstr(args));
             return;
         }
-        if(!furi_hal_subghz_is_frequency_valid(frequency)) {
-            printf(
-                "Frequency must be in " SUBGHZ_FREQUENCY_RANGE_STR " range, not %lu\r\n",
-                frequency);
-            return;
+        // Optional device index.
+        while(*args_cstr == ' ') args_cstr++;
+        if(*args_cstr != '\0') {
+            char* after = args_cstr;
+            if(strint_to_uint32(args_cstr, &after, &device_ind, 10) != StrintParseNoError) {
+                cli_print_usage(
+                    "subghz rx_raw",
+                    "<Frequency: in Hz> <Device: 0 - CC1101_INT, 1 - CC1101_EXT> <Preset>",
+                    furi_string_get_cstr(args));
+                return;
+            }
+            args_cstr = after;
+            // Optional preset name (unknown names keep the default OOK 650 kHz preset).
+            while(*args_cstr == ' ') args_cstr++;
+            if(*args_cstr != '\0') {
+                FuriHalSubGhzPreset parsed = subghz_cli_get_preset_name(args_cstr);
+                if(parsed != FuriHalSubGhzPresetIDLE) {
+                    preset = parsed;
+                }
+            }
         }
     }
 
+    subghz_devices_init();
+    const SubGhzDevice* device = subghz_cli_command_get_device(&device_ind);
+    if(!subghz_devices_is_frequency_valid(device, frequency)) {
+        printf(
+            "Frequency must be in " SUBGHZ_FREQUENCY_RANGE_STR " range, not %lu\r\n", frequency);
+        subghz_devices_deinit();
+        subghz_cli_radio_device_power_off();
+        return;
+    }
+
     SubGhzCliCommandRx* instance = malloc(sizeof(SubGhzCliCommandRx));
+    instance->overrun = false;
+    instance->packet_count = 0;
     instance->stream =
         furi_stream_buffer_alloc(sizeof(LevelDuration) * 1024, sizeof(LevelDuration));
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
-    frequency = furi_hal_subghz_set_frequency_and_path(frequency);
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeInput, GpioPullNo, GpioSpeedLow);
+    subghz_devices_begin(device);
+    subghz_devices_reset(device);
+    subghz_devices_load_preset(device, preset, NULL);
+    frequency = subghz_devices_set_frequency(device, frequency);
 
     furi_hal_power_suppress_charge_enter();
 
-    furi_hal_subghz_start_async_rx(subghz_cli_command_rx_capture_callback, instance);
+    subghz_devices_start_async_rx(device, subghz_cli_command_rx_capture_callback, instance);
 
-    printf("Listening at %lu. Press CTRL+C to stop\r\n", frequency);
+    printf(
+        "Listening at %lu device %lu. Press CTRL+C to stop\r\n", frequency, device_ind);
     LevelDuration level_duration;
     size_t counter = 0;
     while(!cli_is_pipe_broken_or_is_etx_next_char(pipe)) {
@@ -455,8 +493,11 @@ void subghz_cli_command_rx_raw(PipeSide* pipe, FuriString* args, void* context) 
         }
     }
 
-    furi_hal_subghz_stop_async_rx();
-    furi_hal_subghz_sleep();
+    subghz_devices_stop_async_rx(device);
+    subghz_devices_sleep(device);
+    subghz_devices_end(device);
+    subghz_devices_deinit();
+    subghz_cli_radio_device_power_off();
 
     furi_hal_power_suppress_charge_exit();
 
@@ -829,7 +870,8 @@ static void subghz_cli_command_print_usage(void) {
     printf(
         "\ttx <3 byte Key: in hex> <frequency: in Hz> <te: us> <repeat: count> <device: 0 - CC1101_INT, 1 - CC1101_EXT>\t - Transmitting key\r\n");
     printf("\trx <frequency:in Hz> <device: 0 - CC1101_INT, 1 - CC1101_EXT>\t - Receive\r\n");
-    printf("\trx_raw <frequency:in Hz>\t - Receive RAW\r\n");
+    printf(
+        "\trx_raw <frequency:in Hz> <device: 0 - CC1101_INT, 1 - CC1101_EXT> <Preset>\t - Receive RAW\r\n");
     printf("\tdecode_raw <file_name: path_RAW_file>\t - Testing\r\n");
     printf(
         "\ttx_from_file <file_name: path_file> <repeat: count> <device: 0 - CC1101_INT, 1 - CC1101_EXT>\t - Transmitting from file\r\n");

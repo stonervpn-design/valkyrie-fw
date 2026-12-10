@@ -1,4 +1,5 @@
 #include "nissan_v0.h"
+#include "../encode_plugin.h"
 #include <lib/subghz/blocks/const.h>
 #include <lib/subghz/blocks/decoder.h>
 #include <lib/subghz/blocks/generic.h>
@@ -190,11 +191,14 @@ const SubGhzProtocolDecoder subghz_protocol_nissan_v0_decoder = {
     .get_string = subghz_protocol_decoder_common_get_string,
 };
 
+static const SubGhzEncoderExternal subghz_protocol_nissan_v0_encoder_ext = SUBGHZ_ENCODER_EXTERNAL("enc_nissan_v0");
+
 const SubGhzProtocol subghz_protocol_nissan_v0 = {
     .name = NISSAN_V0_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
-            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+            SubGhzProtocolFlag_Send,
     .decoder = &subghz_protocol_nissan_v0_decoder,
-    .encoder = NULL,
+    .encoder = &subghz_protocol_nissan_v0_encoder_ext.vtable,
 };

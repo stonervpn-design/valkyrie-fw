@@ -2548,3 +2548,214 @@ App(
     requires=["subghz"],
     sources=["protocols_ext/enc_doorbell32.c"],
 )
+
+# === TX encoder plugins for Send-enabled car protocols (fixes "Error in
+# protocol parameters description" on TX: lib wiring + enc_*.c existed but the
+# .fal was never registered here, so plugin load failed). 23 blocks. ===
+
+App(
+    appid="enc_audi_v2",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_audi_v2_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_audi_v2.c"],
+)
+
+App(
+    appid="enc_audi_v3",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_audi_v3_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_audi_v3.c"],
+)
+
+App(
+    appid="enc_bmw_v2",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_bmw_v2_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_bmw_v2.c"],
+)
+
+App(
+    appid="enc_bmw_v3",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_bmw_v3_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_bmw_v3.c"],
+)
+
+App(
+    appid="enc_chevrolet_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_chevrolet_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_chevrolet_v0.c"],
+)
+
+App(
+    appid="enc_ducato_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_ducato_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_ducato_v0.c"],
+)
+
+App(
+    appid="enc_gm_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_gm_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_gm_v0.c"],
+)
+
+App(
+    appid="enc_honda_v4",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v4_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v4.c"],
+)
+
+App(
+    appid="enc_honda_v5",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v5_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v5.c"],
+)
+
+App(
+    appid="enc_honda_v6",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v6_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v6.c"],
+)
+
+App(
+    appid="enc_honda_v7",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v7_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v7.c"],
+)
+
+App(
+    appid="enc_honda_v8",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v8_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v8.c"],
+)
+
+App(
+    appid="enc_honda_v9",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v9_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v9.c"],
+)
+
+App(
+    appid="enc_honda_v10",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_honda_v10_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_honda_v10.c"],
+)
+
+App(
+    appid="enc_jeep_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_jeep_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_jeep_v0.c"],
+)
+
+App(
+    appid="enc_lexus_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_lexus_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_lexus_v0.c"],
+)
+
+App(
+    appid="enc_mazda_v1",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_mazda_v1_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_mazda_v1.c"],
+)
+
+App(
+    appid="enc_mitsubishi_v1",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_mitsubishi_v1_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_mitsubishi_v1.c"],
+)
+
+App(
+    appid="enc_nissan_v0",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_nissan_v0_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_nissan_v0.c"],
+)
+
+App(
+    appid="enc_renault_v2",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_renault_v2_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_renault_v2.c"],
+)
+
+App(
+    appid="enc_renault_v3",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_renault_v3_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_renault_v3.c"],
+)
+
+App(
+    appid="enc_renault_v4",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_renault_v4_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_renault_v4.c"],
+)
+
+App(
+    appid="enc_vag_polo",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_vag_polo_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_vag_polo.c"],
+)
