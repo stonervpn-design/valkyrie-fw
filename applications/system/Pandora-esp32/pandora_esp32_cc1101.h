@@ -51,3 +51,6 @@ uint32_t pandora_esp32_cc1101_tx_edges(
 /* Must be called periodically from the main loop: completes any in-flight
  * async TX and tears it down when done. */
 void pandora_esp32_cc1101_pump(PandoraEsp32Cc1101* cc);
+
+/* Current RSSI (dBm) from the selected radio; -127.0f if the radio is off. */
+float pandora_esp32_cc1101_get_rssi(PandoraEsp32Cc1101* cc);

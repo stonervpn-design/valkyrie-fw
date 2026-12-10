@@ -576,7 +576,7 @@ static void pump_rx_edge_batch(AppState* app) {
  * enough to include the complete remote frame. */
 static void update_rx_rssi_gate(AppState* app) {
     if(!app->rf_rx_active) return;
-    float rssi = furi_hal_subghz_get_rssi();
+    float rssi = pandora_esp32_cc1101_get_rssi(app->cc1101);
     uint32_t now = furi_get_tick();
     if(!app->rx_rssi_valid) {
         app->rx_noise_floor = rssi;

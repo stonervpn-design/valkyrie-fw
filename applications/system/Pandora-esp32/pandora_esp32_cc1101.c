@@ -3,6 +3,7 @@
 
 #include <furi_hal_subghz.h>
 #include <string.h>
+#include "radio_device_loader.h"
 
 #define TAG "PandoraEsp32CC"
 
@@ -25,6 +26,7 @@ struct PandoraEsp32Cc1101 {
     PandoraEsp32RxEdgeCb rx_cb;
     void* rx_ctx;
 
+    const SubGhzDevice* radio; /* selected radio (external if present) */
     uint32_t frequency; /* current carrier (Hz) */
     uint32_t tuned_frequency; /* frequency currently programmed in the CC1101 */
     bool radio_on;
@@ -104,21 +106,24 @@ static void cc_apply_preset(PandoraEsp32Cc1101* cc, uint8_t modulation) {
         return;
     }
     if(cc->tx_active) {
-        furi_hal_subghz_stop_async_tx();
+        subghz_devices_stop_async_tx(cc->radio);
         cc->tx_active = false;
     }
     if(cc->rx_running) {
-        furi_hal_subghz_stop_async_rx();
+        subghz_devices_stop_async_rx(cc->radio);
         cc->rx_running = false;
     }
-    furi_hal_subghz_idle();
+    subghz_devices_idle(cc->radio);
     if(want != cc->cc_preset) {
-        furi_hal_subghz_load_custom_preset(want == CcPreset2Fsk ? PRESET_2FSK : PRESET_OOK650);
+        subghz_devices_load_preset(
+            cc->radio,
+            FuriHalSubGhzPresetCustom,
+            (uint8_t*)(want == CcPreset2Fsk ? PRESET_2FSK : PRESET_OOK650));
         cc->cc_preset = want;
     }
-    furi_hal_subghz_set_frequency_and_path(cc->frequency);
+    subghz_devices_set_frequency(cc->radio, cc->frequency);
     cc->tuned_frequency = cc->frequency;
-    furi_hal_subghz_idle();
+    subghz_devices_idle(cc->radio);
     FURI_LOG_I(
         TAG, "preset %s @%lu Hz", want == CcPreset2Fsk ? "2FSK" : "OOK650",
         (unsigned long)cc->frequency);
@@ -134,10 +139,19 @@ PandoraEsp32Cc1101* pandora_esp32_cc1101_alloc(PandoraEsp32RxEdgeCb rx_cb, void*
     cc->cc_preset = CcPresetOok;
     cc->rf_mode = PROTO_RF_IDLE;
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_load_custom_preset(PRESET_OOK650);
-    furi_hal_subghz_set_frequency_and_path(cc->frequency);
-    furi_hal_subghz_idle();
+    /* Auto-select external CC1101 when present, else internal. */
+    subghz_devices_init();
+    cc->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!cc->radio) {
+        FURI_LOG_E(TAG, "no radio device");
+        subghz_devices_deinit();
+        free(cc);
+        return NULL;
+    }
+    subghz_devices_reset(cc->radio);
+    subghz_devices_load_preset(cc->radio, FuriHalSubGhzPresetCustom, (uint8_t*)PRESET_OOK650);
+    subghz_devices_set_frequency(cc->radio, cc->frequency);
+    subghz_devices_idle(cc->radio);
     cc->radio_on = true;
     FURI_LOG_I(TAG, "CC1101 init OOK650 @%lu Hz", (unsigned long)cc->frequency);
     return cc;
@@ -147,17 +161,22 @@ void pandora_esp32_cc1101_free(PandoraEsp32Cc1101* cc) {
     furi_assert(cc);
     if(cc->radio_on) {
         if(cc->tx_active) {
-            furi_hal_subghz_stop_async_tx();
+            subghz_devices_stop_async_tx(cc->radio);
             cc->tx_active = false;
         }
         if(cc->rx_running) {
-            furi_hal_subghz_stop_async_rx();
+            subghz_devices_stop_async_rx(cc->radio);
             cc->rx_running = false;
         }
-        furi_hal_subghz_idle();
-        furi_hal_subghz_sleep();
+        subghz_devices_idle(cc->radio);
+        subghz_devices_sleep(cc->radio);
         cc->radio_on = false;
     }
+    if(cc->radio) {
+        radio_device_loader_end(cc->radio);
+        cc->radio = NULL;
+    }
+    subghz_devices_deinit();
     free(cc);
 }
 
@@ -182,7 +201,7 @@ void pandora_esp32_cc1101_set_mode(
         cc->rf_mode = PROTO_RF_RX;
         cc_apply_preset(cc, modulation); /* match modulation + freq, idle radio */
         if(!cc->rx_running) {
-            furi_hal_subghz_start_async_rx(pandora_esp32_rx_callback, cc);
+            subghz_devices_start_async_rx(cc->radio, pandora_esp32_rx_callback, cc);
             cc->rx_running = true;
             FURI_LOG_I(TAG, "RX start @%lu Hz", (unsigned long)cc->frequency);
         }
@@ -200,11 +219,11 @@ void pandora_esp32_cc1101_set_mode(
     default:
         cc->rf_mode = mode;
         if(cc->rx_running) {
-            furi_hal_subghz_stop_async_rx();
+            subghz_devices_stop_async_rx(cc->radio);
             cc->rx_running = false;
         }
         if(!cc->tx_active) {
-            furi_hal_subghz_idle();
+            subghz_devices_idle(cc->radio);
         }
         break;
     }
@@ -248,11 +267,12 @@ uint32_t pandora_esp32_cc1101_tx_edges(
             return accepted;
         }
         if(cc->rx_running) {
-            furi_hal_subghz_stop_async_rx();
+            subghz_devices_stop_async_rx(cc->radio);
             cc->rx_running = false;
-            furi_hal_subghz_idle();
+            subghz_devices_idle(cc->radio);
         }
-        if(furi_hal_subghz_start_async_tx(pandora_esp32_tx_callback, cc)) {
+        if(subghz_devices_set_tx(cc->radio) &&
+           subghz_devices_start_async_tx(cc->radio, pandora_esp32_tx_callback, cc)) {
             cc->tx_active = true;
             FURI_LOG_I(TAG, "TX async start: %lu edges", (unsigned long)accepted);
         } else {
@@ -263,16 +283,21 @@ uint32_t pandora_esp32_cc1101_tx_edges(
     return accepted;
 }
 
+float pandora_esp32_cc1101_get_rssi(PandoraEsp32Cc1101* cc) {
+    if(!cc || !cc->radio_on || !cc->radio) return -127.0f;
+    return subghz_devices_get_rssi(cc->radio);
+}
+
 void pandora_esp32_cc1101_pump(PandoraEsp32Cc1101* cc) {
     if(!cc->radio_on || !cc->tx_active) return;
-    if(furi_hal_subghz_is_async_tx_complete()) {
-        furi_hal_subghz_stop_async_tx();
-        furi_hal_subghz_idle();
+    if(subghz_devices_is_async_complete_tx(cc->radio)) {
+        subghz_devices_stop_async_tx(cc->radio);
+        subghz_devices_idle(cc->radio);
         cc->tx_active = false;
         FURI_LOG_I(TAG, "TX frame sent");
         /* If the ESP32 left us in RX mode, resume listening. */
         if(cc->rf_mode == PROTO_RF_RX && !cc->rx_running) {
-            furi_hal_subghz_start_async_rx(pandora_esp32_rx_callback, cc);
+            subghz_devices_start_async_rx(cc->radio, pandora_esp32_rx_callback, cc);
             cc->rx_running = true;
         }
     }
