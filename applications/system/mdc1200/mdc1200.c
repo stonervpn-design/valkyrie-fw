@@ -11,6 +11,7 @@
 #include <lib/toolbox/level_duration.h>
 #include <stdio.h>
 #include <string.h>
+#include "radio_device_loader.h"
 
 #define FEC_K         7
 #define MDC_LEAD      12
@@ -406,6 +407,7 @@ typedef struct {
     uint8_t tx_half;
     bool tx_level;
     bool tx_inv;
+    const SubGhzDevice* radio; /* selected radio (external if present) */
 } App;
 
 static const char* const menu_items[] = {"Receive", "Transmit", "About"};
@@ -650,16 +652,19 @@ static void rx_start(App* app) {
     furi_stream_buffer_reset(app->edges);
     dec_reset(app);
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(mdc_preset);
+    if(!app->radio) return;
 
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeInput, GpioPullNo, GpioSpeedLow);
+    subghz_devices_reset(app->radio);
+    subghz_devices_idle(app->radio);
+    subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, (uint8_t*)mdc_preset);
 
-    furi_hal_subghz_set_frequency_and_path(cur_freq(app));
-    furi_hal_subghz_flush_rx();
-    furi_hal_subghz_rx();
-    furi_hal_subghz_start_async_rx(rx_cb, app);
+    const GpioPin* g0 = subghz_devices_get_data_gpio(app->radio);
+    furi_hal_gpio_init(g0, GpioModeInput, GpioPullNo, GpioSpeedLow);
+
+    subghz_devices_set_frequency(app->radio, cur_freq(app));
+    subghz_devices_flush_rx(app->radio);
+    subghz_devices_set_rx(app->radio);
+    subghz_devices_start_async_rx(app->radio, rx_cb, app);
 
     app->rx_on = true;
 }
@@ -667,8 +672,10 @@ static void rx_start(App* app) {
 static void rx_stop(App* app) {
     if(!app->rx_on) return;
 
-    furi_hal_subghz_stop_async_rx();
-    furi_hal_subghz_idle();
+    if(app->radio) {
+        subghz_devices_stop_async_rx(app->radio);
+        subghz_devices_idle(app->radio);
+    }
 
     app->rx_on = false;
 }
@@ -768,29 +775,38 @@ static void tx_send(App* app) {
     app->tx_level = false;
     app->tx_inv = app->inv_tx;
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(mdc_preset);
+    if(!app->radio) {
+        furi_mutex_acquire(app->mutex, FuriWaitForever);
+        snprintf(app->status, sizeof(app->status), "No radio");
+        furi_mutex_release(app->mutex);
+        return;
+    }
 
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+    subghz_devices_reset(app->radio);
+    subghz_devices_idle(app->radio);
+    subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, (uint8_t*)mdc_preset);
 
-    furi_hal_gpio_write(&gpio_cc1101_g0, false);
+    const GpioPin* g0 = subghz_devices_get_data_gpio(app->radio);
+    furi_hal_gpio_init(g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
 
-    furi_hal_subghz_set_frequency_and_path(cur_freq(app));
+    furi_hal_gpio_write(g0, false);
 
-    furi_hal_gpio_write(&gpio_cc1101_g0, false);
+    subghz_devices_set_frequency(app->radio, cur_freq(app));
 
-    bool ok = furi_hal_subghz_start_async_tx(tx_cb, app);
+    furi_hal_gpio_write(g0, false);
+
+    bool ok = subghz_devices_set_tx(app->radio) &&
+              subghz_devices_start_async_tx(app->radio, tx_cb, app);
 
     if(ok) {
-        while(!furi_hal_subghz_is_async_tx_complete()) {
+        while(!subghz_devices_is_async_complete_tx(app->radio)) {
             furi_delay_ms(5);
         }
 
-        furi_hal_subghz_stop_async_tx();
+        subghz_devices_stop_async_tx(app->radio);
     }
 
-    furi_hal_subghz_idle();
+    subghz_devices_idle(app->radio);
 
     furi_mutex_acquire(app->mutex, FuriWaitForever);
 
@@ -1266,6 +1282,10 @@ int32_t mdc1200_app(void* p) {
 
     memset(app, 0, sizeof(App));
 
+    /* Auto-select external CC1101 when present, else internal (detect at entry). */
+    subghz_devices_init();
+    app->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+
     app->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->edges = furi_stream_buffer_alloc(4096, sizeof(LevelDuration));
     app->sync_raw = calc_sync_raw();
@@ -1354,7 +1374,7 @@ int32_t mdc1200_app(void* p) {
 
                 if(now - app->last_rssi_tick >= 100) {
                     app->last_rssi_tick = now;
-                    app->rssi = furi_hal_subghz_get_rssi();
+                    app->rssi = subghz_devices_get_rssi(app->radio);
                     app->carrier = app->rssi > RSSI_CARRIER;
 
                     if(app->carrier) {
@@ -1377,7 +1397,12 @@ int32_t mdc1200_app(void* p) {
 
     rx_stop(app);
 
-    furi_hal_subghz_sleep();
+    if(app->radio) {
+        subghz_devices_sleep(app->radio);
+        radio_device_loader_end(app->radio);
+        app->radio = NULL;
+    }
+    subghz_devices_deinit();
 
     gui_remove_view_port(gui, vp);
 
