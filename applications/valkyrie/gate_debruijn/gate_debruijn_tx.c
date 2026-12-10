@@ -6,6 +6,7 @@
 #include <furi_hal.h>
 #include <furi_hal_subghz.h>
 #include <toolbox/level_duration.h>
+#include "radio_device_loader.h"
 
 #define TAG "GateDebruijnTx"
 
@@ -33,6 +34,7 @@ struct GateDebruijnTx {
     uint8_t sync_sub; /* 0 = high tick, 1 = long low */
     volatile uint32_t emitted; /* completed symbols across all passes */
 
+    const SubGhzDevice* device; /* selected radio (external if present) */
     bool running;
 };
 
@@ -144,24 +146,37 @@ static LevelDuration gate_debruijn_tx_yield(void* context) {
 bool gate_debruijn_tx_start(GateDebruijnTx* tx) {
     if(!tx || tx->running) return false;
 
+    /* Frequency validity is device-independent. */
     if(!furi_hal_subghz_is_frequency_valid(tx->cfg.frequency)) {
         FURI_LOG_E(TAG, "invalid frequency %lu", tx->cfg.frequency);
         return false;
     }
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
-    furi_hal_subghz_set_frequency_and_path(tx->cfg.frequency);
-
-    if(!furi_hal_subghz_is_tx_allowed(tx->cfg.frequency)) {
-        FURI_LOG_W(TAG, "TX not allowed on %lu", tx->cfg.frequency);
-        furi_hal_subghz_idle();
-        furi_hal_subghz_sleep();
+    /* Auto-select external CC1101 when present, else internal. */
+    tx->device = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!tx->device) {
+        FURI_LOG_E(TAG, "no radio device");
         return false;
     }
 
-    furi_hal_subghz_flush_tx();
+    subghz_devices_reset(tx->device);
+    subghz_devices_idle(tx->device);
+    subghz_devices_load_preset(
+        tx->device,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(tx->device, tx->cfg.frequency);
+
+    if(!furi_hal_subghz_is_tx_allowed(tx->cfg.frequency)) {
+        FURI_LOG_W(TAG, "TX not allowed on %lu", tx->cfg.frequency);
+        subghz_devices_idle(tx->device);
+        subghz_devices_sleep(tx->device);
+        radio_device_loader_end(tx->device);
+        tx->device = NULL;
+        return false;
+    }
+
+    subghz_devices_flush_tx(tx->device);
 
     tx->pass = 1;
     tx->sym_idx = 0;
@@ -170,11 +185,14 @@ bool gate_debruijn_tx_start(GateDebruijnTx* tx) {
     tx->sync_sub = 0;
     tx->emitted = 0;
 
-    bool ok = furi_hal_subghz_start_async_tx(gate_debruijn_tx_yield, tx);
+    bool ok = subghz_devices_set_tx(tx->device) &&
+              subghz_devices_start_async_tx(tx->device, gate_debruijn_tx_yield, tx);
     if(!ok) {
         FURI_LOG_E(TAG, "start_async_tx failed");
-        furi_hal_subghz_idle();
-        furi_hal_subghz_sleep();
+        subghz_devices_idle(tx->device);
+        subghz_devices_sleep(tx->device);
+        radio_device_loader_end(tx->device);
+        tx->device = NULL;
         return false;
     }
     tx->running = true;
@@ -183,7 +201,7 @@ bool gate_debruijn_tx_start(GateDebruijnTx* tx) {
 
 bool gate_debruijn_tx_is_complete(GateDebruijnTx* tx) {
     if(!tx || !tx->running) return false;
-    return furi_hal_subghz_is_async_tx_complete();
+    return subghz_devices_is_async_complete_tx(tx->device);
 }
 
 float gate_debruijn_tx_progress(GateDebruijnTx* tx) {
@@ -202,8 +220,10 @@ uint16_t gate_debruijn_tx_current_pass(GateDebruijnTx* tx) {
 
 void gate_debruijn_tx_stop(GateDebruijnTx* tx) {
     if(!tx || !tx->running) return;
-    furi_hal_subghz_stop_async_tx();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    subghz_devices_stop_async_tx(tx->device);
+    subghz_devices_idle(tx->device);
+    subghz_devices_sleep(tx->device);
+    radio_device_loader_end(tx->device);
+    tx->device = NULL;
     tx->running = false;
 }

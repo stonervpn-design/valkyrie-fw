@@ -5,6 +5,7 @@
 #include <furi_hal_subghz.h>
 #include <toolbox/level_duration.h>
 #include <string.h>
+#include "radio_device_loader.h"
 
 #define TAG "GateDialerTx"
 
@@ -28,6 +29,7 @@ struct GateDialerTx {
     uint8_t rep; /* 0..repeats-1 */
     volatile uint32_t emitted_codes; /* codes fully sent across all passes */
 
+    const SubGhzDevice* device; /* selected radio (external if present) */
     bool running;
 };
 
@@ -132,24 +134,37 @@ static LevelDuration gate_dialer_tx_yield(void* context) {
 bool gate_dialer_tx_start(GateDialerTx* tx) {
     if(!tx || tx->running) return false;
 
+    /* Frequency validity is device-independent. */
     if(!furi_hal_subghz_is_frequency_valid(tx->cfg.frequency)) {
         FURI_LOG_E(TAG, "invalid frequency %lu", tx->cfg.frequency);
         return false;
     }
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
-    furi_hal_subghz_set_frequency_and_path(tx->cfg.frequency);
-
-    if(!furi_hal_subghz_is_tx_allowed(tx->cfg.frequency)) {
-        FURI_LOG_W(TAG, "TX not allowed on %lu", tx->cfg.frequency);
-        furi_hal_subghz_idle();
-        furi_hal_subghz_sleep();
+    /* Auto-select external CC1101 when present, else internal. */
+    tx->device = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!tx->device) {
+        FURI_LOG_E(TAG, "no radio device");
         return false;
     }
 
-    furi_hal_subghz_flush_tx();
+    subghz_devices_reset(tx->device);
+    subghz_devices_idle(tx->device);
+    subghz_devices_load_preset(
+        tx->device,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(tx->device, tx->cfg.frequency);
+
+    if(!furi_hal_subghz_is_tx_allowed(tx->cfg.frequency)) {
+        FURI_LOG_W(TAG, "TX not allowed on %lu", tx->cfg.frequency);
+        subghz_devices_idle(tx->device);
+        subghz_devices_sleep(tx->device);
+        radio_device_loader_end(tx->device);
+        tx->device = NULL;
+        return false;
+    }
+
+    subghz_devices_flush_tx(tx->device);
 
     tx->pass = 1;
     tx->code = 0;
@@ -160,11 +175,14 @@ bool gate_dialer_tx_start(GateDialerTx* tx) {
     tx->first_frame = true;
     tx->emitted_codes = 0;
 
-    bool ok = furi_hal_subghz_start_async_tx(gate_dialer_tx_yield, tx);
+    bool ok = subghz_devices_set_tx(tx->device) &&
+              subghz_devices_start_async_tx(tx->device, gate_dialer_tx_yield, tx);
     if(!ok) {
         FURI_LOG_E(TAG, "start_async_tx failed");
-        furi_hal_subghz_idle();
-        furi_hal_subghz_sleep();
+        subghz_devices_idle(tx->device);
+        subghz_devices_sleep(tx->device);
+        radio_device_loader_end(tx->device);
+        tx->device = NULL;
         return false;
     }
     tx->running = true;
@@ -173,7 +191,7 @@ bool gate_dialer_tx_start(GateDialerTx* tx) {
 
 bool gate_dialer_tx_is_complete(GateDialerTx* tx) {
     if(!tx || !tx->running) return false;
-    return furi_hal_subghz_is_async_tx_complete();
+    return subghz_devices_is_async_complete_tx(tx->device);
 }
 
 float gate_dialer_tx_progress(GateDialerTx* tx) {
@@ -196,8 +214,10 @@ uint32_t gate_dialer_tx_current_code(GateDialerTx* tx) {
 
 void gate_dialer_tx_stop(GateDialerTx* tx) {
     if(!tx || !tx->running) return;
-    furi_hal_subghz_stop_async_tx();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    subghz_devices_stop_async_tx(tx->device);
+    subghz_devices_idle(tx->device);
+    subghz_devices_sleep(tx->device);
+    radio_device_loader_end(tx->device);
+    tx->device = NULL;
     tx->running = false;
 }

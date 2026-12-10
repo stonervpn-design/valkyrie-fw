@@ -19,6 +19,7 @@
 #include "gate_waveform.h"
 #include "gate_analyze.h"
 #include "debruijn.h"
+#include "radio_device_loader.h"
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -177,6 +178,7 @@ typedef struct {
     GatePulse* rxbuf;
     volatile size_t rxlen;
     bool rx_running;
+    const SubGhzDevice* rx_device; /* selected radio (external if present) */
     uint32_t rx_elapsed_ms;
     /* inferred timings to hand to the sweeper after a fixed result */
     uint32_t found_te_short;
@@ -547,9 +549,11 @@ static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
 
 static void an_stop_rx(App* app) {
     if(!app->rx_running) return;
-    furi_hal_subghz_stop_async_rx();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    subghz_devices_stop_async_rx(app->rx_device);
+    subghz_devices_idle(app->rx_device);
+    subghz_devices_sleep(app->rx_device);
+    radio_device_loader_end(app->rx_device);
+    app->rx_device = NULL;
     app->rx_running = false;
 }
 
@@ -713,12 +717,23 @@ static void start_analyze(App* app) {
         true);
     view_dispatcher_switch_to_view(app->vd, ViewAnalyze);
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
-    furi_hal_subghz_set_frequency_and_path(FREQS[app->freq_idx]);
-    furi_hal_subghz_flush_rx();
-    furi_hal_subghz_start_async_rx(an_rx_cb, app);
+    /* Auto-select external CC1101 when present, else internal. */
+    app->rx_device = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!app->rx_device) {
+        FURI_LOG_E(TAG, "no radio device");
+        with_view_model(app->an_view, AnModel * m, { m->phase = AnPhaseError; }, true);
+        return;
+    }
+
+    subghz_devices_reset(app->rx_device);
+    subghz_devices_idle(app->rx_device);
+    subghz_devices_load_preset(
+        app->rx_device,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(app->rx_device, FREQS[app->freq_idx]);
+    subghz_devices_flush_rx(app->rx_device);
+    subghz_devices_start_async_rx(app->rx_device, an_rx_cb, app);
     app->rx_running = true;
     notification_message(app->notif, &sequence_blink_start_cyan);
     furi_timer_start(app->an_timer, furi_ms_to_ticks(200));
@@ -844,10 +859,12 @@ static void app_free(App* app) {
 
 int32_t gate_debruijn_app(void* p) {
     UNUSED(p);
+    subghz_devices_init();
     App* app = app_alloc();
     view_dispatcher_attach_to_gui(app->vd, app->gui, ViewDispatcherTypeFullscreen);
     view_dispatcher_switch_to_view(app->vd, ViewConfig);
     view_dispatcher_run(app->vd);
     app_free(app);
+    subghz_devices_deinit();
     return 0;
 }
