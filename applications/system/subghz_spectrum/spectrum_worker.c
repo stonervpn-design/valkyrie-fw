@@ -3,11 +3,13 @@
 
 #include "spectrum_worker.h"
 #include <furi_hal.h>
+#include "radio_device_loader.h"
 
 #define TAG "SpectrumWorker"
 
 struct SpectrumWorker {
     FuriThread* thread;
+    const SubGhzDevice* radio; /* selected radio (external if present) */
     volatile bool running;
     uint32_t freq_start;
     uint32_t freq_end;
@@ -26,14 +28,14 @@ static void spectrum_worker_sweep(SpectrumWorker* worker, SpectrumData* data) {
     data->freq_step = worker->step_hz;
 
     while(freq <= worker->freq_end && bin < SPECTRUM_NUM_BINS && worker->running) {
-        furi_hal_subghz_idle();
-        furi_hal_subghz_set_frequency_and_path(freq);
-        furi_hal_subghz_rx();
+        subghz_devices_idle(worker->radio);
+        subghz_devices_set_frequency(worker->radio, freq);
+        subghz_devices_set_rx(worker->radio);
 
         /* Brief settling time for the CC1101 RSSI to stabilize */
         furi_delay_us(400);
 
-        float rssi = furi_hal_subghz_get_rssi();
+        float rssi = subghz_devices_get_rssi(worker->radio);
 
         data->rssi[bin] = rssi;
         if(rssi > data->max_rssi) {
@@ -45,7 +47,7 @@ static void spectrum_worker_sweep(SpectrumWorker* worker, SpectrumData* data) {
         bin++;
     }
 
-    furi_hal_subghz_idle();
+    subghz_devices_idle(worker->radio);
     data->num_bins = bin;
 }
 
@@ -68,9 +70,17 @@ static int32_t spectrum_worker_thread(void* context) {
         worker->freq_end,
         worker->step_hz);
 
-    /* Initialize the sub-ghz radio */
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
+    /* Initialize the sub-ghz radio: external CC1101 when present, else internal. */
+    subghz_devices_init();
+    worker->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!worker->radio) {
+        FURI_LOG_E(TAG, "no radio device");
+        subghz_devices_deinit();
+        free(data);
+        return -1;
+    }
+    subghz_devices_reset(worker->radio);
+    subghz_devices_idle(worker->radio);
 
     /* Load a simple OOK preset for RSSI-only scanning.
      * We just need the radio in RX mode to read RSSI — no demodulation needed.
@@ -113,7 +123,7 @@ static int32_t spectrum_worker_thread(void* context) {
         0x00,
         0x00,
     };
-    furi_hal_subghz_load_custom_preset(spectrum_preset);
+    subghz_devices_load_preset(worker->radio, FuriHalSubGhzPresetCustom, (uint8_t*)spectrum_preset);
 
     while(worker->running) {
         spectrum_worker_sweep(worker, data);
@@ -126,8 +136,11 @@ static int32_t spectrum_worker_thread(void* context) {
         furi_delay_ms(1);
     }
 
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    subghz_devices_idle(worker->radio);
+    subghz_devices_sleep(worker->radio);
+    radio_device_loader_end(worker->radio);
+    worker->radio = NULL;
+    subghz_devices_deinit();
 
     free(data);
     FURI_LOG_I(TAG, "Worker stopped");
