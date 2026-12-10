@@ -56,6 +56,7 @@
 #include <flipper_format/flipper_format.h>
 #include <stdio.h>
 #include <string.h>
+#include "radio_device_loader.h"
 
 #define TAG "NissanDash"
 
@@ -352,6 +353,7 @@ typedef struct {
 
     /* RX */
     bool rx_active;
+    const SubGhzDevice* radio; /* selected RX radio (external if present) */
     FuriStreamBuffer* rxbuf;
     Decoder dec;
     uint8_t rx_sel; /* 0..3 ruota */
@@ -787,21 +789,34 @@ static void rx_enter(App* app) {
         furi_stream_buffer_alloc(RX_BUF_ITEMS * sizeof(LevelDuration), sizeof(LevelDuration));
     dec_reset(&app->dec);
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(k_preset);
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeInput, GpioPullNo, GpioSpeedLow);
-    furi_hal_subghz_set_frequency_and_path(FREQ_HZ);
-    furi_hal_subghz_flush_rx();
-    furi_hal_subghz_rx();
-    furi_hal_subghz_start_async_rx(rx_callback, app->rxbuf);
+    /* Auto-select external CC1101 when present, else internal. */
+    app->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!app->radio) {
+        furi_stream_buffer_free(app->rxbuf);
+        app->rxbuf = NULL;
+        return;
+    }
+
+    subghz_devices_reset(app->radio);
+    subghz_devices_idle(app->radio);
+    subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, (uint8_t*)k_preset);
+    furi_hal_gpio_init(
+        subghz_devices_get_data_gpio(app->radio), GpioModeInput, GpioPullNo, GpioSpeedLow);
+    subghz_devices_set_frequency(app->radio, FREQ_HZ);
+    subghz_devices_flush_rx(app->radio);
+    subghz_devices_set_rx(app->radio);
+    subghz_devices_start_async_rx(app->radio, rx_callback, app->rxbuf);
     app->rx_active = true;
 }
 
 static void rx_leave(App* app) {
     if(!app->rx_active) return;
-    furi_hal_subghz_stop_async_rx();
-    furi_hal_subghz_sleep();
+    if(app->radio) {
+        subghz_devices_stop_async_rx(app->radio);
+        subghz_devices_sleep(app->radio);
+        radio_device_loader_end(app->radio);
+        app->radio = NULL;
+    }
     furi_stream_buffer_free(app->rxbuf);
     app->rxbuf = NULL;
     app->rx_active = false;
@@ -1087,20 +1102,28 @@ static bool transmit_sensor(uint8_t idx) {
     build_pulses(idx);
     g_tx_idx = 0;
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    furi_hal_subghz_load_custom_preset(k_preset);
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
-    furi_hal_gpio_write(&gpio_cc1101_g0, false);
-    furi_hal_subghz_set_frequency_and_path(FREQ_HZ);
+    /* Auto-select external CC1101 when present, else internal. */
+    const SubGhzDevice* dev = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!dev) return false;
 
-    bool ok = furi_hal_subghz_start_async_tx(tx_callback, NULL);
+    subghz_devices_reset(dev);
+    subghz_devices_idle(dev);
+    subghz_devices_load_preset(dev, FuriHalSubGhzPresetCustom, (uint8_t*)k_preset);
+    const GpioPin* g0 = subghz_devices_get_data_gpio(dev);
+    furi_hal_gpio_init(g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+    furi_hal_gpio_write(g0, false);
+    subghz_devices_set_frequency(dev, FREQ_HZ);
+
+    bool ok = subghz_devices_set_tx(dev) &&
+              subghz_devices_start_async_tx(dev, tx_callback, NULL);
     if(ok) {
-        while(!furi_hal_subghz_is_async_tx_complete())
+        while(!subghz_devices_is_async_complete_tx(dev))
             furi_delay_ms(5);
-        furi_hal_subghz_stop_async_tx();
+        subghz_devices_stop_async_tx(dev);
     }
-    furi_hal_subghz_sleep();
+    subghz_devices_idle(dev);
+    subghz_devices_sleep(dev);
+    radio_device_loader_end(dev);
     return ok;
 }
 
@@ -2132,6 +2155,8 @@ int32_t nissan_dashboard_app(void* p) {
     app->screen = ScreenMenu;
     app->running = true;
 
+    subghz_devices_init();
+
     /* stato iniziale: ID predefiniti, dati TX provvisori, poi ultima auto salvata */
     memcpy(g_id, k_default_ids, sizeof(g_id));
     memcpy(g_tx, k_tx_default, sizeof(g_tx));
@@ -2183,6 +2208,7 @@ int32_t nissan_dashboard_app(void* p) {
     furi_record_close(RECORD_GUI);
     view_port_free(app->vp);
     furi_message_queue_free(app->q);
+    subghz_devices_deinit();
     free(app);
     return 0;
 }
