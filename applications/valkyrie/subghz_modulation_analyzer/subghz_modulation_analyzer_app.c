@@ -1,5 +1,6 @@
 #include <furi.h>
 #include <furi_hal.h>
+#include "radio_device_loader.h"
 #include <gui/gui.h>
 #include <gui/view_port.h>
 #include <gui/elements.h>
@@ -164,6 +165,7 @@ typedef struct {
     bool       ok_result_selected;
     SubGhzSetting* setting;
     uint8_t    preset_count;
+    const SubGhzDevice* radio; /* selected radio (external if present) */
 } ModAnalApp;
 
 static uint32_t digits_to_hz(const uint8_t* d) {
@@ -426,7 +428,7 @@ static int32_t ma_scan_thread(void* ctx) {
 
         if(!scanning || ncand == 0 || freq == 0) {
             if(was_scanning) {
-                furi_hal_subghz_idle();
+                subghz_devices_idle(app->radio);
                 was_scanning = false;
             }
             furi_delay_ms(20);
@@ -448,14 +450,14 @@ static int32_t ma_scan_thread(void* ctx) {
             if(pdata == NULL) continue;
 
             memset((void*)&app->dwell, 0, sizeof(app->dwell));
-            furi_hal_subghz_idle();
-            furi_hal_subghz_load_custom_preset(pdata);
-            furi_hal_subghz_set_frequency_and_path(freq);
-            furi_hal_subghz_start_async_rx(ma_capture_cb, (void*)&app->dwell);
+            subghz_devices_idle(app->radio);
+            subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, pdata);
+            subghz_devices_set_frequency(app->radio, freq);
+            subghz_devices_start_async_rx(app->radio, ma_capture_cb, (void*)&app->dwell);
             furi_delay_ms(DWELL_MS / 2);
-            float rssi = furi_hal_subghz_get_rssi();
+            float rssi = subghz_devices_get_rssi(app->radio);
             furi_delay_ms(DWELL_MS - DWELL_MS / 2);
-            furi_hal_subghz_stop_async_rx();
+            subghz_devices_stop_async_rx(app->radio);
 
             float s = ma_dwell_score((const MaDwellStat*)&app->dwell);
             if(rssi > sweep_max_rssi) sweep_max_rssi = rssi;
@@ -582,7 +584,7 @@ static int32_t ma_scan_thread(void* ctx) {
         }
     }
 
-    furi_hal_subghz_idle();
+    subghz_devices_idle(app->radio);
     return 0;
 }
 
@@ -819,6 +821,14 @@ static ModAnalApp* app_alloc(void) {
     gui_add_view_port(app->gui, app->view_port, GuiLayerFullscreen);
     view_port_update(app->view_port);
 
+    // Auto-select external CC1101 when present, else internal (before the worker runs).
+    subghz_devices_init();
+    app->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(app->radio) {
+        subghz_devices_reset(app->radio);
+        subghz_devices_idle(app->radio);
+    }
+
     // One sweep worker for the app lifetime; it idles while on the setup screen.
     app->scan_thread = furi_thread_alloc_ex("MaScan", 2048, ma_scan_thread, app);
     furi_thread_start(app->scan_thread);
@@ -886,9 +896,6 @@ int32_t subghz_modulation_analyzer_app(void* p) {
         }
         strncpy(return_marker, arg, sizeof(return_marker) - 1);
     }
-
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
 
     ModAnalApp* app = app_alloc();
 
@@ -990,8 +997,13 @@ int32_t subghz_modulation_analyzer_app(void* p) {
     // Stop the worker (it idles the radio on exit) before we sleep the radio.
     app->scan_stop = true;
     furi_thread_join(app->scan_thread);
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    if(app->radio) {
+        subghz_devices_idle(app->radio);
+        subghz_devices_sleep(app->radio);
+        radio_device_loader_end(app->radio);
+        app->radio = NULL;
+    }
+    subghz_devices_deinit();
     save_trigger(app);
 
     if(return_marker[0]) {
