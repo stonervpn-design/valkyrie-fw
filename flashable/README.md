@@ -6,8 +6,8 @@ decoders it needs:
 
 | Variant  | Contains (Sub-GHz decoders)                                   | firmware size | C2 margin |
 |----------|---------------------------------------------------------------|---------------|-----------|
-| **gates**| Gates / garage / shutter / blind / sensor protocols only      | 753,705 B     | ~126 KB   |
-| **auto** | Automotive (car key / RKE / rolling-code) protocols only      | 813,105 B     | ~67 KB    |
+| **gates**| Gates / garage / shutter / blind / sensor protocols only      | 753,412 B     | ~124 KB   |
+| **auto** | Automotive (car key / RKE / rolling-code) protocols only      | 812,812 B     | ~66 KB    |
 
 Shared base protocols (RAW, BinRAW, Princeton, KeeLoq) are in both. Apps and
 UI are identical in both; only the decoder registry differs.
@@ -24,21 +24,36 @@ UI are identical in both; only the decoder registry differs.
 | `valkyrie-v2.1-auto.tgz`   | Full self-update bundle (auto)      | Same as the gates `.tgz`. |
 | `valkyrie-v2.1-auto.dfu`   | Firmware-only Core1 image (auto)    | Same as the gates `.dfu`. |
 
-The `.tgz` is the one to use for a normal update — it carries firmware +
-resources and installs through qFlipper in one step. The `.dfu` is the
-firmware-only fallback for a DFU/web flow (does not touch SD resources).
+> **Install the `.tgz`, not the `.dfu`, for a normal update.** The `.tgz`
+> carries the firmware **and the SD resources** — including every Sub-GHz
+> plugin (`apps_data/subghz/plugins/*.fal`) and the external apps. The `.dfu`
+> is the Core1 firmware image **only**: it does **not** write any plugins to
+> the SD card. If you flash the `.dfu` by itself, protocols whose encoder/
+> decoder plugin is missing fail at runtime with errors like **"PSA encoder
+> plugin missing / old — update SD resources"** or *"Error in protocol
+> parameters description"*. Flashing the matching `.tgz` (which includes
+> `enc_psa.fal` and the full plugin set) fixes that. Use the `.dfu` only for a
+> pure DFU/web recovery flow, and follow it with the `.tgz` to restore
+> resources.
+
+The `.tgz` installs through qFlipper → **Install from file** in one step.
+Set **Settings → System → Sleep Method → Legacy** before a full firmware
+install, or the Flipper can crash mid-flash.
 
 ## Build provenance
 
-- Built from the current working tree (automotive + gate TX encoders, plus the
-  Fiat V1 "Chameleon Ultra Key" scene — receive a Hitag2 key from the companion
-  app over BLE and auto-apply it to the fob with no key entry),
-  `VALKYRIE_VARIANT=gates` / `=auto`, `COMPACT=1 DEBUG=0`, in WSL on native ext4.
-- This rebuild ships all 144 SubGHz TX encoder plugins (`enc_*.fal`) into
-  `apps_data/subghz/plugins/`. A prior incomplete build left ~25 car/gate
-  encoders out, so transmitting those protocols failed with
-  "Error in protocol parameters description"; both `.tgz` bundles now carry
-  every encoder.
+- Built from the current working tree, `VALKYRIE_VARIANT=gates` / `=auto`,
+  `COMPACT=1 DEBUG=0`, in WSL on native ext4.
+- **External CC1101 auto-detect (all RF apps):** every Sub-GHz app now uses the
+  external CC1101 module when one is connected and falls back to the Flipper's
+  internal radio when it is not. Converted apps include Clemsa MV12, Gate
+  de Bruijn, Car Breaker 19, MDC1200, Nissan Dashboard, Valkyrie TPMS, Sub-GHz
+  Spectrum, Sub-GHz Modulation Analyzer, the Pandora apps (ESP32 / ARM / PIC),
+  and the Predator Security Suite. (These are external `.fap` apps, so they
+  ship inside the `.tgz` resources, not the `.dfu`.)
+- Both `.tgz` bundles ship the full Sub-GHz plugin set in
+  `apps_data/subghz/plugins/` (incl. `enc_psa.fal`), packed into
+  `resources.ths`. Install the `.tgz` — the `.dfu` carries no plugins.
 - Version tag: `v2.1`.
 - Both images sit below the radio/SFSA boundary `0x080D7000`, so they flash and
   commit cleanly.
