@@ -43,6 +43,7 @@
 #include <toolbox/saved_struct.h>
 #include <toolbox/level_duration.h>
 #include <subghz/devices/cc1101_configs.h>
+#include "radio_device_loader.h"
 
 #define TAG "ClemsaMV12"
 
@@ -193,39 +194,57 @@ static bool clemsa_transmit(ClemsaApp* app) {
         return false;
     }
 
+    /* Auto-select the external CC1101 when it is plugged in, else the internal
+     * radio. Registry is init'd once in clemsa_mv12_app(). */
+    const SubGhzDevice* device =
+        radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!device) {
+        FURI_LOG_E(TAG, "no radio device");
+        return false;
+    }
+
     furi_hal_power_suppress_charge_enter();
 
-    furi_hal_subghz_reset();
-    furi_hal_subghz_idle();
-    /* Unleashed / newer official firmware dropped the FuriHalSubGhzPreset enum
-     * from the HAL; the register tables are exported instead. On older official
-     * builds this line is furi_hal_subghz_load_preset(FuriHalSubGhzPresetOok650Async).
-     * AM650 rather than AM270 because the 65 us chips need the wider filter. */
-    furi_hal_subghz_load_custom_preset(subghz_device_cc1101_preset_ook_650khz_async_regs);
-    furi_hal_subghz_set_frequency_and_path(app->st.frequency);
-    furi_hal_gpio_init(&gpio_cc1101_g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
-    furi_hal_gpio_write(&gpio_cc1101_g0, false);
+    subghz_devices_reset(device);
+    subghz_devices_idle(device);
+    /* AM650 rather than AM270 because the 65 us chips need the wider filter. */
+    subghz_devices_load_preset(
+        device,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(device, app->st.frequency);
+    const GpioPin* g0 = subghz_devices_get_data_gpio(device);
+    furi_hal_gpio_init(g0, GpioModeOutputPushPull, GpioPullNo, GpioSpeedLow);
+    furi_hal_gpio_write(g0, false);
 
-    /* Returns false when the region forbids TX here. Without this check the
-     * wait below would spin forever, and the input queue is not serviced during
-     * a transmit -- the app would hang with no way out. */
-    bool started = furi_hal_subghz_start_async_tx(clemsa_tx_yield, app);
+    /* set_tx returns false when the region forbids TX here. Without this check
+     * the wait below would spin forever, and the input queue is not serviced
+     * during a transmit -- the app would hang with no way out. */
+    bool started = subghz_devices_set_tx(device);
     if(started) {
-        /* One frame is ~128 ms; bound the wait generously in case the async TX
-         * stalls, so a radio fault degrades to a failed press, not a lockup. */
-        uint32_t timeout_ms = (uint32_t)app->st.reps * 200 + 1000;
-        uint32_t waited = 0;
-        while(!furi_hal_subghz_is_async_tx_complete() && waited < timeout_ms) {
-            furi_delay_ms(5);
-            waited += 5;
+        if(subghz_devices_start_async_tx(device, clemsa_tx_yield, app)) {
+            /* One frame is ~128 ms; bound the wait generously in case the async
+             * TX stalls, so a radio fault degrades to a failed press, not a
+             * lockup. */
+            uint32_t timeout_ms = (uint32_t)app->st.reps * 200 + 1000;
+            uint32_t waited = 0;
+            while(!subghz_devices_is_async_complete_tx(device) && waited < timeout_ms) {
+                furi_delay_ms(5);
+                waited += 5;
+            }
+            if(waited >= timeout_ms) FURI_LOG_E(TAG, "async tx timed out");
+            subghz_devices_stop_async_tx(device);
+        } else {
+            started = false;
+            FURI_LOG_E(TAG, "start_async_tx refused");
         }
-        if(waited >= timeout_ms) FURI_LOG_E(TAG, "async tx timed out");
-        furi_hal_subghz_stop_async_tx();
     } else {
         FURI_LOG_E(TAG, "tx not allowed at %lu Hz", (unsigned long)app->st.frequency);
     }
 
-    furi_hal_subghz_sleep();
+    subghz_devices_idle(device);
+    subghz_devices_sleep(device);
+    radio_device_loader_end(device);
     furi_hal_power_suppress_charge_exit();
     return started;
 }
@@ -545,6 +564,8 @@ int32_t clemsa_mv12_app(void* p) {
 
     clemsa_settings_load(app);
 
+    subghz_devices_init();
+
     app->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->input_queue = furi_message_queue_alloc(8, sizeof(InputEvent));
     app->notifications = furi_record_open(RECORD_NOTIFICATION);
@@ -594,6 +615,8 @@ int32_t clemsa_mv12_app(void* p) {
     furi_record_close(RECORD_NOTIFICATION);
     furi_message_queue_free(app->input_queue);
     furi_mutex_free(app->mutex);
+
+    subghz_devices_deinit();
     free(app);
 
     return 0;
