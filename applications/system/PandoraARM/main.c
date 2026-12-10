@@ -39,6 +39,7 @@ static inline void pandora_log_sink(const char* tag, const char* fmt, ...) {
 #define FURI_LOG_T(...) do { if(0) pandora_log_sink(__VA_ARGS__); } while(0)
 #endif
 #include <furi_hal_subghz.h>
+#include "radio_device_loader.h"
 #include <gui/gui.h>
 #include <gui/view_dispatcher.h>
 #include <gui/modules/submenu.h>
@@ -433,6 +434,7 @@ typedef struct {
 
     bool radio_on;
     uint32_t frequency;
+    const SubGhzDevice* radio; /* selected radio (external if present) */
 
     /* --- CC1101 RF bridge (adapted from PandoraPIC) --- */
     RfMode rf_mode; /* OFF / TX / RX */
@@ -1412,10 +1414,18 @@ static const uint8_t PRESET_OOK650[] = {
 
 static void radio_init(AppState* app) {
     app->frequency = 433920000;
-    furi_hal_subghz_reset();
-    furi_hal_subghz_load_custom_preset(PRESET_OOK650);
-    furi_hal_subghz_set_frequency_and_path(app->frequency);
-    furi_hal_subghz_idle();
+    /* Auto-select external CC1101 when present, else internal. */
+    if(!app->radio) {
+        app->radio = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    }
+    if(!app->radio) {
+        FURI_LOG_E(TAG, "no radio device");
+        return;
+    }
+    subghz_devices_reset(app->radio);
+    subghz_devices_load_preset(app->radio, FuriHalSubGhzPresetCustom, (uint8_t*)PRESET_OOK650);
+    subghz_devices_set_frequency(app->radio, app->frequency);
+    subghz_devices_idle(app->radio);
     app->radio_on = true;
     app->rf_mode = RfModeOff;
     FURI_LOG_I(TAG, "CC1101 init OOK650 @%lu Hz", (unsigned long)app->frequency);
@@ -1426,12 +1436,16 @@ static void rx_bridge_stop(AppState* app);
 static void radio_deinit(AppState* app) {
     if(!app->radio_on) return;
     if(app->tx_active) {
-        furi_hal_subghz_stop_async_tx();
+        subghz_devices_stop_async_tx(app->radio);
         app->tx_active = false;
     }
     if(app->rx_running) rx_bridge_stop(app);
-    furi_hal_subghz_idle();
-    furi_hal_subghz_sleep();
+    subghz_devices_idle(app->radio);
+    subghz_devices_sleep(app->radio);
+    if(app->radio) {
+        radio_device_loader_end(app->radio);
+        app->radio = NULL;
+    }
     app->radio_on = false;
     FURI_LOG_I(TAG, "CC1101 sleep");
 }
@@ -1494,9 +1508,9 @@ static LevelDuration radio_tx_callback(void* context) {
 static void tx_bridge_flush(AppState* app) {
     if(app->rf_mode != RfModeTx || !app->radio_on) return;
     if(app->tx_active) {
-        if(furi_hal_subghz_is_async_tx_complete()) {
-            furi_hal_subghz_stop_async_tx();
-            furi_hal_subghz_idle();
+        if(subghz_devices_is_async_complete_tx(app->radio)) {
+            subghz_devices_stop_async_tx(app->radio);
+            subghz_devices_idle(app->radio);
             app->tx_active = false;
             app->tx_frames++;
             FURI_LOG_I(TAG, "TX frame #%lu sent", (unsigned long)app->tx_frames);
@@ -1528,7 +1542,8 @@ static void tx_bridge_flush(AppState* app) {
         }
         FURI_LOG_D(TAG, "TX frame[0..7]: %s", line);
     }
-    if(furi_hal_subghz_start_async_tx(radio_tx_callback, app)) {
+    if(subghz_devices_set_tx(app->radio) &&
+       subghz_devices_start_async_tx(app->radio, radio_tx_callback, app)) {
         app->tx_active = true;
     } else {
         FURI_LOG_E(TAG, "start_async_tx failed");
@@ -1647,13 +1662,13 @@ static void rx_bridge_start(AppState* app) {
         return;
     }
     if(app->tx_active) {
-        furi_hal_subghz_stop_async_tx();
+        subghz_devices_stop_async_tx(app->radio);
         app->tx_active = false;
     }
-    furi_hal_subghz_idle();
+    subghz_devices_idle(app->radio);
     furi_message_queue_reset(app->rx_queue);
     rx_prime(app, 1 /* default decoder mode */, false);
-    furi_hal_subghz_start_async_rx(radio_rx_callback, app);
+    subghz_devices_start_async_rx(app->radio, radio_rx_callback, app);
     app->rx_running = true;
     FURI_LOG_I(TAG, "RX bridge ON (injects into ISR 0x%06lX, DATA pin B%u.%u)",
                (unsigned long)app->prof->demod_isr, app->prof->data_port,
@@ -1662,8 +1677,8 @@ static void rx_bridge_start(AppState* app) {
 
 static void rx_bridge_stop(AppState* app) {
     if(!app->rx_running) return;
-    furi_hal_subghz_stop_async_rx();
-    furi_hal_subghz_idle();
+    subghz_devices_stop_async_rx(app->radio);
+    subghz_devices_idle(app->radio);
     app->rx_running = false;
     app->rx_primed = false;
     FURI_LOG_I(TAG, "RX bridge OFF (%lu edges injected, %lu frames)",
@@ -1717,7 +1732,7 @@ static void rf_cycle_mode(AppState* app) {
     case RfModeTx:
         app->tx_capturing = false;
         if(app->tx_active) {
-            furi_hal_subghz_stop_async_tx();
+            subghz_devices_stop_async_tx(app->radio);
             app->tx_active = false;
         }
         app->rf_mode = RfModeRx;
@@ -2339,6 +2354,8 @@ int32_t pandora_arm_app(void* p) {
     if(!app) return -1;
     memset(app, 0, sizeof(AppState));
 
+    subghz_devices_init();
+
     Storage* storage = (Storage*)furi_record_open(RECORD_STORAGE);
     app->storage = storage;
     DialogsApp* dialogs = (DialogsApp*)furi_record_open(RECORD_DIALOGS);
@@ -2491,6 +2508,8 @@ int32_t pandora_arm_app(void* p) {
     furi_record_close(RECORD_GUI);
     furi_record_close(RECORD_DIALOGS);
     furi_record_close(RECORD_STORAGE);
+    radio_deinit(app); /* idempotent: releases the radio if still held */
+    subghz_devices_deinit();
     free(app);
     return 0;
 }
