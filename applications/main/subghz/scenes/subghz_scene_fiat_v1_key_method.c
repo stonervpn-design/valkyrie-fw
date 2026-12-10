@@ -10,6 +10,7 @@ enum SubmenuIndex {
     SubmenuIndexHitag2Hell,
     SubmenuIndexRecover,
     SubmenuIndexRecoverBt,
+    SubmenuIndexFromCu,
     SubmenuIndexManual,
     SubmenuIndexSendRaw,
 };
@@ -56,6 +57,12 @@ void subghz_scene_fiat_v1_key_method_on_enter(void* context) {
         subghz);
     submenu_add_item(
         subghz->submenu,
+        "Chameleon Ultra Key",
+        SubmenuIndexFromCu,
+        subghz_scene_fiat_v1_key_method_submenu_callback,
+        subghz);
+    submenu_add_item(
+        subghz->submenu,
         "Enter Key Manually",
         SubmenuIndexManual,
         subghz_scene_fiat_v1_key_method_submenu_callback,
@@ -83,6 +90,11 @@ bool subghz_scene_fiat_v1_key_method_on_event(void* context, SceneManagerEvent e
             scene_manager_set_scene_state(
                 subghz->scene_manager, SubGhzSceneFiatV1KeyMethod, SubmenuIndexRecoverBt);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneFiatV1RecoverBt);
+            return true;
+        } else if(event.event == SubmenuIndexFromCu) {
+            scene_manager_set_scene_state(
+                subghz->scene_manager, SubGhzSceneFiatV1KeyMethod, SubmenuIndexFromCu);
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneFiatV1FromCu);
             return true;
         } else if(event.event == SubmenuIndexManual) {
             scene_manager_set_scene_state(
