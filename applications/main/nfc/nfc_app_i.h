@@ -246,6 +246,9 @@ struct NfcApp {
     uint16_t chameleon_scratch_len;
     bool chameleon_read_hf; // last read: true=HF 14443-A, false=LF EM410x
     uint16_t chameleon_hf_type; // HF carrier tag type for read->slot (MIFARE_1024 / NTAG_215)
+    uint8_t chameleon_hitag2_pages[32]; // last Hitag2 dump (8 pages)
+    uint8_t chameleon_fiat_key[6]; // derived Fiat V1 RKE key (brev48 of pm3 key)
+    bool chameleon_fiat_key_valid;
 };
 
 typedef enum {

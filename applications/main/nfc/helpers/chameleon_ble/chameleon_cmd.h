@@ -28,6 +28,12 @@
 #define CU_CMD_EM410X_SET_EMU_ID       5000 // req id[5] (active slot must be EM410x); ok=SUCCESS
 #define CU_CMD_EM410X_WRITE_TO_T55XX   3001 // req id[5]|new_key[4]|old_keys[4]xN; writes a T5577
 
+// --- Hitag2 (fork-only cmds; verified Task 8) ---
+#define CU_CMD_LF_HITAG2_READ         3034 // req pwd[4]; out 32B (8 pages); ok=LF_TAG_OK
+#define CU_CMD_LF_HITAG2_CRYPTO_READ  3045 // req key[6]; out 32B; ok=LF_TAG_OK
+#define CU_CMD_LF_HITAG2_CRACK        3047 // req {nR}{aR}[8]; out 32B; ok=LF_TAG_OK
+#define CU_STATUS_LF_TAG_NO_FOUND 0x41u    // read/crack fail (+ fail_stage/uid payload)
+
 #define CU_STATUS_HF_TAG_OK 0x00u
 #define CU_STATUS_LF_TAG_OK 0x40u
 

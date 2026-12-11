@@ -8,6 +8,7 @@ enum {
     ChameleonMenuIndexArm,
     ChameleonMenuIndexRead,
     ChameleonMenuIndexWrite,
+    ChameleonMenuIndexHitag2,
     ChameleonMenuIndexDisconnect,
 };
 
@@ -32,6 +33,8 @@ void nfc_scene_chameleon_menu_on_enter(void* context) {
     submenu_add_item(
         submenu, "Write Tag", ChameleonMenuIndexWrite, nfc_scene_chameleon_menu_submenu_cb, nfc);
     submenu_add_item(
+        submenu, "Hitag2 Fob Key", ChameleonMenuIndexHitag2, nfc_scene_chameleon_menu_submenu_cb, nfc);
+    submenu_add_item(
         submenu, "Disconnect", ChameleonMenuIndexDisconnect, nfc_scene_chameleon_menu_submenu_cb, nfc);
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewMenu);
 }
@@ -55,6 +58,9 @@ bool nfc_scene_chameleon_menu_on_event(void* context, SceneManagerEvent event) {
             consumed = true;
         } else if(event.event == ChameleonMenuIndexWrite) {
             scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonWrite);
+            consumed = true;
+        } else if(event.event == ChameleonMenuIndexHitag2) {
+            scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonHitag2);
             consumed = true;
         } else if(event.event == ChameleonMenuIndexDisconnect) {
             chameleon_ble_disconnect(nfc->chameleon);
