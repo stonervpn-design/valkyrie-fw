@@ -1,18 +1,36 @@
 #include "../nfc_app_i.h"
 #include "../helpers/chameleon_ble/chameleon_cmd.h"
 #include "../helpers/chameleon_ble/chameleon_keyconvert.h"
+#include <flipper_format/flipper_format.h>
+#include <storage/storage.h>
 
-// Password-mode Hitag2 read of a Fiat-class fob on the CU antenna, then derive
-// the Fiat V1 RKE key (pm3 key -> brev48). Crack / crypto-read / nonce-capture
-// paths are deferred to fast-follow; the companion APK carries the full suite.
+// Fiat V1 record field layout. Mirrors lib/subghz/protocols/fiat_v1.c
+// fiat_v1_fob_record_write() (the Sub-GHz side's shared helper); duplicated here
+// as plain strings because the NFC FAP is a separate binary across the SDK ABI
+// and cannot link that firmware symbol. Keep the two in sync.
+#define CU_FIAT_PRESET   "FuriHalSubGhzPresetOok650Async"
+#define CU_FIAT_FREQ     433920000UL
+#define CU_FIAT_BIT      102U
+
+// Password-mode Hitag2 read of a Fiat-class fob on the CU antenna, derive the
+// Fiat V1 RKE key (pm3 key -> brev48) on-device (no phone), and save a ready-to-
+// emulate Fiat V1 .sub via the shared fiat_v1_fob_record_write() helper. Crack /
+// crypto-read / nonce-capture paths are deferred to fast-follow (APK full suite).
 typedef enum {
     ChameleonHitagEventRead = 0x2300, // byte-input OK -> show popup
     ChameleonHitagEventDo = 0x2301, // do the blocking read + derive
+    // GuiButtonType* (small ints) arrive here too for the "Save .sub" button.
 } ChameleonHitagEvent;
 
 static void nfc_scene_chameleon_hitag2_input_cb(void* context) {
     NfcApp* nfc = context;
     view_dispatcher_send_custom_event(nfc->view_dispatcher, ChameleonHitagEventRead);
+}
+
+static void
+    nfc_scene_chameleon_hitag2_widget_cb(GuiButtonType result, InputType type, void* context) {
+    NfcApp* nfc = context;
+    if(type == InputTypeShort) view_dispatcher_send_custom_event(nfc->view_dispatcher, result);
 }
 
 void nfc_scene_chameleon_hitag2_on_enter(void* context) {
@@ -24,6 +42,14 @@ void nfc_scene_chameleon_hitag2_on_enter(void* context) {
     byte_input_set_result_callback(
         bi, nfc_scene_chameleon_hitag2_input_cb, NULL, nfc, nfc->byte_input_store, 4);
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewByteInput);
+}
+
+static void cu_popup(NfcApp* nfc, const char* header, const char* text) {
+    Popup* popup = nfc->popup;
+    popup_reset(popup);
+    popup_set_header(popup, header, 64, 22, AlignCenter, AlignCenter);
+    popup_set_text(popup, text, 64, 42, AlignCenter, AlignCenter);
+    view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewPopup);
 }
 
 static void nfc_scene_chameleon_hitag2_do_read(NfcApp* nfc) {
@@ -40,9 +66,6 @@ static void nfc_scene_chameleon_hitag2_do_read(NfcApp* nfc) {
         &rl,
         4000);
 
-    FuriString* s = nfc->text_box_store;
-    furi_string_reset(s);
-
     if(got && st == CU_STATUS_LF_TAG_OK && rl >= 32) {
         memcpy(nfc->chameleon_hitag2_pages, resp, 32);
         uint8_t key6[6], fiat[6];
@@ -51,34 +74,80 @@ static void nfc_scene_chameleon_hitag2_do_read(NfcApp* nfc) {
         memcpy(nfc->chameleon_fiat_key, fiat, 6);
         nfc->chameleon_fiat_key_valid = true;
 
-        furi_string_cat_printf(
-            s, "UID %02X%02X%02X%02X\n", resp[0], resp[1], resp[2], resp[3]);
-        furi_string_cat_printf(
-            s,
-            "pm3 key\n%02X%02X%02X%02X%02X%02X\n",
-            key6[0], key6[1], key6[2], key6[3], key6[4], key6[5]);
+        FuriString* s = nfc->text_box_store;
+        furi_string_reset(s);
         furi_string_cat_printf(
             s,
-            "Fiat key\n%02X%02X%02X%02X%02X%02X\n",
+            "UID %02X%02X%02X%02X\n"
+            "Fiat key %02X%02X%02X%02X%02X%02X\n"
+            "UNVERIFIED until car test",
+            resp[0], resp[1], resp[2], resp[3],
             fiat[0], fiat[1], fiat[2], fiat[3], fiat[4], fiat[5]);
-        furi_string_cat_printf(s, "\nUNVERIFIED until\ntested on the car.");
-    } else if(got && st == CU_STATUS_LF_TAG_NO_FOUND && rl >= 6) {
-        const char* why = (resp[0] == 1) ? "no START_AUTH" :
-                          (resp[0] == 2) ? "password rejected" :
-                          (resp[0] == 3) ? "page read" :
-                                           "?";
-        furi_string_cat_printf(s, "No read\nstage %u (%s)\n", resp[0], why);
-        furi_string_cat_printf(
-            s, "UID %02X%02X%02X%02X\n", resp[2], resp[3], resp[4], resp[5]);
-        furi_string_cat_printf(s, "\nWrong password, or\nnot a Hitag2 fob.");
-    } else {
-        furi_string_cat_printf(s, "No response from CU.\nStatus %04X", st);
-    }
 
-    text_box_reset(nfc->text_box);
-    text_box_set_font(nfc->text_box, TextBoxFontText);
-    text_box_set_text(nfc->text_box, furi_string_get_cstr(s));
-    view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewTextBox);
+        widget_reset(nfc->widget);
+        widget_add_text_box_element(
+            nfc->widget, 0, 0, 128, 40, AlignCenter, AlignTop, furi_string_get_cstr(s), true);
+        widget_add_button_element(
+            nfc->widget,
+            GuiButtonTypeCenter,
+            "Save .sub",
+            nfc_scene_chameleon_hitag2_widget_cb,
+            nfc);
+        view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewWidget);
+    } else if(got && st == CU_STATUS_LF_TAG_NO_FOUND && rl >= 6) {
+        cu_popup(nfc, "No read", "Wrong password or\nnot a Hitag2 fob");
+    } else {
+        cu_popup(nfc, "No response", "Check CU connection");
+    }
+}
+
+static void nfc_scene_chameleon_hitag2_save(NfcApp* nfc) {
+    uint8_t* p = nfc->chameleon_hitag2_pages;
+    uint32_t uid = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+
+    FuriString* path = furi_string_alloc();
+    furi_string_printf(path, "/ext/subghz/CU_Fiat_%08lX.sub", (unsigned long)uid);
+
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_remove(storage, furi_string_get_cstr(path)); // fresh file, no stale tail
+    FlipperFormat* fff = flipper_format_file_alloc(storage);
+    bool ok = flipper_format_file_open_always(fff, furi_string_get_cstr(path));
+    if(ok) {
+        // Fresh, transmittable Fiat V1 record; encoder recomputes Hop/Raw from
+        // key+epoch so Cnt/epoch start at 0. Button defaults to 0x1 (lock).
+        const uint8_t* key = nfc->chameleon_fiat_key;
+        flipper_format_write_header_cstr(fff, "Flipper SubGhz Key File", 1);
+        uint32_t v32 = CU_FIAT_FREQ;
+        flipper_format_write_uint32(fff, "Frequency", &v32, 1);
+        flipper_format_write_string_cstr(fff, "Preset", CU_FIAT_PRESET);
+        flipper_format_write_string_cstr(fff, "Protocol", "Fiat V1");
+        v32 = CU_FIAT_BIT;
+        flipper_format_write_uint32(fff, "Bit", &v32, 1);
+        uint8_t keygen[8] = {
+            (uint8_t)(uid >> 24), (uint8_t)(uid >> 16), (uint8_t)(uid >> 8), (uint8_t)uid, 0, 0, 0, 0};
+        flipper_format_write_hex(fff, "Key", keygen, 8);
+        v32 = uid;
+        flipper_format_write_uint32(fff, "Serial", &v32, 1);
+        v32 = 0x1;
+        flipper_format_write_uint32(fff, "Btn", &v32, 1);
+        v32 = 0;
+        flipper_format_write_uint32(fff, "Cnt", &v32, 1);
+        flipper_format_write_hex(fff, "Hitag2 Key", key, 6);
+        v32 = 0;
+        flipper_format_write_uint32(fff, "Hitag2 Epoch", &v32, 1);
+    }
+    flipper_format_free(fff);
+    furi_record_close(RECORD_STORAGE);
+
+    if(ok) {
+        FuriString* msg = furi_string_alloc();
+        furi_string_printf(msg, "CU_Fiat_%08lX.sub\nin Sub-GHz > Saved", (unsigned long)uid);
+        cu_popup(nfc, "Saved", furi_string_get_cstr(msg));
+        furi_string_free(msg);
+    } else {
+        cu_popup(nfc, "Save failed", "SD card?");
+    }
+    furi_string_free(path);
 }
 
 bool nfc_scene_chameleon_hitag2_on_event(void* context, SceneManagerEvent event) {
@@ -87,15 +156,14 @@ bool nfc_scene_chameleon_hitag2_on_event(void* context, SceneManagerEvent event)
 
     if(event.type == SceneManagerEventTypeCustom) {
         if(event.event == ChameleonHitagEventRead) {
-            Popup* popup = nfc->popup;
-            popup_reset(popup);
-            popup_set_header(popup, "Hitag2", 64, 24, AlignCenter, AlignCenter);
-            popup_set_text(popup, "Reading fob...", 64, 40, AlignCenter, AlignCenter);
-            view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewPopup);
+            cu_popup(nfc, "Hitag2", "Reading fob...");
             view_dispatcher_send_custom_event(nfc->view_dispatcher, ChameleonHitagEventDo);
             consumed = true;
         } else if(event.event == ChameleonHitagEventDo) {
             nfc_scene_chameleon_hitag2_do_read(nfc);
+            consumed = true;
+        } else if(event.event == GuiButtonTypeCenter && nfc->chameleon_fiat_key_valid) {
+            nfc_scene_chameleon_hitag2_save(nfc);
             consumed = true;
         }
     }
@@ -106,6 +174,6 @@ void nfc_scene_chameleon_hitag2_on_exit(void* context) {
     NfcApp* nfc = context;
     byte_input_set_result_callback(nfc->byte_input, NULL, NULL, NULL, NULL, 0);
     byte_input_set_header_text(nfc->byte_input, "");
-    text_box_reset(nfc->text_box);
+    widget_reset(nfc->widget);
     popup_reset(nfc->popup);
 }

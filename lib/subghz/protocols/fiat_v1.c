@@ -12,6 +12,8 @@
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <string.h>
 #include <lib/subghz/blocks/bitbuf.h>
+#include <flipper_format/flipper_format_i.h>
+#include <lib/toolbox/stream/stream.h>
 
 #define TAG "FiatProtocolV1"
 
@@ -951,4 +953,36 @@ bool subghz_protocol_fiat_v1_verify_key(
 
 const uint8_t (*subghz_protocol_fiat_v1_get_known_keys(void))[6] {
     return fiat_v1_known_keys;
+}
+
+void fiat_v1_fob_record_write(
+    FlipperFormat* fff,
+    uint32_t uid,
+    uint8_t button,
+    const uint8_t key[6]) {
+    // Write a fresh, transmittable Fiat V1 record from a Hitag2-recovered key.
+    // The encoder recomputes Hop/Raw from the key+epoch, so Cnt/epoch start at 0.
+    // Shared by the Sub-GHz "Fiat V1 from CU" scene and the NFC Chameleon
+    // Hitag2 path (which recovers the key on-device, no phone).
+    Stream* s = flipper_format_get_raw_stream(fff);
+    stream_clean(s);
+    flipper_format_write_header_cstr(fff, "Flipper SubGhz Key File", 1);
+    uint32_t v32 = 433920000UL;
+    flipper_format_write_uint32(fff, "Frequency", &v32, 1);
+    flipper_format_write_string_cstr(fff, "Preset", "FuriHalSubGhzPresetOok650Async");
+    flipper_format_write_string_cstr(fff, "Protocol", FIAT_V1_PROTOCOL_NAME);
+    v32 = 102U;
+    flipper_format_write_uint32(fff, "Bit", &v32, 1);
+    uint8_t keygen[8] = {
+        (uint8_t)(uid >> 24), (uint8_t)(uid >> 16), (uint8_t)(uid >> 8), (uint8_t)uid, 0, 0, 0, 0};
+    flipper_format_write_hex(fff, "Key", keygen, 8);
+    v32 = uid;
+    flipper_format_write_uint32(fff, "Serial", &v32, 1);
+    v32 = button;
+    flipper_format_write_uint32(fff, "Btn", &v32, 1);
+    v32 = 0;
+    flipper_format_write_uint32(fff, "Cnt", &v32, 1);
+    flipper_format_write_hex(fff, FIAT_V1_HITAG2_KEY_FIELD, key, 6);
+    v32 = 0;
+    flipper_format_write_uint32(fff, FIAT_V1_HITAG2_EPOCH_FIELD, &v32, 1);
 }
