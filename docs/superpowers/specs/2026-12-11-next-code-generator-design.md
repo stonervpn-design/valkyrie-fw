@@ -61,38 +61,50 @@ place to get the key/learning-scheme mapping subtly wrong; (2) grounding showed
 it largely duplicates behaviour that **already exists** — the KeeLoq and
 Security+ v2 encoders already advance the counter on transmit.
 
-**Approach B — ride the existing global counter-override lever (CHOSEN).**
-Grounding established two facts in the live tree:
-- Decode **publishes** the captured counter and its bit-length into a global:
-  `subghz_block_generic_global_publish_cnt(cnt, length_bit)` →
-  `subghz_block_generic_global.{current_cnt, cnt_length_bit, cnt_is_available}`
-  (`lib/subghz/blocks/generic.c`). It is published only when a counter was
-  actually recovered — i.e. only for a keyed rolling decode.
-- Both the KeeLoq encoder (`lib/subghz/protocols/keeloq.c:242-320`) and the
-  Security+ v2 encoder (`lib/subghz/protocols/secplus_v2.c:214-236`) consult a
-  one-shot override before auto-rolling:
-  `subghz_block_generic_global_counter_override_set(cnt)` /
-  `..._get(&cnt)` (`generic.c:9-28`). When set, the encoder emits **exactly**
-  that counter (masked to `cnt_length_bit`) and skips its auto-increment; the
-  flag self-clears after one encode.
+**Approach B — the global counter-override lever (CHOSEN).**
+The lever is real: both the KeeLoq external encoder
+(`applications/main/subghz/protocols_ext/enc_keeloq.c`, via
+`lib/subghz/protocols/keeloq.c`) and the in-tree Security+ v2 encoder
+(`lib/subghz/protocols/secplus_v2.c:214-236`) consult a one-shot override
+before auto-rolling the counter:
+`subghz_block_generic_global_counter_override_set(cnt)` / `..._get(&cnt)`
+(`generic.c:9-28`). On the **normal (non-raw) transmit** the KeeLoq plugin runs
+with `counter_up == true` (`enc_keeloq.c:546`) and, seeing `cnt_need_override`,
+forces `bypass` and consumes the override (`enc_keeloq.c:230, 513-515`); so the
+encoder emits **exactly** that counter (masked to `cnt_length_bit`) and skips
+its own increment. The flag self-clears after one encode.
 
-So "next code" needs no GenInfo mapping and no encoder changes. A new action:
-1. On first use for a given captured signal, reads the published
-   `current_cnt` as the anchor and sets the working counter to anchor+1.
-2. Calls `subghz_block_generic_global_counter_override_set(working_cnt)` with
-   the published `cnt_length_bit`.
-3. Runs the **existing** transmit of the decoded signal (the same history-fff →
-   txrx-fff → `SubGhzSceneTransmitter` path the current "Send" uses).
-4. On the next activation, advances working_cnt by 1 and repeats from step 2.
+**Correction found during implementation (recorded for honesty):** the initial
+sketch of this approach assumed decode *already* publishes the captured counter
+to `subghz_block_generic_global`. That is FALSE for the KeeLoq family and
+Security+ v2 — their captured counter is **encrypted inside the fff `Key` hop**
+and is only recovered inside the decoder; only a few protocols (renault_v1 etc.)
+publish. So this approach requires a **small display-path publish in each target
+decoder** (the renault_v1 pattern): KeeLoq `get_string` and Security+ v2
+`deserialize` call `subghz_block_generic_global_publish_cnt(cnt, width)` when the
+counter is recovered. This is two shared-fw decoder edits (publish only; no
+decode/encode behaviour change), archived per the core-firmware-change rule. The
+approach is therefore **per-protocol** (publish width + a per-family step rule),
+not the fully protocol-agnostic lever first imagined.
 
-This is protocol-agnostic: it works for every protocol that (a) publishes a
-counter on decode and (b) honours the override — which today is the whole
-KeeLoq family and Security+ v2. Encoders are untouched; the only new code is the
-action + the small persisted-counter state + the gating that hides the action
-when no counter was published.
+A new scene action:
+1. Resets the published-counter flag per signal, then reads the freshly
+   published `current_cnt` as the anchor and advances a persisted working step.
+2. Computes the exact next counter with one shared, host-tested pure function
+   `subghz_next_code_step(anchor, step, width)` (`helpers/subghz_next_code.h`):
+   KeeLoq (width 16) = modular wrap; Security+ v2 (width 28) = the windowed
+   counter `[0x0E500000, 0x0FFFFFFE]` wrapping to the floor (mirrors
+   `secplus_v2.c:228-236`).
+3. Sets `subghz_block_generic_global_counter_override_set(next)` and runs the
+   **existing** decoded-signal transmit (history-fff → txrx-fff →
+   `SubGhzSceneTransmitter`). The encoder consumes the override.
+4. Each further activation advances one more step (N+1, N+2 …).
 
-**Chosen: Approach B.** Less code, no new crypto, reuses proven encoders, and
-auto-covers "no key" (nothing published → action hidden) without special cases.
+**Chosen: Approach B.** No new crypto and no encoder changes; reuses the proven
+encoders via the override they already honour. Two tiny decoder-publish edits
+are the cost. Graceful "no key" fallback is automatic: when nothing is published
+(fixed-code, or keystore miss), the action is not offered and plain Send/replay
+remains.
 
 ## Scope (v1) and the Security+ split
 
