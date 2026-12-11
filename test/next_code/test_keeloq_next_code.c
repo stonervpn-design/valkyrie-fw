@@ -21,6 +21,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* Shared, pure next-code stepping logic — the exact function the scene uses. */
+#include "../../applications/main/subghz/helpers/subghz_next_code.h"
+
 #define KEELOQ_NLF 0x3A5C742E
 #define bit(x, n) (((x) >> (n)) & 1)
 #define g5(x, a, b, c, d, e) \
@@ -99,33 +102,34 @@ int main(void) {
     }
 
     /*
-     * Override-mask proof (feature mechanism + Security+ v2 width).
-     * Verbatim from lib/subghz/blocks/generic.c:20-22 — the one-shot counter
-     * override masks new_cnt to cnt_length_bit. Covers KeeLoq (16-bit) and
-     * Security+ v2 (28-bit) widths, their wrap, and the zero-length guard that
-     * the GUI gating must treat as "no counter". run.sh guards the expression
-     * against generic.c so this cannot drift.
+     * Shared next-code stepping proof — the exact subghz_next_code_step() the
+     * scene calls. KeeLoq 16-bit modular wrap; Security+ v2 28-bit window
+     * [0x0E500000,0x0FFFFFFE] wrapping to the 0x0E500000 floor; zero-length
+     * guard (collapses to 0 -> gating must exclude it).
      */
-#define OVERRIDE_MASK(new_cnt, cnt_len) \
-    ((uint32_t)(new_cnt) & ((cnt_len) ? (0xFFFFFFFFUL >> (32 - (cnt_len))) : 0UL))
     {
-        /* KeeLoq 16-bit: step within field, and 0xFFFF+1 wraps to 0. */
-        CHECK(OVERRIDE_MASK(0x1A2Bu + 1u, 16) == 0x1A2Cu, "mask16 step");
-        CHECK(OVERRIDE_MASK(0xFFFFu + 1u, 16) == 0x0000u, "mask16 wrap");
-        /* Security+ v2 28-bit: step within field, 0x0FFFFFFF+1 wraps to 0. */
-        CHECK(OVERRIDE_MASK(0x0E500000u + 1u, 28) == 0x0E500001u, "mask28 step");
-        CHECK(OVERRIDE_MASK(0x0FFFFFFFu + 1u, 28) == 0x00000000u, "mask28 wrap");
-        CHECK(OVERRIDE_MASK(0x1234ABCDu, 28) == (0x1234ABCDu & 0x0FFFFFFFu), "mask28 width");
-        /* Zero-length counter -> mask 0 -> would collapse to 0: gating must
-         * exclude it (proves the Review-Focus guard is a real risk). */
-        CHECK(OVERRIDE_MASK(0x1A2Bu, 0) == 0u, "mask0 collapses");
+        /* KeeLoq 16-bit: +N within the field; 0xFFFF+1 wraps to 0. */
+        CHECK(subghz_next_code_step(0x1A2Bu, 1, 16) == 0x1A2Cu, "step16 +1");
+        CHECK(subghz_next_code_step(0x1A2Bu, 3, 16) == 0x1A2Eu, "step16 +3");
+        CHECK(subghz_next_code_step(0xFFFFu, 1, 16) == 0x0000u, "step16 wrap");
+
+        /* Security+ v2: +N inside the window; stepping off the top wraps to
+         * the 0x0E500000 floor, NOT to 0. */
+        CHECK(subghz_next_code_step(0x0E500000u, 1, 28) == 0x0E500001u, "step28 floor+1");
+        CHECK(subghz_next_code_step(0x0EABCDEFu, 3, 28) == 0x0EABCDF2u, "step28 mid+3");
+        CHECK(subghz_next_code_step(0x0FFFFFFEu, 1, 28) == 0x0E500000u, "step28 top wraps to floor");
+        CHECK(subghz_next_code_step(0x0FFFFFFEu, 2, 28) == 0x0E500001u, "step28 top+2 into window");
+        /* Anchor below the floor snaps into the window. */
+        CHECK(subghz_next_code_step(0x00000005u, 1, 28) == 0x0E500001u, "step28 below-floor snap");
+
+        /* Zero-length -> 0 (no counter): gating must treat as unavailable. */
+        CHECK(subghz_next_code_step(0x1A2Bu, 1, 0) == 0u, "step0 collapses");
     }
-#undef OVERRIDE_MASK
 
     if(fails == 0) {
         printf(
             "PASS: next-code round-trip (keeloq round-trip, N+1..N+3, button, wrap) "
-            "+ override-mask (16/28-bit, wrap, zero-length)\n");
+            "+ shared step (keeloq 16-bit wrap, secplus 28-bit window wrap, zero-length)\n");
         return 0;
     }
     printf("FAILED: %d check(s)\n", fails);
