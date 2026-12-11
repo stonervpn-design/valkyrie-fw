@@ -245,6 +245,7 @@ struct NfcApp {
     uint8_t chameleon_scratch[64]; // last scanned tag payload (read->slot / write)
     uint16_t chameleon_scratch_len;
     bool chameleon_read_hf; // last read: true=HF 14443-A, false=LF EM410x
+    uint16_t chameleon_hf_type; // HF carrier tag type for read->slot (MIFARE_1024 / NTAG_215)
 };
 
 typedef enum {

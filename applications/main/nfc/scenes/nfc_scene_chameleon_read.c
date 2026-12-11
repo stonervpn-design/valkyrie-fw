@@ -10,8 +10,9 @@ typedef enum {
 } ChameleonReadState;
 
 typedef enum {
-    ChameleonReadMenuLf = 0, // state 0 submenu index
+    ChameleonReadMenuLf = 0, // state 0 submenu indices
     ChameleonReadMenuHf = 1,
+    ChameleonReadMenuNtag = 2,
     ChameleonReadEventScan = 0x3000,
     ChameleonReadEventPush = 0x3001,
 } ChameleonReadEvent;
@@ -44,6 +45,8 @@ static void nfc_scene_chameleon_read_mode_menu(NfcApp* nfc) {
         submenu, "LF: EM410x", ChameleonReadMenuLf, nfc_scene_chameleon_read_cb, nfc);
     submenu_add_item(
         submenu, "HF: 14443-A UID", ChameleonReadMenuHf, nfc_scene_chameleon_read_cb, nfc);
+    submenu_add_item(
+        submenu, "HF: NTAG UID", ChameleonReadMenuNtag, nfc_scene_chameleon_read_cb, nfc);
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewMenu);
 }
 
@@ -112,7 +115,9 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
         uint8_t slot = nfc->chameleon_selected;
         bool ok;
         if(nfc->chameleon_read_hf) {
-            uint8_t tt[3] = {slot, (CU_TAG_TYPE_MIFARE_1024 >> 8) & 0xFF, CU_TAG_TYPE_MIFARE_1024 & 0xFF};
+            uint16_t hf_type = nfc->chameleon_hf_type ? nfc->chameleon_hf_type :
+                                                         CU_TAG_TYPE_MIFARE_1024;
+            uint8_t tt[3] = {slot, (hf_type >> 8) & 0xFF, hf_type & 0xFF};
             uint8_t en[3] = {slot, CU_TAG_SENSE_HF, 1};
             ok = cu_do(nfc, CU_CMD_SET_ACTIVE_SLOT, &slot, 1) &&
                  cu_do(nfc, CU_CMD_SET_SLOT_TAG_TYPE, tt, 3) &&
@@ -143,8 +148,12 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
     }
 
     if(state == ChameleonReadStatePickMode) {
-        if(event.event == ChameleonReadMenuLf || event.event == ChameleonReadMenuHf) {
-            nfc->chameleon_read_hf = (event.event == ChameleonReadMenuHf);
+        if(event.event == ChameleonReadMenuLf || event.event == ChameleonReadMenuHf ||
+           event.event == ChameleonReadMenuNtag) {
+            nfc->chameleon_read_hf = (event.event != ChameleonReadMenuLf);
+            nfc->chameleon_hf_type = (event.event == ChameleonReadMenuNtag) ?
+                                         CU_TAG_TYPE_NTAG_215 :
+                                         CU_TAG_TYPE_MIFARE_1024;
             cu_popup(nfc, "Reading", nfc->chameleon_read_hf ? "Scanning HF..." : "Scanning LF...");
             view_dispatcher_send_custom_event(nfc->view_dispatcher, ChameleonReadEventScan);
             consumed = true;

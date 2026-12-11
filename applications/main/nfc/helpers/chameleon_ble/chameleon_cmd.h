@@ -35,3 +35,4 @@
 
 #define CU_TAG_TYPE_EM410X      100
 #define CU_TAG_TYPE_MIFARE_1024 1001 // UID-level 14443-A carrier (fork read-replay uses this)
+#define CU_TAG_TYPE_NTAG_215    1101 // UID-level NTAG carrier
