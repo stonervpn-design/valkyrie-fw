@@ -10,9 +10,62 @@
 #include <toolbox/name_generator.h>
 #include <gui/modules/valkyrie_theme.h>
 
+#include "../helpers/subghz_next_code.h"
+
 #define TAG "SubGhzSceneReceiverInfo"
 
 static char subghz_scene_receiver_info_psa_popup_text[96];
+
+/* ---- Rolling-code "Next Code" state -------------------------------------- *
+ * Transmit exactly captured_counter + N (then N+1, N+2 ...), bypassing the used
+ * code. The counter is forced via the one-shot global counter override, which
+ * the KeeLoq external encoder honours on the normal (non-raw) Send path
+ * (counter_up == true) and the in-tree Security+ 2.0 encoder honours directly.
+ *
+ * State persists across the Transmit round-trip (next_scene(Transmitter) does
+ * NOT call this scene's on_exit), is re-anchored only when the decoded signal
+ * identity changes (list index + captured counter + width), and is cleared when
+ * this scene is popped back to the receiver list (on_exit). */
+static bool subghz_nc_active;
+static uint32_t subghz_nc_anchor_idx;
+static uint32_t subghz_nc_anchor_cnt;
+static uint8_t subghz_nc_len;
+static uint32_t subghz_nc_step;
+
+/* True iff a rolling counter was recovered for the current signal (keyed decode)
+ * with a non-zero field width. Width 0 would collapse the override to 0, so it
+ * is treated as "no counter" and the action is not offered. */
+static bool subghz_scene_receiver_info_next_code_available(void) {
+    return subghz_block_generic_global.cnt_is_available &&
+           subghz_block_generic_global.cnt_length_bit > 0;
+}
+
+/* The counter to transmit on this activation; advances the working step for the
+ * next one. Re-anchors to the current signal's published counter when identity
+ * changed. */
+static uint32_t subghz_scene_receiver_info_next_code_value(SubGhz* subghz) {
+    uint32_t idx = subghz->idx_menu_chosen;
+    uint32_t anchor = subghz_block_generic_global.current_cnt;
+    uint8_t len = subghz_block_generic_global.cnt_length_bit;
+    if(!subghz_nc_active || subghz_nc_anchor_idx != idx || subghz_nc_anchor_cnt != anchor ||
+       subghz_nc_len != len) {
+        subghz_nc_active = true;
+        subghz_nc_anchor_idx = idx;
+        subghz_nc_anchor_cnt = anchor;
+        subghz_nc_len = len;
+        subghz_nc_step = 0;
+    }
+    subghz_nc_step += 1;
+    return subghz_next_code_step(subghz_nc_anchor_cnt, subghz_nc_step, subghz_nc_len);
+}
+
+static void subghz_scene_receiver_info_next_code_reset(void) {
+    subghz_nc_active = false;
+    subghz_nc_anchor_idx = 0;
+    subghz_nc_anchor_cnt = 0;
+    subghz_nc_len = 0;
+    subghz_nc_step = 0;
+}
 
 static void subghz_scene_receiver_info_psa_popup_callback(void* context) {
     SubGhz* subghz = context;
@@ -51,6 +104,12 @@ void subghz_scene_receiver_info_callback(GuiButtonType result, InputType type, v
 
 static bool subghz_scene_receiver_info_update_parser(void* context) {
     SubGhz* subghz = context;
+
+    /* Next-code: clear any counter published by a previously-viewed signal so
+     * only the current signal's decode (deserialize / get_string) can re-mark a
+     * counter available. Without this, a fixed-code signal viewed after a
+     * rolling one would wrongly offer "Next Code". */
+    subghz_block_generic_global.cnt_is_available = false;
 
     if(subghz_txrx_load_decoder_by_name_protocol(
            subghz->txrx,
@@ -280,6 +339,14 @@ static bool subghz_scene_receiver_info_draw_bar(SubGhz* subghz) {
         have_primary = true;
         idx++;
     }
+    /* Next-code: offer "Next" when the signal is transmittable and a rolling
+     * counter was recovered (keyed decode). Keeps Send as the focused primary. */
+    if(info_transmittable && subghz_scene_receiver_info_next_code_available()) {
+        subghz_receiver_info_bar_add_button(
+            subghz->receiver_info_bar, "Next", false,
+            SubGhzCustomEventSceneReceiverInfoNextCode, 0);
+        idx++;
+    }
     if(is_serializable) {
         subghz_receiver_info_bar_add_button(
             subghz->receiver_info_bar,
@@ -449,6 +516,42 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
 
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneTransmitter);
             return true;
+        } else if(event.event == SubGhzCustomEventSceneReceiverInfoNextCode) {
+
+            if(!subghz_scene_receiver_info_update_parser(subghz)) {
+                return false;
+            }
+            /* Refresh the published counter for this signal. Security+ 2.0
+             * publishes in deserialize (run inside update_parser above); KeeLoq
+             * publishes in get_string, so force one here. */
+            {
+                FuriString* nc_tmp = furi_string_alloc();
+                subghz_protocol_decoder_base_get_string(
+                    subghz_txrx_get_decoder(subghz->txrx), nc_tmp);
+                furi_string_free(nc_tmp);
+            }
+            if(!subghz_scene_receiver_info_next_code_available()) {
+                return true;
+            }
+
+            /* Force the exact next counter via the one-shot override; the KeeLoq
+             * external encoder (normal, non-raw TX -> counter_up) and the
+             * Security+ 2.0 encoder both consume it on the transmit below. */
+            uint32_t nc_next = subghz_scene_receiver_info_next_code_value(subghz);
+            subghz_block_generic_global_counter_override_set(nc_next);
+
+            FlipperFormat* nc_history =
+                subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen);
+            FlipperFormat* nc_data = subghz_txrx_get_fff_data(subghz->txrx);
+            Stream* nc_src = flipper_format_get_raw_stream(nc_history);
+            Stream* nc_dst = flipper_format_get_raw_stream(nc_data);
+            stream_seek(nc_src, 0, StreamOffsetFromStart);
+            stream_clean(nc_dst);
+            stream_copy_full(nc_src, nc_dst);
+            stream_seek(nc_dst, 0, StreamOffsetFromStart);
+
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneTransmitter);
+            return true;
         } else if(event.event == SubGhzCustomEventSceneReceiverInfoSendRaw) {
 
             /* Decode-only protocol (encoder == NULL): the decoded fields cannot be
@@ -605,4 +708,7 @@ void subghz_scene_receiver_info_on_exit(void* context) {
     widget_reset(subghz->widget);
     popup_reset(subghz->popup);
     subghz_txrx_reset_dynamic_and_custom_btns(subghz->txrx);
+    /* End the next-code session when leaving the decoded-signal screen back to
+     * the receiver list (not called on the Transmit round-trip). */
+    subghz_scene_receiver_info_next_code_reset();
 }

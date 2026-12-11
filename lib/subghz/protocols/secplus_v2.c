@@ -478,6 +478,10 @@ SubGhzProtocolStatus
         for(uint8_t i = 0; i < sizeof(uint64_t); i++) {
             instance->secplus_packet_1 = instance->secplus_packet_1 << 8 | key_data[i];
         }
+        /* Next-code feature: publish the recovered 28-bit rolling counter so the
+         * decoded-signal screen can offer "Next Code" (Security+ 2.0). Reached
+         * only on a successful parse. */
+        subghz_block_generic_global_publish_cnt(instance->generic.cnt, 28);
     } while(false);
 
     return ret;
