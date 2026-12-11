@@ -26,6 +26,7 @@
 #define CU_CMD_EM410X_SCAN             3000 // resp tagtype[2 BE]|id[5]; ok=LF_TAG_OK
 #define CU_CMD_HF14A_SET_ANTI_COLL_DATA 4001 // req = HF14A_SCAN payload; ok=SUCCESS
 #define CU_CMD_EM410X_SET_EMU_ID       5000 // req id[5] (active slot must be EM410x); ok=SUCCESS
+#define CU_CMD_EM410X_WRITE_TO_T55XX   3001 // req id[5]|new_key[4]|old_keys[4]xN; writes a T5577
 
 #define CU_STATUS_HF_TAG_OK 0x00u
 #define CU_STATUS_LF_TAG_OK 0x40u
