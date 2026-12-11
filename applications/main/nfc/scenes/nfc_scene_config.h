@@ -82,3 +82,5 @@ ADD_SCENE(nfc, generate_info, GenerateInfo)
 
 ADD_SCENE(nfc, chameleon_scan, ChameleonScan)
 ADD_SCENE(nfc, chameleon_menu, ChameleonMenu)
+ADD_SCENE(nfc, chameleon_status, ChameleonStatus)
+ADD_SCENE(nfc, chameleon_slots, ChameleonSlots)

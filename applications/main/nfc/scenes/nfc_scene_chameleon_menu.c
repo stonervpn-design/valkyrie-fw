@@ -3,6 +3,8 @@
 // Placeholder hub. Task 3 adds Status/Slots; later tasks add Arm/Read/Write/
 // Hitag2. For now it proves the connected session and offers Disconnect.
 enum {
+    ChameleonMenuIndexStatus,
+    ChameleonMenuIndexSlots,
     ChameleonMenuIndexDisconnect,
 };
 
@@ -17,6 +19,10 @@ void nfc_scene_chameleon_menu_on_enter(void* context) {
     submenu_reset(submenu);
     submenu_set_header(submenu, "Chameleon Ultra");
     submenu_add_item(
+        submenu, "Status", ChameleonMenuIndexStatus, nfc_scene_chameleon_menu_submenu_cb, nfc);
+    submenu_add_item(
+        submenu, "Slots", ChameleonMenuIndexSlots, nfc_scene_chameleon_menu_submenu_cb, nfc);
+    submenu_add_item(
         submenu, "Disconnect", ChameleonMenuIndexDisconnect, nfc_scene_chameleon_menu_submenu_cb, nfc);
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewMenu);
 }
@@ -26,7 +32,13 @@ bool nfc_scene_chameleon_menu_on_event(void* context, SceneManagerEvent event) {
     bool consumed = false;
 
     if(event.type == SceneManagerEventTypeCustom) {
-        if(event.event == ChameleonMenuIndexDisconnect) {
+        if(event.event == ChameleonMenuIndexStatus) {
+            scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonStatus);
+            consumed = true;
+        } else if(event.event == ChameleonMenuIndexSlots) {
+            scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonSlots);
+            consumed = true;
+        } else if(event.event == ChameleonMenuIndexDisconnect) {
             chameleon_ble_disconnect(nfc->chameleon);
             scene_manager_search_and_switch_to_previous_scene(nfc->scene_manager, NfcSceneStart);
             consumed = true;
