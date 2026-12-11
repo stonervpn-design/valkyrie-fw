@@ -20,3 +20,18 @@
 #define CU_CMD_GET_DEVICE_MODEL       1033 // resp {u8 device_type}
 #define CU_CMD_GET_APP_VERSION        1000 // resp {u8 major, u8 minor}
 #define CU_CMD_GET_BLE_PAIRING_ENABLE 1036 // resp {u8 enabled}
+
+// --- read -> slot (verified Task 5) ---
+#define CU_CMD_HF14A_SCAN              2000 // resp uidlen|uid|atqa[2]|sak|atslen|ats; ok=HF_TAG_OK
+#define CU_CMD_EM410X_SCAN             3000 // resp tagtype[2 BE]|id[5]; ok=LF_TAG_OK
+#define CU_CMD_HF14A_SET_ANTI_COLL_DATA 4001 // req = HF14A_SCAN payload; ok=SUCCESS
+#define CU_CMD_EM410X_SET_EMU_ID       5000 // req id[5] (active slot must be EM410x); ok=SUCCESS
+
+#define CU_STATUS_HF_TAG_OK 0x00u
+#define CU_STATUS_LF_TAG_OK 0x40u
+
+#define CU_TAG_SENSE_LF 1
+#define CU_TAG_SENSE_HF 2
+
+#define CU_TAG_TYPE_EM410X      100
+#define CU_TAG_TYPE_MIFARE_1024 1001 // UID-level 14443-A carrier (fork read-replay uses this)

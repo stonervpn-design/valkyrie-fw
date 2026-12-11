@@ -242,6 +242,9 @@ struct NfcApp {
     uint8_t chameleon_device_count;
     uint8_t chameleon_selected;
     bool chameleon_adv_suspended;
+    uint8_t chameleon_scratch[64]; // last scanned tag payload (read->slot / write)
+    uint16_t chameleon_scratch_len;
+    bool chameleon_read_hf; // last read: true=HF 14443-A, false=LF EM410x
 };
 
 typedef enum {
