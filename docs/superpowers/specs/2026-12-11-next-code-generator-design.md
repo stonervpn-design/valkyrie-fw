@@ -106,30 +106,39 @@ are the cost. Graceful "no key" fallback is automatic: when nothing is published
 (fixed-code, or keystore miss), the action is not offered and plain Send/replay
 remains.
 
-## Scope (v1) and the Security+ split
+## Scope (v1) and the Security+ deferral
 
-**In v1:** every protocol whose decode publishes a counter and whose encoder
-honours the override. Verified targets to round-trip before shipping:
-
-- KeeLoq family: standard KeeLoq, BFT, Alutech AT-4N, Jarolift, Came Atomo,
-  Nice FloR-S, FAAC SLH, and the keystore-keyed KeeLoq manufacturers.
-- **Security+ 2.0** — counter-parameterised encoder; fits cleanly.
+**In v1 (shipped):** the KeeLoq family — standard KeeLoq, BFT, Alutech AT-4N,
+Jarolift, Came Atomo, Nice FloR-S, FAAC SLH, and the keystore-keyed KeeLoq
+manufacturers. Its counter is recovered in the decoder's `get_string`
+(published there), the external encoder honours the override on the normal TX,
+and the counter semantics are a clean 16-bit modular wrap.
 
 **Deferred to fast-follow (documented, not silently dropped):**
 
-- **Security+ 1.0.** Its generator (`subghz_txrx_gen_secplus_v1_protocol`) takes
-  no serial/counter and invents a random serial; v1.0's rolling value is not
-  exposed through the override lever the same way. A real "next code" for v1.0
-  needs its own mechanism (incrementing the rolling value embedded in the
-  captured key) and is out of this v1.
+- **Security+ 2.0** — originally in v1, deferred during implementation. Two
+  blockers found in review: (1) its decoder uses the shared
+  `subghz_protocol_decoder_common_get_string` (no publish hook) and its
+  `generic.cnt` is not visibly reconstructed on `deserialize` of a loaded
+  signal, so the captured counter cannot be confirmed available for a
+  history/replayed signal without deeper work; (2) its counter is the windowed
+  value `[0x0E500000, 0x0FFFFFFE]` wrapping to the floor. Shipping it unverified
+  would risk transmitting a wrong/desyncing code (an anti-goal). The pure step
+  function already implements the window and is host-tested, ready for this
+  follow-up once the decode-side counter recovery is confirmed.
+- **Security+ 1.0** — its generator (`subghz_txrx_gen_secplus_v1_protocol`)
+  takes no serial/counter and invents a random serial; v1.0's rolling value is
+  not exposed through the override lever. Needs its own mechanism.
 
 ## UX
 
 On the decoded-signal screen (`subghz_scene_receiver_info`), when a counter was
-published for the current signal, add a **"Next Code"** action alongside
-Send/Raw/Save (both the legacy widget button layout and the Valkyrie
-`receiver_info_bar`). Activating it transmits anchor+1 and shows the counter
-value sent; activating again transmits anchor+2, and so on. When no counter was
+published for the current signal, add a **"Next"** action alongside Send/Raw/Save
+in the Valkyrie `receiver_info_bar` (info-bar only by design: the legacy widget
+layout has no free `GuiButton` slot in the transmittable+raw case and its shared
+callback cannot disambiguate a fourth action; legacy users keep Send). It
+transmits anchor+1 in-scene; activating again transmits anchor+2, and so on.
+When no counter was
 published, the action is absent and the screen behaves exactly as today.
 
 ## What's left to the builder

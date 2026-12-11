@@ -340,7 +340,11 @@ static bool subghz_scene_receiver_info_draw_bar(SubGhz* subghz) {
         idx++;
     }
     /* Next-code: offer "Next" when the signal is transmittable and a rolling
-     * counter was recovered (keyed decode). Keeps Send as the focused primary. */
+     * counter was recovered (keyed decode). Keeps Send as the focused primary.
+     * Valkyrie info-bar only by design: the legacy widget layout has no free
+     * GuiButton slot in the transmittable+raw case, and its shared callback
+     * cannot disambiguate a fourth action; legacy users still have Send (which
+     * rolls once). */
     if(info_transmittable && subghz_scene_receiver_info_next_code_available()) {
         subghz_receiver_info_bar_add_button(
             subghz->receiver_info_bar, "Next", false,
@@ -521,9 +525,8 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
             if(!subghz_scene_receiver_info_update_parser(subghz)) {
                 return false;
             }
-            /* Refresh the published counter for this signal. Security+ 2.0
-             * publishes in deserialize (run inside update_parser above); KeeLoq
-             * publishes in get_string, so force one here. */
+            /* KeeLoq publishes the recovered counter inside get_string, which
+             * first resets the global; force one here, then read current_cnt. */
             {
                 FuriString* nc_tmp = furi_string_alloc();
                 subghz_protocol_decoder_base_get_string(
@@ -534,23 +537,31 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
                 return true;
             }
 
-            /* Force the exact next counter via the one-shot override; the KeeLoq
-             * external encoder (normal, non-raw TX -> counter_up) and the
-             * Security+ 2.0 encoder both consume it on the transmit below. */
             uint32_t nc_next = subghz_scene_receiver_info_next_code_value(subghz);
+
+            /* Transmit the exact next counter IN-SCENE. Routing through
+             * SubGhzSceneTransmitter would call base_get_string (which resets
+             * the global via base.c and discards the override) before the
+             * encoder runs. Mirror the proven counter_bf pattern: set the
+             * one-shot override immediately before subghz_tx_start, with nothing
+             * resetting the global in between. The KeeLoq external encoder
+             * consumes it on the normal (non-raw) transmit (counter_up). */
+            subghz_txrx_hopper_pause(subghz->txrx);
+            subghz_block_generic_global.endless_tx = false;
             subghz_block_generic_global_counter_override_set(nc_next);
-
-            FlipperFormat* nc_history =
-                subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen);
-            FlipperFormat* nc_data = subghz_txrx_get_fff_data(subghz->txrx);
-            Stream* nc_src = flipper_format_get_raw_stream(nc_history);
-            Stream* nc_dst = flipper_format_get_raw_stream(nc_data);
-            stream_seek(nc_src, 0, StreamOffsetFromStart);
-            stream_clean(nc_dst);
-            stream_copy_full(nc_src, nc_dst);
-            stream_seek(nc_dst, 0, StreamOffsetFromStart);
-
-            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneTransmitter);
+            subghz->state_notifications = SubGhzNotificationStateTx;
+            if(!subghz_tx_start(
+                   subghz,
+                   subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen))) {
+                /* TX refused (e.g. region lock): drop the unused override and
+                 * resume listening. */
+                subghz_block_generic_global.cnt_need_override = false;
+                subghz_txrx_rx_start(subghz->txrx);
+                subghz_txrx_hopper_unpause(subghz->txrx);
+                subghz->state_notifications = SubGhzNotificationStateRx;
+                return true;
+            }
+            subghz->state_notifications = SubGhzNotificationStateTxWait;
             return true;
         } else if(event.event == SubGhzCustomEventSceneReceiverInfoSendRaw) {
 
