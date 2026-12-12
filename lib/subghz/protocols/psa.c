@@ -1,4 +1,5 @@
 #include "psa.h"
+#include "public_api.h"
 
 #include "common.h"
 #include "../encode_plugin.h"

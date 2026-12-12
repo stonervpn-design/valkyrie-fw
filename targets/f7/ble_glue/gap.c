@@ -342,8 +342,12 @@ static void gap_init_svc(Gap* gap, const GapRootSecurityKeys* root_keys) {
     aci_gatt_init();
 
     char* name = gap->service.adv_name + 1;
+    uint8_t gap_role = GAP_PERIPHERAL_ROLE;
+    if(furi_hal_bt_is_central_supported()) {
+        gap_role |= GAP_CENTRAL_ROLE;
+    }
     aci_gap_init(
-        GAP_PERIPHERAL_ROLE,
+        gap_role,
         0,
         strlen(name),
         &gap->service.gap_svc_handle,

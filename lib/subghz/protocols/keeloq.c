@@ -1363,6 +1363,16 @@ void subghz_protocol_decoder_keeloq_get_string(void* context, FuriString* output
     // plugin, which only formats.
     uint32_t hopdecrypt = subghz_protocol_keeloq_check_remote_controller(
         &instance->generic, instance->keystore, &instance->manufacture_name);
+    /* Next-code feature: publish the recovered 16-bit rolling counter so the
+     * decoded-signal screen can offer "Next Code". Only meaningful when the
+     * manufacturer key was found; otherwise mark the counter unavailable so a
+     * stale value from a previous signal is not reused. */
+    if(instance->manufacture_name && instance->manufacture_name[0] &&
+       strcmp(instance->manufacture_name, "Unknown") != 0) {
+        subghz_block_generic_global_publish_cnt(instance->generic.cnt, 16);
+    } else {
+        subghz_block_generic_global.cnt_is_available = false;
+    }
     const uint64_t extra[2] = {hopdecrypt, (uint64_t)subghz_custom_btn_get_prog_mode()};
     const SubGhzDecodeInput input = {
         .decoder = context,

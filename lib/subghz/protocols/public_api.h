@@ -135,6 +135,18 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 
 bool subghz_protocol_secplus_v1_check_fixed(uint32_t fixed);
 
+/* Valkyrie: exported so the enc_psa.fal encoder plugin can resolve it at load.
+ * Decrypts a PSA frame against the shared recovered-seed keystore. */
+bool subghz_protocol_psa_known_seed_decrypt(
+    uint32_t key1_high,
+    uint32_t key1_low,
+    uint32_t key2_low,
+    uint32_t* out_serial,
+    uint32_t* out_counter,
+    uint8_t* out_button,
+    uint16_t* out_crc,
+    uint32_t* out_seed);
+
 #ifdef __cplusplus
 }
 #endif

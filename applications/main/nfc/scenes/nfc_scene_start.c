@@ -1,4 +1,5 @@
 #include "../nfc_app_i.h"
+#include <furi_ble/central.h>
 
 enum SubmenuIndex {
     SubmenuIndexRead,
@@ -7,6 +8,7 @@ enum SubmenuIndex {
     SubmenuIndexFuzzer,
     SubmenuIndexExtraAction,
     SubmenuIndexAddManually,
+    SubmenuIndexChameleon,
     SubmenuIndexDebug,
 };
 
@@ -21,6 +23,17 @@ void nfc_scene_start_on_enter(void* context) {
     Submenu* submenu = nfc->submenu;
 
     nfc_cli_soft_unlock(nfc);
+
+    // Returning from the Chameleon-over-BLE flow: end the central session and
+    // restore peripheral advertising we suspended for scanning.
+    if(chameleon_ble_is_connected(nfc->chameleon)) {
+        chameleon_ble_disconnect(nfc->chameleon);
+    }
+    if(nfc->chameleon_adv_suspended) {
+        ble_central_deinit(); // release the central role allocated for scanning
+        furi_hal_bt_start_advertising();
+        nfc->chameleon_adv_suspended = false;
+    }
 
     if(nfc->startup_holder) {
         view_holder_set_view(nfc->startup_holder, NULL);
@@ -51,6 +64,12 @@ void nfc_scene_start_on_enter(void* context) {
         submenu, "Extra Actions", SubmenuIndexExtraAction, nfc_scene_start_submenu_callback, nfc);
     submenu_add_item(
         submenu, "Add Manually", SubmenuIndexAddManually, nfc_scene_start_submenu_callback, nfc);
+    submenu_add_item(
+        submenu,
+        "Connect to Chameleon Ultra",
+        SubmenuIndexChameleon,
+        nfc_scene_start_submenu_callback,
+        nfc);
 
     if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagDebug)) {
         submenu_add_item(
@@ -91,6 +110,8 @@ bool nfc_scene_start_on_event(void* context, SceneManagerEvent event) {
             scene_manager_next_scene(nfc->scene_manager, NfcSceneExtraActions);
         } else if(event.event == SubmenuIndexAddManually) {
             scene_manager_next_scene(nfc->scene_manager, NfcSceneSetType);
+        } else if(event.event == SubmenuIndexChameleon) {
+            scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonScan);
         } else if(event.event == SubmenuIndexDebug) {
             scene_manager_next_scene(nfc->scene_manager, NfcSceneDebug);
         } else {

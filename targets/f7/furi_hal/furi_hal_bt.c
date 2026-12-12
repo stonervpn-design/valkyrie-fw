@@ -146,6 +146,16 @@ bool furi_hal_bt_is_testing_supported(void) {
     }
 }
 
+bool furi_hal_bt_is_central_supported(void) {
+    /* Light stack accepts GAP_CENTRAL_ROLE but rejects the central procedures;
+     * only the Full stack actually implements them. */
+    if(furi_hal_bt.stack == FuriHalBtStackFull) {
+        return true;
+    } else {
+        return false;
+    }
+}
+
 bool furi_hal_bt_check_profile_type(
     FuriHalBleProfileBase* profile,
     const FuriHalBleProfileTemplate* profile_template) {
