@@ -1,5 +1,6 @@
 #include "../ble_central_app_i.h"
 #include "engine/bce_vulnscan.h"
+#include "engine/bce_gattdict.h"
 #include <furi_hal_rtc.h>
 #include <stdio.h>
 #include <string.h>
@@ -50,6 +51,60 @@ static void vuln_fmt_char(const BceDevice* d, uint16_t handle, FuriString* out) 
                 (p & 0x02) ? "R" : "", (p & 0x04) ? "w" : "", (p & 0x08) ? "W" : "",
                 (p & 0x10) ? "N" : "", (p & 0x20) ? "I" : "");
             return;
+        }
+    }
+}
+
+/* Appends the full annotated device inventory: every service and characteristic
+ * with its SIG name, meaning, decoded value and raw bytes. */
+static void vuln_append_inventory(const BceDevice* d, FuriString* out) {
+    if(!d) return;
+    furi_string_cat_str(out, "===== DEVICE INVENTORY =====\n");
+    for(size_t si = 0; si < bce_device_service_count(d); si++) {
+        BceService* s = bce_device_service_at(d, si);
+        uint8_t ul = 0;
+        const uint8_t* u = bce_service_uuid(s, &ul);
+        const char* sname = bce_gatt_service_name(u, ul);
+        if(sname)
+            furi_string_cat_printf(out, "\n# %s\n", sname);
+        else if(ul == 2)
+            furi_string_cat_printf(out, "\n# Service 0x%02X%02X\n", u[1], u[0]);
+        else
+            furi_string_cat_printf(out, "\n# Vendor service (128-bit)\n");
+        const char* smean = bce_gatt_service_meaning(u, ul);
+        if(smean) furi_string_cat_printf(out, "  %s\n", smean);
+
+        for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+            BceCharacteristic* c = bce_service_char_at(s, ci);
+            uint8_t cl = 0;
+            const uint8_t* cu = bce_char_uuid(c, &cl);
+            const char* cname = bce_gatt_char_name(cu, cl);
+            uint8_t p = bce_char_props(c);
+            if(cname)
+                furi_string_cat_printf(out, " - %s", cname);
+            else if(cl == 2)
+                furi_string_cat_printf(out, " - Char 0x%02X%02X", cu[1], cu[0]);
+            else
+                furi_string_cat_printf(out, " - Vendor char");
+            furi_string_cat_printf(
+                out, " [%s%s%s%s%s]\n",
+                (p & 0x02) ? "R" : "", (p & 0x04) ? "w" : "", (p & 0x08) ? "W" : "",
+                (p & 0x10) ? "N" : "", (p & 0x20) ? "I" : "");
+
+            const char* cmean = bce_gatt_char_meaning(cu, cl);
+            if(cmean) furi_string_cat_printf(out, "     %s\n", cmean);
+
+            uint8_t vlen = 0;
+            const uint8_t* v = bce_char_value(c, &vlen);
+            char dec[48];
+            if(bce_gatt_decode_value(cu, cl, v, vlen, dec, sizeof(dec)))
+                furi_string_cat_printf(out, "     = %s\n", dec);
+            if(vlen > 0) {
+                furi_string_cat_str(out, "     raw:");
+                for(uint8_t b = 0; b < vlen && b < 24; b++)
+                    furi_string_cat_printf(out, " %02X", v[b]);
+                furi_string_cat_str(out, "\n");
+            }
         }
     }
 }
@@ -108,6 +163,9 @@ static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
         if(f[i].detail) furi_string_cat_printf(app->text_box_store, "  why: %s\n", f[i].detail);
         furi_string_cat_str(app->text_box_store, "\n");
     }
+
+    vuln_append_inventory(d, app->text_box_store);
+
     if(f) free(f);
     return n + cc;
 }
