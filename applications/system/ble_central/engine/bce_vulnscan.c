@@ -1,5 +1,6 @@
 #include "bce_vulnscan.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define BCE_VULN_MAX 64
@@ -108,11 +109,16 @@ static void sort_desc(BceVulnFinding* f, size_t n) {
 }
 
 size_t bce_vulnscan_run(const BceDevice* dev, BceLinkFacts lf, BceVulnFinding* out, size_t max) {
-    Acc a = {0};
+    /* Acc holds a 64-entry finding array (~4.6 KB) — far too big for the app's
+     * 4 KB stack, so it lives on the heap. (Host tests passed only because the
+     * host stack is large; on-device this overflowed and MPU-faulted.) */
+    Acc* a = malloc(sizeof(Acc));
+    if(!a) return 0;
+    a->count = 0;
 
-    if(lf.addr_type == 0) add(&a, BceVulnLow, 0, "Public address (trackable)");
-    if(lf.has_name) add(&a, BceVulnInfo, 0, "Advertises a device name");
-    if(lf.has_appearance) add(&a, BceVulnInfo, 0, "Advertises an appearance value");
+    if(lf.addr_type == 0) add(a, BceVulnLow, 0, "Public address (trackable)");
+    if(lf.has_name) add(a, BceVulnInfo, 0, "Advertises a device name");
+    if(lf.has_appearance) add(a, BceVulnInfo, 0, "Advertises an appearance value");
 
     for(size_t si = 0; si < bce_device_service_count(dev); si++) {
         BceService* s = bce_device_service_at(dev, si);
@@ -127,17 +133,18 @@ size_t bce_vulnscan_run(const BceDevice* dev, BceLinkFacts lf, BceVulnFinding* o
         if(is_dfu) {
             char t[64];
             snprintf(t, sizeof(t), "OTA/DFU service reachable @ %04X", bce_service_start(s));
-            add(&a, BceVulnHigh, bce_service_start(s), t);
+            add(a, BceVulnHigh, bce_service_start(s), t);
         }
 
         for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
-            analyze_char(&a, bce_service_char_at(s, ci), dangerous, is_dis);
+            analyze_char(a, bce_service_char_at(s, ci), dangerous, is_dis);
         }
     }
 
-    sort_desc(a.items, a.count);
+    sort_desc(a->items, a->count);
 
-    size_t n = (a.count < max) ? a.count : max;
-    for(size_t i = 0; i < n; i++) out[i] = a.items[i];
+    size_t n = (a->count < max) ? a->count : max;
+    for(size_t i = 0; i < n; i++) out[i] = a->items[i];
+    free(a);
     return n;
 }
