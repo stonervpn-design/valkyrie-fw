@@ -1,5 +1,7 @@
 #include "../nfc_app_i.h"
 #include "../helpers/chameleon_ble/chameleon_cmd.h"
+#include "../helpers/chameleon_ble/chameleon_lfrfid_map.h"
+#include <flipper_format/flipper_format.h>
 #include <stdio.h>
 
 // Two-state scene: state 0 picks HF/LF and scans; state 1 picks the target slot
@@ -13,9 +15,17 @@ typedef enum {
     ChameleonReadMenuLf = 0, // state 0 submenu indices
     ChameleonReadMenuHf = 1,
     ChameleonReadMenuNtag = 2,
+    ChameleonReadMenuLfFile = 3,
     ChameleonReadEventScan = 0x3000,
     ChameleonReadEventPush = 0x3001,
 } ChameleonReadEvent;
+
+// Result of staging a Flipper-read LF file for the slot push (the "clone bus").
+typedef enum {
+    CloneLoadCancelled = 0, // user backed out of the browser
+    CloneLoadOk = 1, // staged in chameleon_scratch, ready for push
+    CloneLoadUnsupported = 2, // file opened but its protocol has no CU emulator
+} CloneLoadResult;
 
 static void nfc_scene_chameleon_read_cb(void* context, uint32_t index) {
     NfcApp* nfc = context;
@@ -76,6 +86,12 @@ static void nfc_scene_chameleon_read_mode_menu(NfcApp* nfc) {
         submenu, "HF: 14443-A UID", ChameleonReadMenuHf, nfc_scene_chameleon_read_cb, nfc);
     submenu_add_item(
         submenu, "HF: NTAG UID", ChameleonReadMenuNtag, nfc_scene_chameleon_read_cb, nfc);
+    submenu_add_item(
+        submenu,
+        "LF file -> CU (Flipper read)",
+        ChameleonReadMenuLfFile,
+        nfc_scene_chameleon_read_cb,
+        nfc);
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewMenu);
 }
 
@@ -95,6 +111,44 @@ static void nfc_scene_chameleon_read_slot_menu(NfcApp* nfc) {
         submenu_add_item(submenu, line, i, nfc_scene_chameleon_read_cb, nfc);
     }
     view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewMenu);
+}
+
+// Clone bus: stage a tag the Flipper read on its OWN front-end (a saved .rfid)
+// for the slot push, instead of scanning on the CU. This lets LF tags the CU
+// reader cannot decode (e.g. an EM4100 whose bit timing the CU front-end can't
+// lock onto) still become CU emulation slots. The staged bytes flow through the
+// exact same ChameleonReadEventPush path as a CU-side read.
+static CloneLoadResult nfc_scene_chameleon_read_load_lfrfid(NfcApp* nfc) {
+    DialogsFileBrowserOptions opts;
+    dialog_file_browser_set_basic_options(&opts, ".rfid", NULL);
+    opts.base_path = EXT_PATH("lfrfid");
+    opts.hide_dot_files = true;
+
+    FuriString* path = furi_string_alloc_set(EXT_PATH("lfrfid"));
+    FuriString* key_type = furi_string_alloc();
+    FlipperFormat* ff = flipper_format_file_alloc(nfc->storage);
+    CloneLoadResult result = CloneLoadCancelled;
+
+    if(dialog_file_browser_show(nfc->dialogs, path, path, &opts)) {
+        result = CloneLoadUnsupported; // a file was chosen; downgrade only on success
+        do {
+            if(!flipper_format_file_open_existing(ff, furi_string_get_cstr(path))) break;
+            if(!flipper_format_read_string(ff, "Key type", key_type)) break;
+            size_t need = 0;
+            uint16_t cu_type = chameleon_lfrfid_cu_type(furi_string_get_cstr(key_type), &need);
+            if(cu_type == 0 || need == 0 || need > sizeof(nfc->chameleon_scratch)) break;
+            if(!flipper_format_read_hex(ff, "Data", nfc->chameleon_scratch, (uint16_t)need)) break;
+            nfc->chameleon_scratch_len = (uint16_t)need;
+            nfc->chameleon_hf_type = cu_type;
+            nfc->chameleon_read_hf = false;
+            result = CloneLoadOk;
+        } while(0);
+    }
+
+    flipper_format_free(ff);
+    furi_string_free(key_type);
+    furi_string_free(path);
+    return result;
 }
 
 void nfc_scene_chameleon_read_on_enter(void* context) {
@@ -219,6 +273,19 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
             cu_popup(nfc, "Reading", nfc->chameleon_read_hf ? "Scanning HF..." : "Scanning LF...");
             view_dispatcher_send_custom_event(nfc->view_dispatcher, ChameleonReadEventScan);
             consumed = true;
+        } else if(event.event == ChameleonReadMenuLfFile) {
+            consumed = true;
+            CloneLoadResult r = nfc_scene_chameleon_read_load_lfrfid(nfc);
+            if(r == CloneLoadOk) {
+                scene_manager_set_scene_state(
+                    nfc->scene_manager, NfcSceneChameleonRead, ChameleonReadStatePickSlot);
+                nfc_scene_chameleon_read_slot_menu(nfc);
+            } else if(r == CloneLoadUnsupported) {
+                cu_popup(nfc, "Can't clone that", "Pick an LF type the\nCU emulates (EM4100)");
+            } else {
+                // Cancelled: redraw the mode menu so the scene stays usable.
+                nfc_scene_chameleon_read_mode_menu(nfc);
+            }
         }
     } else if(state == ChameleonReadStatePickSlot) {
         if(event.event < 8) {
