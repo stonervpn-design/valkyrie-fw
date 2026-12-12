@@ -167,8 +167,16 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
     if(event.event == ChameleonReadEventScan) {
         // The CU boots in tag/emulate mode (and Arm/Hitag2 leave it emulating);
         // reader scans return nothing unless we switch it to reader mode first.
+        // Verify the switch actually took (retry once -- the first switch right
+        // after emulation can be dropped), then let the reader field power up
+        // before scanning, or the scan races an un-powered front-end and the CU
+        // returns no tag even though one is present.
         uint8_t reader = 1;
-        cu_do(nfc, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1);
+        if(!cu_do(nfc, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1)) {
+            furi_delay_ms(100);
+            cu_do(nfc, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1);
+        }
+        furi_delay_ms(200);
         uint16_t st = 0, rl = 0;
         bool ok;
         if(nfc->chameleon_read_hf) {

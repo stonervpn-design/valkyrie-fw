@@ -18,13 +18,6 @@ static bool cu_get(NfcApp* nfc, uint16_t cmd, uint8_t* resp, uint16_t cap, uint1
            st == CU_STATUS_SUCCESS;
 }
 
-// Single command with a request body; true only on STATUS_SUCCESS.
-static bool cu_do(NfcApp* nfc, uint16_t cmd, const uint8_t* req, uint16_t len) {
-    uint16_t st = 0;
-    return chameleon_ble_exchange(nfc->chameleon, cmd, req, len, &st, NULL, 0, NULL, 2000) &&
-           st == CU_STATUS_SUCCESS;
-}
-
 static void nfc_scene_chameleon_arm_list(NfcApp* nfc) {
     Submenu* submenu = nfc->submenu;
     submenu_reset(submenu);
@@ -70,19 +63,42 @@ bool nfc_scene_chameleon_arm_on_event(void* context, SceneManagerEvent event) {
         } else if(event.event == ChameleonArmEventDo) {
             uint8_t slot = nfc->chameleon_selected;
             uint8_t emulate = 0; // 0 = tag/emulation mode
-            bool ok = cu_do(nfc, CU_CMD_SET_ACTIVE_SLOT, &slot, 1) &&
-                      cu_do(nfc, CU_CMD_CHANGE_DEVICE_MODE, &emulate, 1) &&
-                      cu_do(nfc, CU_CMD_SLOT_DATA_CONFIG_SAVE, NULL, 0);
+
+            // Run each step individually so a failure names the exact command
+            // and surfaces the CU status code, instead of a blind "Arm failed".
+            const char* step = NULL;
+            uint16_t st = 0;
+
+            if(!chameleon_ble_exchange(
+                   nfc->chameleon, CU_CMD_SET_ACTIVE_SLOT, &slot, 1, &st, NULL, 0, NULL, 2000) ||
+               st != CU_STATUS_SUCCESS) {
+                step = "SetSlot";
+            } else if(
+                !chameleon_ble_exchange(
+                    nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &emulate, 1, &st, NULL, 0, NULL, 2000) ||
+                st != CU_STATUS_SUCCESS) {
+                step = "Mode";
+            } else if(
+                !chameleon_ble_exchange(
+                    nfc->chameleon, CU_CMD_SLOT_DATA_CONFIG_SAVE, NULL, 0, &st, NULL, 0, NULL, 2000) ||
+                st != CU_STATUS_SUCCESS) {
+                step = "Save";
+            }
+
             Popup* popup = nfc->popup;
             popup_reset(popup);
-            if(ok) {
+            if(step == NULL) {
                 char msg[32];
                 snprintf(msg, sizeof(msg), "Slot %u armed", slot + 1);
                 popup_set_header(popup, msg, 64, 24, AlignCenter, AlignCenter);
                 popup_set_text(popup, "Emulating. Back to menu", 64, 40, AlignCenter, AlignCenter);
             } else {
-                popup_set_header(popup, "Arm failed", 64, 24, AlignCenter, AlignCenter);
-                popup_set_text(popup, "Back to retry", 64, 40, AlignCenter, AlignCenter);
+                char hdr[40];
+                snprintf(hdr, sizeof(hdr), "Arm failed: %s", step);
+                char sub[40];
+                snprintf(sub, sizeof(sub), "CU status 0x%04X", st);
+                popup_set_header(popup, hdr, 64, 22, AlignCenter, AlignCenter);
+                popup_set_text(popup, sub, 64, 40, AlignCenter, AlignCenter);
             }
             view_dispatcher_switch_to_view(nfc->view_dispatcher, NfcViewPopup);
             consumed = true;
