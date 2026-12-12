@@ -33,9 +33,11 @@ typedef struct {
     size_t count;
 } Acc;
 
-static void add(Acc* a, BceVulnSeverity sev, uint16_t handle, const char* text) {
+static void add(
+    Acc* a, BceVulnSeverity sev, uint16_t handle, const char* text, const char* detail) {
     if(a->count >= BCE_VULN_MAX) return;
     BceVulnFinding* f = &a->items[a->count++];
+    f->detail = detail;
     f->sev = sev;
     f->handle = handle;
     snprintf(f->text, sizeof(f->text), "%s", text);
@@ -64,10 +66,20 @@ static void analyze_char(Acc* a, BceCharacteristic* c, bool parent_dangerous, bo
     if(props & PROP_WRITABLE) {
         if(parent_dangerous) {
             snprintf(text, sizeof(text), "Writable control pt %04X (no auth)", h);
-            add(a, BceVulnHigh, h, text);
+            add(a,
+                BceVulnHigh,
+                h,
+                text,
+                "Command/firmware interface writable over an unpaired link - "
+                "an attacker could drive the device or push firmware.");
         } else {
             snprintf(text, sizeof(text), "Auth-free writable char %04X", h);
-            add(a, BceVulnMed, h, text);
+            add(a,
+                BceVulnMed,
+                h,
+                text,
+                "Writable with no bonding/encryption required; verify with the "
+                "active probe before trusting it.");
         }
     }
 
@@ -85,13 +97,23 @@ static void analyze_char(Acc* a, BceCharacteristic* c, bool parent_dangerous, bo
             val[j] = '\0';
             BceVulnSeverity sev = (cu16 == DIS_SERIAL) ? BceVulnLow : BceVulnInfo;
             snprintf(text, sizeof(text), "Discloses %s: %s", field, val);
-            add(a, sev, h, text);
+            add(a,
+                sev,
+                h,
+                text,
+                (cu16 == DIS_SERIAL) ?
+                    "Unique serial readable without pairing - a strong tracking identifier." :
+                    "Readable without pairing; helps fingerprint the exact device/model.");
         }
     }
 
     if(props & PROP_STREAMING) {
         snprintf(text, sizeof(text), "Unencrypted notifications %04X", h);
-        add(a, BceVulnLow, h, text);
+        add(a,
+            BceVulnLow,
+            h,
+            text,
+            "Pushes data to any client over an unencrypted link; may leak sensor/state data.");
     }
 }
 
@@ -116,9 +138,24 @@ size_t bce_vulnscan_run(const BceDevice* dev, BceLinkFacts lf, BceVulnFinding* o
     if(!a) return 0;
     a->count = 0;
 
-    if(lf.addr_type == 0) add(a, BceVulnLow, 0, "Public address (trackable)");
-    if(lf.has_name) add(a, BceVulnInfo, 0, "Advertises a device name");
-    if(lf.has_appearance) add(a, BceVulnInfo, 0, "Advertises an appearance value");
+    if(lf.addr_type == 0)
+        add(a,
+            BceVulnLow,
+            0,
+            "Public address (trackable)",
+            "A fixed public MAC lets anyone correlate and track this device over time.");
+    if(lf.has_name)
+        add(a,
+            BceVulnInfo,
+            0,
+            "Advertises a device name",
+            "Broadcasts an identifying name to anyone scanning nearby.");
+    if(lf.has_appearance)
+        add(a,
+            BceVulnInfo,
+            0,
+            "Advertises an appearance value",
+            "Broadcasts a device category/appearance to passive scanners.");
 
     for(size_t si = 0; si < bce_device_service_count(dev); si++) {
         BceService* s = bce_device_service_at(dev, si);
@@ -133,7 +170,12 @@ size_t bce_vulnscan_run(const BceDevice* dev, BceLinkFacts lf, BceVulnFinding* o
         if(is_dfu) {
             char t[64];
             snprintf(t, sizeof(t), "OTA/DFU service reachable @ %04X", bce_service_start(s));
-            add(a, BceVulnHigh, bce_service_start(s), t);
+            add(a,
+                BceVulnHigh,
+                bce_service_start(s),
+                t,
+                "Over-the-air firmware update service exposed; a writable control "
+                "point here can flash attacker firmware.");
         }
 
         for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {

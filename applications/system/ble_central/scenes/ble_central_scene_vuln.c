@@ -18,18 +18,45 @@
 
 #define VULN_MAX 32
 
-static char sev_letter(BceVulnSeverity s) {
+static const char* sev_word(BceVulnSeverity s) {
     switch(s) {
-    case BceVulnHigh: return 'H';
-    case BceVulnMed: return 'M';
-    case BceVulnLow: return 'L';
-    default: return 'i';
+    case BceVulnHigh: return "HIGH";
+    case BceVulnMed: return "MED";
+    case BceVulnLow: return "LOW";
+    default: return "INFO";
     }
 }
 
-/* Runs the analyzer over the current tree, formats a ranked report into
- * text_box_store, and returns the finding count. */
-/* Runs on the GUI thread. Safe to read the tree lock-free because it is only
+/* Appends "  uuid <full> [RwWNI]" for the characteristic owning `handle`. */
+static void vuln_fmt_char(const BceDevice* d, uint16_t handle, FuriString* out) {
+    if(!d || !handle) return;
+    for(size_t si = 0; si < bce_device_service_count(d); si++) {
+        BceService* s = bce_device_service_at(d, si);
+        for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+            BceCharacteristic* c = bce_service_char_at(s, ci);
+            if(bce_char_value_handle(c) != handle) continue;
+            uint8_t ul = 0;
+            const uint8_t* u = bce_char_uuid(c, &ul);
+            if(ul == 2)
+                furi_string_cat_printf(out, "  uuid 0x%02X%02X", u[1], u[0]);
+            else if(ul == 16)
+                furi_string_cat_printf(
+                    out, "  uuid %02X%02X..%02X%02X", u[15], u[14], u[1], u[0]);
+            else
+                furi_string_cat_printf(out, "  uuid ?");
+            uint8_t p = bce_char_props(c);
+            furi_string_cat_printf(
+                out, " [%s%s%s%s%s]\n",
+                (p & 0x02) ? "R" : "", (p & 0x04) ? "w" : "", (p & 0x08) ? "W" : "",
+                (p & 0x10) ? "N" : "", (p & 0x20) ? "I" : "");
+            return;
+        }
+    }
+}
+
+/* Runs the analyzer over the current tree, formats a ranked, annotated report
+ * into text_box_store, and returns the finding count.
+ * Runs on the GUI thread. Safe to read the tree lock-free because it is only
  * called from a ...Done custom event, by which point the worker has returned to
  * its queue and no connect/enumerate path is reachable from this scene. */
 static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
@@ -40,29 +67,48 @@ static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
         .has_appearance = false,
     };
     BceVulnFinding* f = malloc(sizeof(BceVulnFinding) * VULN_MAX);
-    size_t n = d ? bce_vulnscan_run(d, lf, f, VULN_MAX) : 0;
+    size_t n = (d && f) ? bce_vulnscan_run(d, lf, f, VULN_MAX) : 0;
     size_t cc = include_confirmed ? bce_engine_vuln_confirmed_count(app->engine) : 0;
+
+    /* severity tally (confirmed writes count as High) */
+    unsigned hi = (unsigned)cc, md = 0, lo = 0, inf = 0;
+    for(size_t i = 0; i < n; i++) {
+        if(f[i].sev == BceVulnHigh) hi++;
+        else if(f[i].sev == BceVulnMed) md++;
+        else if(f[i].sev == BceVulnLow) lo++;
+        else inf++;
+    }
 
     furi_string_reset(app->text_box_store);
     const uint8_t* a = d ? bce_device_addr(d) : app->sel_addr;
     furi_string_cat_printf(
         app->text_box_store,
-        "Vuln Hunt %02X%02X%02X%02X%02X%02X\n%u findings\n\n",
-        a[0], a[1], a[2], a[3], a[4], a[5], (unsigned)(n + cc));
+        "Vuln Hunt\n%02X:%02X:%02X:%02X:%02X:%02X\n%s\n%u findings  H:%u M:%u L:%u i:%u\n\n",
+        a[0], a[1], a[2], a[3], a[4], a[5],
+        app->sel_profile_name ? app->sel_profile_name : "(generic)",
+        (unsigned)(n + cc), hi, md, lo, inf);
+
     for(size_t i = 0; i < cc; i++) {
         uint16_t h = 0;
         bce_engine_vuln_confirmed(app->engine, i, &h);
-        furi_string_cat_printf(app->text_box_store, "[H] %04X CONFIRMED auth-free write\n", h);
+        furi_string_cat_printf(app->text_box_store, "HIGH  0x%04X\n  CONFIRMED auth-free write\n", h);
+        vuln_fmt_char(d, h, app->text_box_store);
+        furi_string_cat_str(
+            app->text_box_store,
+            "  why: a write of the char's own bytes was accepted with no pairing\n\n");
     }
     for(size_t i = 0; i < n; i++) {
         if(f[i].handle)
             furi_string_cat_printf(
-                app->text_box_store, "[%c] %04X %s\n", sev_letter(f[i].sev), f[i].handle, f[i].text);
+                app->text_box_store, "%s  0x%04X\n  %s\n", sev_word(f[i].sev), f[i].handle, f[i].text);
         else
             furi_string_cat_printf(
-                app->text_box_store, "[%c] %s\n", sev_letter(f[i].sev), f[i].text);
+                app->text_box_store, "%s\n  %s\n", sev_word(f[i].sev), f[i].text);
+        vuln_fmt_char(d, f[i].handle, app->text_box_store);
+        if(f[i].detail) furi_string_cat_printf(app->text_box_store, "  why: %s\n", f[i].detail);
+        furi_string_cat_str(app->text_box_store, "\n");
     }
-    free(f);
+    if(f) free(f);
     return n + cc;
 }
 
