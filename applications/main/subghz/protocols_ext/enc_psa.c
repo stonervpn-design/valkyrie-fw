@@ -10,6 +10,7 @@
 #include <flipper_application/flipper_application.h>
 #include <string.h>
 #include <lib/subghz/protocols/psa.h>
+#include <lib/subghz/protocols/public_api.h>
 #include <lib/subghz/blocks/const.h>
 #include <lib/subghz/blocks/decoder.h>
 #include <lib/subghz/blocks/encoder.h>
@@ -686,12 +687,20 @@ SubGhzProtocolStatus subghz_protocol_encoder_psa_deserialize(void* context, Flip
             FURI_LOG_I("PSA_ENC", "file_btn=%02X custom=%02X result=%02X orig=%02X", file_btn, subghz_custom_btn_get(), instance->button, subghz_custom_btn_get_original());
 
             uint32_t override_cnt = 0;
-            if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+            bool used_override = subghz_block_generic_global_counter_override_get(&override_cnt);
+            if(used_override) {
                 instance->counter = override_cnt;
             } else {
                 uint32_t mult = furi_hal_subghz_get_rolling_counter_mult();
                 instance->counter = (instance->counter + mult) & 0xFFFFFFFF;
             }
+            FURI_LOG_I(
+                "PSA_ENC",
+                "roll cnt=%08lX override=%d mult=%ld mode=%02X",
+                (unsigned long)instance->counter,
+                (int)used_override,
+                (long)furi_hal_subghz_get_rolling_counter_mult(),
+                instance->mode);
 
             psa_encoder_build_upload(instance);
 
