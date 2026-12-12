@@ -49,6 +49,9 @@ bool nfc_scene_chameleon_write_on_event(void* context, SceneManagerEvent event) 
 
     if(event.event == ChameleonWriteEventScan) {
         uint16_t st = 0, rl = 0;
+        uint8_t reader = 1; // CU must be in reader mode to scan/write a tag
+        chameleon_ble_exchange(
+            nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1, &st, NULL, 0, NULL, 2500);
         uint8_t raw[16];
         bool ok = chameleon_ble_exchange(
                       nfc->chameleon, CU_CMD_EM410X_SCAN, NULL, 0, &st, raw, sizeof(raw), &rl, 3000) &&

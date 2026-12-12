@@ -76,6 +76,10 @@ void nfc_scene_chameleon_scan_on_enter(void* context) {
         return;
     }
 
+    // Allocate the central role before any ble_central_* call. scan_start/connect
+    // furi_check(ble_central), so skipping this crashes the firmware. Idempotent.
+    ble_central_init();
+
     // No furi_hal_bt_is_advertising() in this HAL: stop unconditionally and let
     // Start's flow-cleanup restore it (the NFC app advertises by default).
     if(!nfc->chameleon_adv_suspended) {

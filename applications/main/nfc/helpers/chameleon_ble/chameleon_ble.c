@@ -155,6 +155,9 @@ bool chameleon_ble_exchange(
             if(d && n) memcpy(resp, d, n);
         }
         ok = true;
+        FURI_LOG_I(TAG, "cmd %u -> status 0x%04X len %u", cmd, rstatus, rdlen);
+    } else {
+        FURI_LOG_W(TAG, "cmd %u: bad/mismatched reply (rcmd %u buf_len %u)", cmd, rcmd, c->buf_len);
     }
     furi_mutex_release(c->lock);
     return ok;

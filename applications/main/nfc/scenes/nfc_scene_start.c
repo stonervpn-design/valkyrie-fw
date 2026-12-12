@@ -1,4 +1,5 @@
 #include "../nfc_app_i.h"
+#include <furi_ble/central.h>
 
 enum SubmenuIndex {
     SubmenuIndexRead,
@@ -29,6 +30,7 @@ void nfc_scene_start_on_enter(void* context) {
         chameleon_ble_disconnect(nfc->chameleon);
     }
     if(nfc->chameleon_adv_suspended) {
+        ble_central_deinit(); // release the central role allocated for scanning
         furi_hal_bt_start_advertising();
         nfc->chameleon_adv_suspended = false;
     }

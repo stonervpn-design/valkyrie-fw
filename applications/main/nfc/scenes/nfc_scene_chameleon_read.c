@@ -37,12 +37,41 @@ static bool cu_do(NfcApp* nfc, uint16_t cmd, const uint8_t* req, uint16_t len) {
            st == CU_STATUS_SUCCESS;
 }
 
+// LF tag-type -> short name + matching emulator-load command.
+static const char* cu_lf_type_name(uint16_t t) {
+    switch(t) {
+    case CU_TAG_TYPE_EM410X: return "EM410x";
+    case CU_TAG_TYPE_FDXB: return "FDX-B";
+    case CU_TAG_TYPE_PAC: return "PAC/Stanley";
+    case CU_TAG_TYPE_VIKING: return "Viking";
+    case CU_TAG_TYPE_JABLOTRON: return "Jablotron";
+    case CU_TAG_TYPE_HID_PROX: return "HID Prox";
+    case CU_TAG_TYPE_IOPROX: return "ioProx";
+    case CU_TAG_TYPE_INDALA: return "Indala";
+    default: return "LF tag";
+    }
+}
+
+static uint16_t cu_lf_set_emu_cmd(uint16_t t) {
+    switch(t) {
+    case CU_TAG_TYPE_EM410X: return CU_CMD_EM410X_SET_EMU_ID;
+    case CU_TAG_TYPE_FDXB: return CU_CMD_FDXB_SET_EMU_ID;
+    case CU_TAG_TYPE_PAC: return CU_CMD_PAC_SET_EMU_ID;
+    case CU_TAG_TYPE_VIKING: return CU_CMD_VIKING_SET_EMU_ID;
+    case CU_TAG_TYPE_JABLOTRON: return CU_CMD_JABLOTRON_SET_EMU_ID;
+    case CU_TAG_TYPE_HID_PROX: return CU_CMD_HIDPROX_SET_EMU_ID;
+    case CU_TAG_TYPE_IOPROX: return CU_CMD_IOPROX_SET_EMU_ID;
+    case CU_TAG_TYPE_INDALA: return CU_CMD_INDALA_SET_EMU_ID;
+    default: return 0;
+    }
+}
+
 static void nfc_scene_chameleon_read_mode_menu(NfcApp* nfc) {
     Submenu* submenu = nfc->submenu;
     submenu_reset(submenu);
     submenu_set_header(submenu, "Read into slot");
     submenu_add_item(
-        submenu, "LF: EM410x", ChameleonReadMenuLf, nfc_scene_chameleon_read_cb, nfc);
+        submenu, "LF: auto-detect", ChameleonReadMenuLf, nfc_scene_chameleon_read_cb, nfc);
     submenu_add_item(
         submenu, "HF: 14443-A UID", ChameleonReadMenuHf, nfc_scene_chameleon_read_cb, nfc);
     submenu_add_item(
@@ -53,7 +82,13 @@ static void nfc_scene_chameleon_read_mode_menu(NfcApp* nfc) {
 static void nfc_scene_chameleon_read_slot_menu(NfcApp* nfc) {
     Submenu* submenu = nfc->submenu;
     submenu_reset(submenu);
-    submenu_set_header(submenu, "Push to which slot?");
+    char hdr[32];
+    if(nfc->chameleon_read_hf) {
+        snprintf(hdr, sizeof(hdr), "14443-A -> slot?");
+    } else {
+        snprintf(hdr, sizeof(hdr), "%s -> slot?", cu_lf_type_name(nfc->chameleon_hf_type));
+    }
+    submenu_set_header(submenu, hdr);
     for(uint8_t i = 0; i < 8; i++) {
         char line[16];
         snprintf(line, sizeof(line), "Slot %u", i + 1);
@@ -76,6 +111,10 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
     if(event.type != SceneManagerEventTypeCustom) return false;
 
     if(event.event == ChameleonReadEventScan) {
+        // The CU boots in tag/emulate mode (and Arm/Hitag2 leave it emulating);
+        // reader scans return nothing unless we switch it to reader mode first.
+        uint8_t reader = 1;
+        cu_do(nfc, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1);
         uint16_t st = 0, rl = 0;
         bool ok;
         if(nfc->chameleon_read_hf) {
@@ -91,13 +130,33 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
                      3000) &&
                  st == CU_STATUS_HF_TAG_OK && rl >= 4;
         } else {
-            uint8_t raw[16];
+            // EM410x is by far the most common LF tag; its dedicated reader has a
+            // full read window, whereas LF_SEARCH gives each protocol only a short
+            // slice and can miss EM410x. So try EM410X_SCAN first, then fall back
+            // to the full sweep (HID/ioProx/PAC/Viking/Jablotron/FDX-B/Indala...).
+            // Both reply tagtype[2 BE]|id.
+            uint8_t raw[24];
             ok = chameleon_ble_exchange(
                      nfc->chameleon, CU_CMD_EM410X_SCAN, NULL, 0, &st, raw, sizeof(raw), &rl, 3000) &&
-                 st == CU_STATUS_LF_TAG_OK && rl >= 7; // tagtype[2]+id[5]
+                 st == CU_STATUS_LF_TAG_OK && rl >= 7;
             if(ok) {
-                memcpy(nfc->chameleon_scratch, &raw[2], 5); // EM id only
+                nfc->chameleon_hf_type = CU_TAG_TYPE_EM410X;
+                memcpy(nfc->chameleon_scratch, &raw[2], 5);
                 rl = 5;
+            } else {
+                ok = chameleon_ble_exchange(
+                         nfc->chameleon, CU_CMD_LF_SEARCH, NULL, 0, &st, raw, sizeof(raw), &rl,
+                         6000) &&
+                     st == CU_STATUS_LF_TAG_OK && rl >= 3;
+                if(ok) {
+                    // Reuse chameleon_hf_type to carry the detected LF type for push.
+                    nfc->chameleon_hf_type = ((uint16_t)raw[0] << 8) | raw[1];
+                    uint16_t idlen = rl - 2;
+                    if(idlen > sizeof(nfc->chameleon_scratch))
+                        idlen = sizeof(nfc->chameleon_scratch);
+                    memcpy(nfc->chameleon_scratch, &raw[2], idlen);
+                    rl = idlen;
+                }
             }
         }
         nfc->chameleon_scratch_len = ok ? rl : 0;
@@ -129,12 +188,15 @@ bool nfc_scene_chameleon_read_on_event(void* context, SceneManagerEvent event) {
                      nfc->chameleon_scratch_len) &&
                  cu_do(nfc, CU_CMD_SLOT_DATA_CONFIG_SAVE, NULL, 0);
         } else {
-            uint8_t tt[3] = {slot, (CU_TAG_TYPE_EM410X >> 8) & 0xFF, CU_TAG_TYPE_EM410X & 0xFF};
+            uint16_t lf_type = nfc->chameleon_hf_type ? nfc->chameleon_hf_type :
+                                                         CU_TAG_TYPE_EM410X;
+            uint16_t emu_cmd = cu_lf_set_emu_cmd(lf_type);
+            uint8_t tt[3] = {slot, (lf_type >> 8) & 0xFF, lf_type & 0xFF};
             uint8_t en[3] = {slot, CU_TAG_SENSE_LF, 1};
-            ok = cu_do(nfc, CU_CMD_SET_ACTIVE_SLOT, &slot, 1) &&
+            ok = emu_cmd != 0 && cu_do(nfc, CU_CMD_SET_ACTIVE_SLOT, &slot, 1) &&
                  cu_do(nfc, CU_CMD_SET_SLOT_TAG_TYPE, tt, 3) &&
                  cu_do(nfc, CU_CMD_SET_SLOT_ENABLE, en, 3) &&
-                 cu_do(nfc, CU_CMD_EM410X_SET_EMU_ID, nfc->chameleon_scratch, 5) &&
+                 cu_do(nfc, emu_cmd, nfc->chameleon_scratch, nfc->chameleon_scratch_len) &&
                  cu_do(nfc, CU_CMD_SLOT_DATA_CONFIG_SAVE, NULL, 0);
         }
         if(ok) {

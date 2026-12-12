@@ -72,9 +72,9 @@ bool nfc_scene_chameleon_slots_on_event(void* context, SceneManagerEvent event) 
             nfc_scene_chameleon_slots_load(nfc);
             consumed = true;
         } else if(event.event < 8) {
-            // Informational in Task 3; Arm/Read/Write (later tasks) act on the
-            // selected slot. Remember it for them.
+            // Remember the slot and open its per-slot action menu.
             nfc->chameleon_selected = (uint8_t)event.event;
+            scene_manager_next_scene(nfc->scene_manager, NfcSceneChameleonSlot);
             consumed = true;
         }
     }
