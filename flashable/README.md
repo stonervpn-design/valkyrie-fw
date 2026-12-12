@@ -7,7 +7,8 @@ Pre-built, ready-to-flash Valkyrie F7 firmware.
 ## ⚠️ Requires the Full BLE radio stack
 
 Valkyrie's Bluetooth features — **Connect to Chameleon Ultra over BLE**, the new **BLE Central**
-app (Apps → Bluetooth: scan, connect, explore/read/write/subscribe GATT, capture to SD), and any
+app (Apps → Bluetooth: scan, connect, explore/read/write/subscribe GATT, capture to SD, and a
+Vuln Hunt that audits a selected peer — passive by default, active probe opt-in), and any
 other BLE-central function — require the **Full** STM32WB BLE radio stack. **Stock Flippers ship with the _Light_
 stack**, which cannot act as a BLE central. The firmware still **boots and runs** on a Light-stack
 Flipper; the BLE-central features are simply unavailable until you switch to the Full stack.
