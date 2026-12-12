@@ -10,7 +10,7 @@
 #define VULN_PROBE    2
 #define VULN_PROBE_GO 3
 
-/* sub-view (app->char_subview) */
+/* sub-view (app->vuln_subview) */
 #define ST_LOADING 0
 #define ST_HUB     1
 #define ST_REPORT  2
@@ -29,6 +29,9 @@ static char sev_letter(BceVulnSeverity s) {
 
 /* Runs the analyzer over the current tree, formats a ranked report into
  * text_box_store, and returns the finding count. */
+/* Runs on the GUI thread. Safe to read the tree lock-free because it is only
+ * called from a ...Done custom event, by which point the worker has returned to
+ * its queue and no connect/enumerate path is reachable from this scene. */
 static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
     const BceDevice* d = bce_engine_device(app->engine);
     BceLinkFacts lf = {
@@ -94,7 +97,7 @@ static void vuln_build_hub(BleCentralApp* app, size_t count) {
     submenu_set_header(app->submenu, header);
     submenu_add_item(app->submenu, "View findings", VULN_VIEW, vuln_item_cb, app);
     submenu_add_item(app->submenu, "Active probe (writes!)", VULN_PROBE, vuln_item_cb, app);
-    app->char_subview = ST_HUB; /* reuse the generic subview field */
+    app->vuln_subview = ST_HUB;
 }
 
 static void vuln_confirm_button_cb(GuiButtonType type, InputType input, void* context) {
@@ -117,13 +120,13 @@ static void vuln_show_confirm(BleCentralApp* app) {
         "Writes each writable char\nback with its own bytes.\nMay trigger device actions.");
     widget_add_button_element(
         app->widget, GuiButtonTypeCenter, "Probe", vuln_confirm_button_cb, app);
-    app->char_subview = ST_CONFIRM;
+    app->vuln_subview = ST_CONFIRM;
     view_dispatcher_switch_to_view(app->view_dispatcher, BceViewWidget);
 }
 
 void ble_central_scene_vuln_on_enter(void* context) {
     BleCentralApp* app = context;
-    app->char_subview = ST_LOADING;
+    app->vuln_subview = ST_LOADING;
     view_dispatcher_switch_to_view(app->view_dispatcher, BceViewLoading);
     bce_engine_vuln_read_all(app->engine);
 }
@@ -132,7 +135,7 @@ bool ble_central_scene_vuln_on_event(void* context, SceneManagerEvent event) {
     BleCentralApp* app = context;
 
     if(event.type == SceneManagerEventTypeBack) {
-        if(app->char_subview == ST_REPORT || app->char_subview == ST_CONFIRM) {
+        if(app->vuln_subview == ST_REPORT || app->vuln_subview == ST_CONFIRM) {
             vuln_build_hub(app, scene_manager_get_scene_state(app->scene_manager, BceSceneVuln));
             view_dispatcher_switch_to_view(app->view_dispatcher, BceViewSubmenu);
             return true;
@@ -150,7 +153,7 @@ bool ble_central_scene_vuln_on_event(void* context, SceneManagerEvent event) {
                 if(evt == BceEvtVulnProbeDone) {
                     text_box_set_text(app->text_box, furi_string_get_cstr(app->text_box_store));
                     text_box_set_focus(app->text_box, TextBoxFocusStart);
-                    app->char_subview = ST_REPORT;
+                    app->vuln_subview = ST_REPORT;
                     view_dispatcher_switch_to_view(app->view_dispatcher, BceViewTextBox);
                 } else {
                     vuln_build_hub(app, n);
@@ -162,7 +165,7 @@ bool ble_central_scene_vuln_on_event(void* context, SceneManagerEvent event) {
         if(event.event == VULN_VIEW) {
             text_box_set_text(app->text_box, furi_string_get_cstr(app->text_box_store));
             text_box_set_focus(app->text_box, TextBoxFocusStart);
-            app->char_subview = ST_REPORT;
+            app->vuln_subview = ST_REPORT;
             view_dispatcher_switch_to_view(app->view_dispatcher, BceViewTextBox);
             return true;
         }
@@ -171,7 +174,7 @@ bool ble_central_scene_vuln_on_event(void* context, SceneManagerEvent event) {
             return true;
         }
         if(event.event == VULN_PROBE_GO) {
-            app->char_subview = ST_LOADING;
+            app->vuln_subview = ST_LOADING;
             view_dispatcher_switch_to_view(app->view_dispatcher, BceViewLoading);
             bce_engine_vuln_probe(app->engine);
             return true;
@@ -185,5 +188,5 @@ void ble_central_scene_vuln_on_exit(void* context) {
     BleCentralApp* app = context;
     submenu_reset(app->submenu);
     widget_reset(app->widget);
-    app->char_subview = ST_HUB;
+    app->vuln_subview = ST_HUB;
 }

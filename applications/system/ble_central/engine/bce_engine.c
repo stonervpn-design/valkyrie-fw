@@ -382,7 +382,9 @@ BceEngine* bce_engine_alloc(void) {
     ble_central_init();
     ble_central_set_notify_callback(notify_cb, e);
 
-    e->worker = furi_thread_alloc_ex("BceWorker", 2048, bce_worker, e);
+    /* 3072: vuln read-all/probe keep a handle list + 244B value buffer live
+     * across the deep ble_central_read/write call chain. */
+    e->worker = furi_thread_alloc_ex("BceWorker", 3072, bce_worker, e);
     furi_thread_start(e->worker);
     return e;
 }
