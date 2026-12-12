@@ -91,28 +91,8 @@ static bool fiat_cu_ble_open(FiatCuCtx* ctx) {
  * The encoder recomputes Hop/Raw from the Hitag2 key+epoch, so Cnt/epoch start at 0. */
 static void fiat_cu_synth(SubGhzTxRx* txrx, uint32_t uid, uint8_t button, const uint8_t key[6]) {
     subghz_txrx_set_preset(txrx, FIAT_CU_PRESET, FIAT_CU_FREQ, NULL, 0);
-    FlipperFormat* fff = subghz_txrx_get_fff_data(txrx);
-    Stream* s = flipper_format_get_raw_stream(fff);
-    stream_clean(s);
-    flipper_format_write_header_cstr(fff, "Flipper SubGhz Key File", 1);
-    uint32_t v32 = FIAT_CU_FREQ;
-    flipper_format_write_uint32(fff, "Frequency", &v32, 1);
-    flipper_format_write_string_cstr(fff, "Preset", FIAT_CU_PRESET);
-    flipper_format_write_string_cstr(fff, "Protocol", FIAT_V1_PROTOCOL_NAME);
-    v32 = FIAT_CU_BIT;
-    flipper_format_write_uint32(fff, "Bit", &v32, 1);
-    uint8_t keygen[8] = {
-        (uint8_t)(uid >> 24), (uint8_t)(uid >> 16), (uint8_t)(uid >> 8), (uint8_t)uid, 0, 0, 0, 0};
-    flipper_format_write_hex(fff, "Key", keygen, 8);
-    v32 = uid;
-    flipper_format_write_uint32(fff, "Serial", &v32, 1);
-    v32 = button;
-    flipper_format_write_uint32(fff, "Btn", &v32, 1);
-    v32 = 0;
-    flipper_format_write_uint32(fff, "Cnt", &v32, 1);
-    flipper_format_write_hex(fff, FIAT_V1_HITAG2_KEY_FIELD, key, 6);
-    v32 = 0;
-    flipper_format_write_uint32(fff, FIAT_V1_HITAG2_EPOCH_FIELD, &v32, 1);
+    // Shared with the NFC Chameleon Hitag2->fob path (exported firmware API).
+    fiat_v1_fob_record_write(subghz_txrx_get_fff_data(txrx), uid, button, key);
 }
 
 static void fiat_cu_apply(SubGhz* subghz, FiatCuCtx* ctx) {

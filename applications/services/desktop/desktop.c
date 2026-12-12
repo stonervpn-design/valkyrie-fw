@@ -19,6 +19,7 @@
 #include "scenes/desktop_scene.h"
 #include "scenes/desktop_scene_locked.h"
 #include "helpers/pin_code.h"
+#include "helpers/desktop_integrity.h"
 #include "furi_hal_power.h"
 #include <power/power_service/power.h>
 #include <gui/modules/valkyrie_theme.h>
@@ -1231,8 +1232,15 @@ static void desktop_tick_event_callback(void* context) {
         bool int_ok = storage_file_exists(s, VALKYRIE_SETTINGS_INT_PATH);
         bool ext_ok = sd_present && storage_file_exists(s, VALKYRIE_SETTINGS_EXT_PATH);
 
+        const char* pin_pending = EXT_PATH("apps_data/valkyrie_setup/valkyrie_pend.tmp");
+        bool finalize_pending = sd_present && storage_file_exists(s, pin_pending);
+        bool setup_flag = storage_file_exists(s, VALKYRIE_SETUP_FLAG_PATH);
+
         if(!int_ok && !ext_ok) {
-            if(storage_file_exists(s, VALKYRIE_SETUP_FLAG_PATH)) {
+            /* Reset only on genuine data loss. If a setup-finalize is pending,
+             * Valkyrie.data is about to be created below this tick -- do not
+             * reset, or the device loops forever (e.g. a no-PIN first setup). */
+            if(desktop_integrity_should_reset(int_ok, ext_ok, setup_flag, finalize_pending)) {
                 furi_hal_power_reset();
             }
         } else if(!int_ok && ext_ok) {
@@ -1250,7 +1258,6 @@ static void desktop_tick_event_callback(void* context) {
                 storage_common_copy(s, VALKYRIE_SETUP_FLAG_EXT_PATH, VALKYRIE_SETUP_FLAG_PATH);
             }
 
-            const char* pin_pending = EXT_PATH("apps_data/valkyrie_setup/valkyrie_pend.tmp");
             if(storage_file_exists(s, pin_pending)) {
                 File* pf = storage_file_alloc(s);
                 if(storage_file_open(pf, pin_pending, FSAM_READ, FSOM_OPEN_EXISTING)) {
@@ -1263,7 +1270,15 @@ static void desktop_tick_event_callback(void* context) {
                         pin.length = 0;
                     }
                     storage_file_close(pf);
-                    if(pin.length > 0) desktop_pin_code_set(&pin);
+                    if(pin.length > 0) {
+                        /* PIN set in the wizard -> persist Valkyrie.data with it. */
+                        desktop_pin_code_set(&pin);
+                    } else {
+                        /* No-PIN finalize marker -> create a valid default
+                         * Valkyrie.data so the integrity check sees a completed
+                         * setup and stops the reset loop. */
+                        valkyrie_settings_write();
+                    }
                 }
                 storage_file_free(pf);
                 storage_common_remove(s, pin_pending);

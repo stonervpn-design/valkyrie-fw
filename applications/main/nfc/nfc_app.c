@@ -125,6 +125,8 @@ NfcApp* nfc_app_alloc(void) {
     instance->file_path = furi_string_alloc_set(NFC_APP_FOLDER);
     instance->file_name = furi_string_alloc();
 
+    instance->chameleon = chameleon_ble_alloc();
+
     return instance;
 }
 
@@ -229,6 +231,8 @@ void nfc_app_free(NfcApp* instance) {
     }
 
     nfc_free(instance->nfc);
+
+    chameleon_ble_free(instance->chameleon);
 
     nfc_detected_protocols_free(instance->detected_protocols);
     felica_auth_free(instance->felica_auth);

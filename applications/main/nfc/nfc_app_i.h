@@ -36,6 +36,7 @@
 #include "helpers/nfc_supported_cards.h"
 #include "helpers/felica_auth.h"
 #include "helpers/slix_unlock.h"
+#include "helpers/chameleon_ble/chameleon_ble.h"
 
 #include <flipper_application/plugins/composite_resolver.h>
 #include <loader/loader.h>
@@ -168,6 +169,16 @@ typedef struct {
     bool cache_key_fed;
 } NfcMfPlusDictAttackContext;
 
+#define NFC_CHAMELEON_MAX_DEVICES 16
+#define NFC_CHAMELEON_NAME_SIZE   24
+
+typedef struct {
+    uint8_t addr[6];
+    uint8_t addr_type;
+    int8_t rssi;
+    char name[NFC_CHAMELEON_NAME_SIZE];
+} NfcChameleonDevice;
+
 struct NfcApp {
     DialogsApp* dialogs;
     Storage* storage;
@@ -224,6 +235,20 @@ struct NfcApp {
     FuriString* file_path;
     FuriString* file_name;
     FuriTimer* timer;
+
+    // Chameleon Ultra over BLE (central role; requires Full BLE stack)
+    ChameleonBle* chameleon;
+    NfcChameleonDevice chameleon_devices[NFC_CHAMELEON_MAX_DEVICES];
+    uint8_t chameleon_device_count;
+    uint8_t chameleon_selected;
+    bool chameleon_adv_suspended;
+    uint8_t chameleon_scratch[64]; // last scanned tag payload (read->slot / write)
+    uint16_t chameleon_scratch_len;
+    bool chameleon_read_hf; // last read: true=HF 14443-A, false=LF EM410x
+    uint16_t chameleon_hf_type; // HF carrier tag type for read->slot (MIFARE_1024 / NTAG_215)
+    uint8_t chameleon_hitag2_pages[32]; // last Hitag2 dump (8 pages)
+    uint8_t chameleon_fiat_key[6]; // derived Fiat V1 RKE key (brev48 of pm3 key)
+    bool chameleon_fiat_key_valid;
 };
 
 typedef enum {

@@ -58,14 +58,5 @@ void subghz_protocol_psa_known_seeds_clear(void);
 bool subghz_protocol_psa_known_seeds_add(uint32_t seed);
 uint8_t subghz_protocol_psa_known_seeds_count(void);
 
-/* Decrypt a raw key1/key2 with the known-seed table -> plaintext fields.
- * Lets the encoder roll an undecrypted capture of a known remote. */
-bool subghz_protocol_psa_known_seed_decrypt(
-    uint32_t key1_high,
-    uint32_t key1_low,
-    uint32_t key2_low,
-    uint32_t* out_serial,
-    uint32_t* out_counter,
-    uint8_t* out_button,
-    uint16_t* out_crc,
-    uint32_t* out_seed);
+/* subghz_protocol_psa_known_seed_decrypt() is declared in public_api.h so it can
+ * be exported to the enc_psa.fal encoder plugin; include that for the prototype. */

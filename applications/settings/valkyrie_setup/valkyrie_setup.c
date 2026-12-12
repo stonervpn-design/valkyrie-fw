@@ -611,6 +611,12 @@ int32_t valkyrie_setup_app(void* p) {
     view_dispatcher_run(app->view_dispatcher);
 
     bool write_flag = !wiper_launch;
+    /* Capture whether a PIN was set before the model is freed. When setup
+     * completes WITHOUT a PIN, the PIN path never wrote the pending marker,
+     * so Valkyrie.data would never be created and the desktop integrity check
+     * would reset-loop. Drop a length-0 finalize marker so the desktop creates
+     * a valid no-PIN Valkyrie.data on its next integrity tick. */
+    bool pin_set = app->model->pin_changed;
 
     view_dispatcher_remove_view(app->view_dispatcher, ViewIdMain);
     view_dispatcher_remove_view(app->view_dispatcher, ViewIdTextInput);
@@ -624,7 +630,10 @@ int32_t valkyrie_setup_app(void* p) {
     free(app->model);
     free(app);
 
-    if(write_flag) valkyrie_setup_write_flag();
+    if(write_flag) {
+        if(!pin_set) valkyrie_setup_write_pending_pin("", 0);
+        valkyrie_setup_write_flag();
+    }
 
     return 0;
 }

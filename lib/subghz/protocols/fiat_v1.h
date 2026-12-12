@@ -31,6 +31,11 @@ SubGhzProtocolStatus
     subghz_protocol_decoder_fiat_v1_deserialize(void* context, FlipperFormat* flipper_format);
 void subghz_protocol_decoder_fiat_v1_get_string(void* context, FuriString* output);
 
+/** Write a fresh, transmittable Fiat V1 record into an open FlipperFormat from a
+ * Hitag2-recovered 48-bit key (uid = fob serial, button, key[6] = fiat bit order).
+ * Shared by the Sub-GHz CU scene and the NFC Chameleon Hitag2->fob path. */
+void fiat_v1_fob_record_write(FlipperFormat* fff, uint32_t uid, uint8_t button, const uint8_t key[6]);
+
 uint32_t fiat_v1_hitag2_recovery_total(void);
 uint32_t fiat_v1_hitag2_recovery_total_range(uint8_t key_start, uint8_t key_end);
 
