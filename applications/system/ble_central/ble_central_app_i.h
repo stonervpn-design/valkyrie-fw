@@ -33,6 +33,7 @@ typedef enum {
     BceSceneChars,
     BceSceneChar,
     BceSceneCapture,
+    BceSceneVuln,
     BceSceneCount,
 } BceSceneId;
 
