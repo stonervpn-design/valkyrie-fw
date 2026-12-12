@@ -2,6 +2,7 @@
 
 #include <furi.h>
 #include "bce_model.h"
+#include "../profiles/bce_profiles.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,6 +34,7 @@ typedef struct {
     int8_t rssi;
     char name[32];
     const char* profile_name;
+    BceProfileClass profile_class;
 } BceScanEntry;
 
 typedef struct {

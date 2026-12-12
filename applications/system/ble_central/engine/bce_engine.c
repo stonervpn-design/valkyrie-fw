@@ -113,8 +113,11 @@ static void scan_cb(const BleCentralAdvReport* report, void* ctx) {
         ent->name[sizeof(ent->name) - 1] = '\0';
     }
     /* keep the most specific profile seen across primary + scan-rsp */
-    const char* prof = bce_profile_name_for(report);
-    if(!ent->profile_name) ent->profile_name = prof;
+    const BceProfile* prof = bce_profile_identify(report);
+    if(!ent->profile_name || ent->profile_class == BceClassGeneric) {
+        ent->profile_name = prof->name;
+        ent->profile_class = prof->klass;
+    }
     furi_mutex_release(e->scan_mutex);
     bce_fire(e, BceEvtScanUpdated);
 }
@@ -321,10 +324,10 @@ uint8_t bce_engine_last_status(BceEngine* e) {
 
 void bce_engine_scan_start(BceEngine* e) {
     if(e->scanning) return;
-    if(furi_hal_bt_is_advertising()) {
-        furi_hal_bt_stop_advertising();
-        e->advertising_stopped = true;
-    }
+    /* is_advertising isn't exported to faps, so stop unconditionally and restore
+     * advertising at free (Flipper's resting state). */
+    furi_hal_bt_stop_advertising();
+    e->advertising_stopped = true;
     if(ble_central_scan_start(scan_cb, e)) e->scanning = true;
 }
 

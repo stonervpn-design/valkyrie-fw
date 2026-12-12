@@ -1,0 +1,13 @@
+App(
+    appid="ble_central",
+    name="BLE Central",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="ble_central_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Bluetooth",
+    fap_icon="ble_central.png",
+    fap_description="BLE central attack toolkit: scan, connect, enumerate and read/write/subscribe/fuzz GATT, with public-signature device profiles. Needs the Full BLE radio stack.",
+    fap_author="Valkyrie",
+    fap_version="1.0",
+)
