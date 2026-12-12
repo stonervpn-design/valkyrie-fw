@@ -77,7 +77,9 @@ the decoder registry differs.
 | `valkyrie-v2.1-auto.dfu`       | Core1 firmware image only (auto)                  | **leaves it unchanged** | DFU (hold **Back + Left** on boot) → web updater / `qFlipper-cli`. No resources. |
 | `valkyrie-v2.1-gates.tgz`      | Full self-update bundle (gates)                   | **leaves it unchanged** | Same as the auto `.tgz`. |
 | `valkyrie-v2.1-gates.dfu`      | Core1 firmware image only (gates)                 | **leaves it unchanged** | Same as the auto `.dfu`. |
-| `valkyrie-fullble-stack.tgz`   | One-time Light → Full BLE stack swap (+ base fw)  | **installs Full stack** | See *Flashing the Full BLE stack* above. One-time, then flash your variant. |
+| `valkyrie-v2.1-auto-fullble.tgz`  | auto variant **+** one-time Light → Full BLE stack swap  | **installs Full stack** | One-pass: Full radio stack **and** the auto variant together. Follow the *Flashing the Full BLE stack* steps. No second variant flash needed. |
+| `valkyrie-v2.1-gates-fullble.tgz` | gates variant **+** one-time Light → Full BLE stack swap | **installs Full stack** | One-pass: Full radio stack **and** the gates variant together. Follow the *Flashing the Full BLE stack* steps. No second variant flash needed. |
+| `valkyrie-fullble-stack.tgz`   | One-time Light → Full BLE stack swap (+ base fw = gates) | **installs Full stack** | See *Flashing the Full BLE stack* above. Generic swap (gates base — best flash margin); then flash your variant if different. The per-variant `-fullble` packages above are simpler if you already know your variant. |
 
 > **The `-auto` / `-gates` `.tgz` and `.dfu` are radio-less** — they update firmware and resources
 > only and never touch your radio stack, so they are safe on either stack and will not revert a Full
