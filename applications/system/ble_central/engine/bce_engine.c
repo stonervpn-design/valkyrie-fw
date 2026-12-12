@@ -23,6 +23,8 @@ typedef enum {
     CmdWrite,
     CmdSubscribe,
     CmdUnsubscribe,
+    CmdScanStart,
+    CmdScanStop,
     CmdStop,
 } BceCmdType;
 
@@ -142,17 +144,22 @@ static void svc_cb(
     uint8_t uuid_len,
     void* ctx) {
     BceEngine* e = ctx;
+    furi_mutex_acquire(e->device_mutex, FuriWaitForever);
     if(e->device) bce_device_add_service(e->device, start_handle, end_handle, uuid, uuid_len);
+    furi_mutex_release(e->device_mutex);
 }
 
 static void chr_cb(uint16_t value_handle, uint8_t properties, const uint8_t* uuid, uint8_t uuid_len, void* ctx) {
     BceEngine* e = ctx;
+    furi_mutex_acquire(e->device_mutex, FuriWaitForever);
     if(e->enum_service) bce_service_add_char(e->enum_service, value_handle, properties, uuid, uuid_len);
+    furi_mutex_release(e->device_mutex);
 }
 
 /* ---- worker-thread command handlers ---- */
 
 static void do_connect(BceEngine* e, const uint8_t* addr, uint8_t addr_type) {
+    bce_engine_notify_clear(e); /* fresh peer: drop any prior device's notifications */
     if(!ble_central_connect(addr, addr_type, BCE_CONNECT_TIMEOUT_MS)) {
         e->last_status = ble_central_last_status();
         bce_fire(e, BceEvtConnectFailed);
@@ -212,6 +219,7 @@ static void do_write(BceEngine* e, uint16_t handle, const uint8_t* data, uint8_t
 }
 
 static void do_sub(BceEngine* e, uint16_t value_handle, bool enable) {
+    if(enable) bce_engine_notify_clear(e); /* focus the log on this characteristic */
     furi_mutex_acquire(e->device_mutex, FuriWaitForever);
     uint16_t service_end = 0;
     BceCharacteristic* c = find_char(e, value_handle, &service_end);
@@ -231,6 +239,21 @@ static void do_sub(BceEngine* e, uint16_t value_handle, bool enable) {
         if(!ok) e->last_status = ble_central_last_status();
     }
     bce_fire(e, BceEvtOpDone);
+}
+
+static void scan_start_now(BceEngine* e) {
+    if(e->scanning) return;
+    /* is_advertising isn't exported to faps, so stop unconditionally and restore
+     * advertising at free (Flipper's resting state). */
+    furi_hal_bt_stop_advertising();
+    e->advertising_stopped = true;
+    if(ble_central_scan_start(scan_cb, e)) e->scanning = true;
+}
+
+static void scan_stop_now(BceEngine* e) {
+    if(!e->scanning) return;
+    ble_central_scan_stop();
+    e->scanning = false;
 }
 
 static int32_t bce_worker(void* ctx) {
@@ -257,6 +280,12 @@ static int32_t bce_worker(void* ctx) {
             break;
         case CmdUnsubscribe:
             do_sub(e, cmd.handle, false);
+            break;
+        case CmdScanStart:
+            scan_start_now(e);
+            break;
+        case CmdScanStop:
+            scan_stop_now(e);
             break;
         }
     }
@@ -323,18 +352,15 @@ uint8_t bce_engine_last_status(BceEngine* e) {
 }
 
 void bce_engine_scan_start(BceEngine* e) {
-    if(e->scanning) return;
-    /* is_advertising isn't exported to faps, so stop unconditionally and restore
-     * advertising at free (Flipper's resting state). */
-    furi_hal_bt_stop_advertising();
-    e->advertising_stopped = true;
-    if(ble_central_scan_start(scan_cb, e)) e->scanning = true;
+    /* Serialized on the worker so a scan never overlaps an in-flight
+     * connect/enumerate (controller allows one GAP procedure at a time). */
+    BceCmd c = {.type = CmdScanStart};
+    post(e, &c);
 }
 
 void bce_engine_scan_stop(BceEngine* e) {
-    if(!e->scanning) return;
-    ble_central_scan_stop();
-    e->scanning = false;
+    BceCmd c = {.type = CmdScanStop};
+    post(e, &c);
 }
 
 size_t bce_engine_scan_count(BceEngine* e) {
