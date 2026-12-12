@@ -22,6 +22,8 @@ typedef enum {
     BceEvtDisconnected,
     BceEvtOpDone, /* read/write/subscribe/unsubscribe finished */
     BceEvtNotify, /* a notification was appended to the log */
+    BceEvtVulnReadDone, /* vuln-hunt read-all swept every readable char */
+    BceEvtVulnProbeDone, /* vuln-hunt active probe finished */
 } BceEngineEvent;
 
 /* Fired from the worker or BLE event thread; the app impl must only hop to the
@@ -82,6 +84,15 @@ void bce_engine_unsubscribe(BceEngine* e, uint16_t value_handle);
 size_t bce_engine_notify_count(BceEngine* e);
 bool bce_engine_notify_at(BceEngine* e, size_t i, BceNotifyEntry* out);
 void bce_engine_notify_clear(BceEngine* e);
+
+/* Vuln hunt. read_all blocking-reads every readable char into the tree, then
+ * fires BceEvtVulnReadDone. probe round-trip-writes the EXACT cached bytes of
+ * every writable char (idempotent) to confirm auth-free write access, recording
+ * the handles that accepted the write, then fires BceEvtVulnProbeDone. */
+void bce_engine_vuln_read_all(BceEngine* e);
+void bce_engine_vuln_probe(BceEngine* e);
+size_t bce_engine_vuln_confirmed_count(BceEngine* e);
+bool bce_engine_vuln_confirmed(BceEngine* e, size_t i, uint16_t* handle);
 
 #ifdef __cplusplus
 }
