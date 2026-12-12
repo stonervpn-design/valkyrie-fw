@@ -88,6 +88,7 @@ static void ch_build_menu(BleCentralApp* app, const char* status) {
 void ble_central_scene_char_on_enter(void* context) {
     BleCentralApp* app = context;
     app->char_pending = 0;
+    app->char_subview = SUB_MENU; /* don't trust prior scenes to have left it 0 */
     byte_input_set_result_callback(
         app->byte_input, byte_input_done, NULL, app, app->write_buf, 0);
     ch_build_menu(app, NULL);

@@ -25,6 +25,8 @@ typedef enum {
     CmdUnsubscribe,
     CmdScanStart,
     CmdScanStop,
+    CmdVulnReadAll,
+    CmdVulnProbe,
     CmdStop,
 } BceCmdType;
 
@@ -58,6 +60,9 @@ struct BceEngine {
     FuriMutex* notify_mutex;
     BceNotifyEntry notify[BCE_NOTIFY_MAX];
     size_t notify_count;
+
+    uint16_t vuln_confirmed[32];
+    size_t vuln_confirmed_count;
 
     uint8_t last_status;
     bool connected;
@@ -241,6 +246,64 @@ static void do_sub(BceEngine* e, uint16_t value_handle, bool enable) {
     bce_fire(e, BceEvtOpDone);
 }
 
+static void do_vuln_read_all(BceEngine* e) {
+    uint16_t handles[64];
+    size_t hc = 0;
+    furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+    if(e->device) {
+        for(size_t si = 0; si < bce_device_service_count(e->device); si++) {
+            BceService* s = bce_device_service_at(e->device, si);
+            for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+                BceCharacteristic* c = bce_service_char_at(s, ci);
+                if((bce_char_props(c) & 0x02) && hc < 64) handles[hc++] = bce_char_value_handle(c);
+            }
+        }
+    }
+    furi_mutex_release(e->device_mutex);
+
+    for(size_t i = 0; i < hc; i++) {
+        uint8_t buf[BCE_CHAR_VALUE_MAX];
+        uint8_t len = 0;
+        if(ble_central_read(handles[i], buf, sizeof(buf), &len, BCE_OP_TIMEOUT_MS)) {
+            furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+            BceCharacteristic* c = find_char(e, handles[i], NULL);
+            if(c) bce_char_set_value(c, buf, len);
+            furi_mutex_release(e->device_mutex);
+        }
+    }
+    bce_fire(e, BceEvtVulnReadDone);
+}
+
+static void do_vuln_probe(BceEngine* e) {
+    e->vuln_confirmed_count = 0;
+    /* iterate the (worker-owned, stable) tree; round-trip the cached bytes */
+    if(!e->device) {
+        bce_fire(e, BceEvtVulnProbeDone);
+        return;
+    }
+    for(size_t si = 0; si < bce_device_service_count(e->device); si++) {
+        BceService* s = bce_device_service_at(e->device, si);
+        for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+            BceCharacteristic* c = bce_service_char_at(s, ci);
+            uint8_t props = bce_char_props(c);
+            if(!(props & 0x0C)) continue; /* not writable */
+            uint8_t buf[BCE_CHAR_VALUE_MAX];
+            uint8_t len = 0;
+            furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+            const uint8_t* v = bce_char_value(c, &len);
+            if(len > 0) memcpy(buf, v, len);
+            uint16_t h = bce_char_value_handle(c);
+            furi_mutex_release(e->device_mutex);
+            if(len == 0) continue; /* nothing safe to round-trip */
+            bool wr = (props & 0x08) != 0;
+            if(ble_central_write(h, buf, len, wr, BCE_OP_TIMEOUT_MS)) {
+                if(e->vuln_confirmed_count < 32) e->vuln_confirmed[e->vuln_confirmed_count++] = h;
+            }
+        }
+    }
+    bce_fire(e, BceEvtVulnProbeDone);
+}
+
 static void scan_start_now(BceEngine* e) {
     if(e->scanning) return;
     /* is_advertising isn't exported to faps, so stop unconditionally and restore
@@ -287,6 +350,12 @@ static int32_t bce_worker(void* ctx) {
         case CmdScanStop:
             scan_stop_now(e);
             break;
+        case CmdVulnReadAll:
+            do_vuln_read_all(e);
+            break;
+        case CmdVulnProbe:
+            do_vuln_probe(e);
+            break;
         }
     }
     return 0;
@@ -313,7 +382,9 @@ BceEngine* bce_engine_alloc(void) {
     ble_central_init();
     ble_central_set_notify_callback(notify_cb, e);
 
-    e->worker = furi_thread_alloc_ex("BceWorker", 2048, bce_worker, e);
+    /* 3072: vuln read-all/probe keep a handle list + 244B value buffer live
+     * across the deep ble_central_read/write call chain. */
+    e->worker = furi_thread_alloc_ex("BceWorker", 3072, bce_worker, e);
     furi_thread_start(e->worker);
     return e;
 }
@@ -432,6 +503,35 @@ void bce_engine_subscribe(BceEngine* e, uint16_t value_handle) {
 void bce_engine_unsubscribe(BceEngine* e, uint16_t value_handle) {
     BceCmd c = {.type = CmdUnsubscribe, .handle = value_handle};
     post(e, &c);
+}
+
+void bce_engine_vuln_read_all(BceEngine* e) {
+    BceCmd c = {.type = CmdVulnReadAll};
+    post(e, &c);
+}
+
+void bce_engine_vuln_probe(BceEngine* e) {
+    BceCmd c = {.type = CmdVulnProbe};
+    post(e, &c);
+}
+
+size_t bce_engine_vuln_confirmed_count(BceEngine* e) {
+    size_t n;
+    furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+    n = e->vuln_confirmed_count;
+    furi_mutex_release(e->device_mutex);
+    return n;
+}
+
+bool bce_engine_vuln_confirmed(BceEngine* e, size_t i, uint16_t* handle) {
+    bool ok = false;
+    furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+    if(i < e->vuln_confirmed_count) {
+        *handle = e->vuln_confirmed[i];
+        ok = true;
+    }
+    furi_mutex_release(e->device_mutex);
+    return ok;
 }
 
 size_t bce_engine_notify_count(BceEngine* e) {

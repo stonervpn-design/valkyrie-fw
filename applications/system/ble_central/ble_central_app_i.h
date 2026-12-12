@@ -33,6 +33,7 @@ typedef enum {
     BceSceneChars,
     BceSceneChar,
     BceSceneCapture,
+    BceSceneVuln,
     BceSceneCount,
 } BceSceneId;
 
@@ -69,6 +70,7 @@ typedef struct BleCentralApp {
     bool subscribed;
     uint8_t char_subview; /* 0=menu 1=text 2=byte-input */
     uint8_t char_pending; /* 0=none 1=read 2=write 3=fuzz 4=notif-view */
+    uint8_t vuln_subview; /* vuln scene: 0=loading 1=hub 2=report 3=confirm */
 } BleCentralApp;
 
 extern const SceneManagerHandlers ble_central_scene_handlers;

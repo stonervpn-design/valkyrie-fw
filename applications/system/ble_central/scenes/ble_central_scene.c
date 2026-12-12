@@ -13,6 +13,7 @@ BCE_SCENE_DECL(services)
 BCE_SCENE_DECL(chars)
 BCE_SCENE_DECL(char)
 BCE_SCENE_DECL(capture)
+BCE_SCENE_DECL(vuln)
 
 static const AppSceneOnEnterCallback bce_on_enter[BceSceneCount] = {
     [BceSceneGate] = ble_central_scene_gate_on_enter,
@@ -22,6 +23,7 @@ static const AppSceneOnEnterCallback bce_on_enter[BceSceneCount] = {
     [BceSceneChars] = ble_central_scene_chars_on_enter,
     [BceSceneChar] = ble_central_scene_char_on_enter,
     [BceSceneCapture] = ble_central_scene_capture_on_enter,
+    [BceSceneVuln] = ble_central_scene_vuln_on_enter,
 };
 
 static const AppSceneOnEventCallback bce_on_event[BceSceneCount] = {
@@ -32,6 +34,7 @@ static const AppSceneOnEventCallback bce_on_event[BceSceneCount] = {
     [BceSceneChars] = ble_central_scene_chars_on_event,
     [BceSceneChar] = ble_central_scene_char_on_event,
     [BceSceneCapture] = ble_central_scene_capture_on_event,
+    [BceSceneVuln] = ble_central_scene_vuln_on_event,
 };
 
 static const AppSceneOnExitCallback bce_on_exit[BceSceneCount] = {
@@ -42,6 +45,7 @@ static const AppSceneOnExitCallback bce_on_exit[BceSceneCount] = {
     [BceSceneChars] = ble_central_scene_chars_on_exit,
     [BceSceneChar] = ble_central_scene_char_on_exit,
     [BceSceneCapture] = ble_central_scene_capture_on_exit,
+    [BceSceneVuln] = ble_central_scene_vuln_on_exit,
 };
 
 const SceneManagerHandlers ble_central_scene_handlers = {

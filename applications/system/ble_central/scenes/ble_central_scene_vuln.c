@@ -1,0 +1,192 @@
+#include "../ble_central_app_i.h"
+#include "engine/bce_vulnscan.h"
+#include <furi_hal_rtc.h>
+#include <stdio.h>
+#include <string.h>
+
+#define BCE_VULN_DIR EXT_PATH("apps_data/ble_central")
+
+#define VULN_VIEW     1
+#define VULN_PROBE    2
+#define VULN_PROBE_GO 3
+
+/* sub-view (app->vuln_subview) */
+#define ST_LOADING 0
+#define ST_HUB     1
+#define ST_REPORT  2
+#define ST_CONFIRM 3
+
+#define VULN_MAX 32
+
+static char sev_letter(BceVulnSeverity s) {
+    switch(s) {
+    case BceVulnHigh: return 'H';
+    case BceVulnMed: return 'M';
+    case BceVulnLow: return 'L';
+    default: return 'i';
+    }
+}
+
+/* Runs the analyzer over the current tree, formats a ranked report into
+ * text_box_store, and returns the finding count. */
+/* Runs on the GUI thread. Safe to read the tree lock-free because it is only
+ * called from a ...Done custom event, by which point the worker has returned to
+ * its queue and no connect/enumerate path is reachable from this scene. */
+static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
+    const BceDevice* d = bce_engine_device(app->engine);
+    BceLinkFacts lf = {
+        .addr_type = app->sel_addr_type,
+        .has_name = app->sel_profile_name != NULL,
+        .has_appearance = false,
+    };
+    BceVulnFinding* f = malloc(sizeof(BceVulnFinding) * VULN_MAX);
+    size_t n = d ? bce_vulnscan_run(d, lf, f, VULN_MAX) : 0;
+    size_t cc = include_confirmed ? bce_engine_vuln_confirmed_count(app->engine) : 0;
+
+    furi_string_reset(app->text_box_store);
+    const uint8_t* a = d ? bce_device_addr(d) : app->sel_addr;
+    furi_string_cat_printf(
+        app->text_box_store,
+        "Vuln Hunt %02X%02X%02X%02X%02X%02X\n%u findings\n\n",
+        a[0], a[1], a[2], a[3], a[4], a[5], (unsigned)(n + cc));
+    for(size_t i = 0; i < cc; i++) {
+        uint16_t h = 0;
+        bce_engine_vuln_confirmed(app->engine, i, &h);
+        furi_string_cat_printf(app->text_box_store, "[H] %04X CONFIRMED auth-free write\n", h);
+    }
+    for(size_t i = 0; i < n; i++) {
+        if(f[i].handle)
+            furi_string_cat_printf(
+                app->text_box_store, "[%c] %04X %s\n", sev_letter(f[i].sev), f[i].handle, f[i].text);
+        else
+            furi_string_cat_printf(
+                app->text_box_store, "[%c] %s\n", sev_letter(f[i].sev), f[i].text);
+    }
+    free(f);
+    return n + cc;
+}
+
+static void vuln_save(BleCentralApp* app) {
+    const BceDevice* d = bce_engine_device(app->engine);
+    if(!d) return;
+    storage_common_mkdir(app->storage, BCE_VULN_DIR);
+    const uint8_t* a = bce_device_addr(d);
+    uint32_t ts = furi_hal_rtc_get_timestamp();
+    char path[128];
+    snprintf(
+        path, sizeof(path), "%s/%02X%02X%02X%02X%02X%02X-%lu.vuln.txt", BCE_VULN_DIR,
+        a[0], a[1], a[2], a[3], a[4], a[5], (unsigned long)ts);
+    File* file = storage_file_alloc(app->storage);
+    if(storage_file_open(file, path, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        const char* s = furi_string_get_cstr(app->text_box_store);
+        storage_file_write(file, s, strlen(s));
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+}
+
+static void vuln_item_cb(void* context, uint32_t index) {
+    BleCentralApp* app = context;
+    view_dispatcher_send_custom_event(app->view_dispatcher, index);
+}
+
+static void vuln_build_hub(BleCentralApp* app, size_t count) {
+    submenu_reset(app->submenu);
+    char header[32];
+    snprintf(header, sizeof(header), "Vuln: %u findings", (unsigned)count);
+    submenu_set_header(app->submenu, header);
+    submenu_add_item(app->submenu, "View findings", VULN_VIEW, vuln_item_cb, app);
+    submenu_add_item(app->submenu, "Active probe (writes!)", VULN_PROBE, vuln_item_cb, app);
+    app->vuln_subview = ST_HUB;
+}
+
+static void vuln_confirm_button_cb(GuiButtonType type, InputType input, void* context) {
+    BleCentralApp* app = context;
+    if(type == GuiButtonTypeCenter && input == InputTypeShort)
+        view_dispatcher_send_custom_event(app->view_dispatcher, VULN_PROBE_GO);
+}
+
+static void vuln_show_confirm(BleCentralApp* app) {
+    widget_reset(app->widget);
+    widget_add_string_element(
+        app->widget, 64, 4, AlignCenter, AlignTop, FontPrimary, "Active probe");
+    widget_add_string_multiline_element(
+        app->widget,
+        64,
+        20,
+        AlignCenter,
+        AlignTop,
+        FontSecondary,
+        "Writes each writable char\nback with its own bytes.\nMay trigger device actions.");
+    widget_add_button_element(
+        app->widget, GuiButtonTypeCenter, "Probe", vuln_confirm_button_cb, app);
+    app->vuln_subview = ST_CONFIRM;
+    view_dispatcher_switch_to_view(app->view_dispatcher, BceViewWidget);
+}
+
+void ble_central_scene_vuln_on_enter(void* context) {
+    BleCentralApp* app = context;
+    app->vuln_subview = ST_LOADING;
+    view_dispatcher_switch_to_view(app->view_dispatcher, BceViewLoading);
+    bce_engine_vuln_read_all(app->engine);
+}
+
+bool ble_central_scene_vuln_on_event(void* context, SceneManagerEvent event) {
+    BleCentralApp* app = context;
+
+    if(event.type == SceneManagerEventTypeBack) {
+        if(app->vuln_subview == ST_REPORT || app->vuln_subview == ST_CONFIRM) {
+            vuln_build_hub(app, scene_manager_get_scene_state(app->scene_manager, BceSceneVuln));
+            view_dispatcher_switch_to_view(app->view_dispatcher, BceViewSubmenu);
+            return true;
+        }
+        return false; /* hub or loading -> pop to device */
+    }
+
+    if(event.type == SceneManagerEventTypeCustom) {
+        if(event.event >= BCE_ENGINE_EVENT_BASE) {
+            BceEngineEvent evt = (BceEngineEvent)(event.event - BCE_ENGINE_EVENT_BASE);
+            if(evt == BceEvtVulnReadDone || evt == BceEvtVulnProbeDone) {
+                size_t n = vuln_render(app, evt == BceEvtVulnProbeDone);
+                vuln_save(app);
+                scene_manager_set_scene_state(app->scene_manager, BceSceneVuln, n);
+                if(evt == BceEvtVulnProbeDone) {
+                    text_box_set_text(app->text_box, furi_string_get_cstr(app->text_box_store));
+                    text_box_set_focus(app->text_box, TextBoxFocusStart);
+                    app->vuln_subview = ST_REPORT;
+                    view_dispatcher_switch_to_view(app->view_dispatcher, BceViewTextBox);
+                } else {
+                    vuln_build_hub(app, n);
+                    view_dispatcher_switch_to_view(app->view_dispatcher, BceViewSubmenu);
+                }
+            }
+            return true;
+        }
+        if(event.event == VULN_VIEW) {
+            text_box_set_text(app->text_box, furi_string_get_cstr(app->text_box_store));
+            text_box_set_focus(app->text_box, TextBoxFocusStart);
+            app->vuln_subview = ST_REPORT;
+            view_dispatcher_switch_to_view(app->view_dispatcher, BceViewTextBox);
+            return true;
+        }
+        if(event.event == VULN_PROBE) {
+            vuln_show_confirm(app);
+            return true;
+        }
+        if(event.event == VULN_PROBE_GO) {
+            app->vuln_subview = ST_LOADING;
+            view_dispatcher_switch_to_view(app->view_dispatcher, BceViewLoading);
+            bce_engine_vuln_probe(app->engine);
+            return true;
+        }
+        return true;
+    }
+    return false;
+}
+
+void ble_central_scene_vuln_on_exit(void* context) {
+    BleCentralApp* app = context;
+    submenu_reset(app->submenu);
+    widget_reset(app->widget);
+    app->vuln_subview = ST_HUB;
+}

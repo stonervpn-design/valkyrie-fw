@@ -5,7 +5,8 @@
 #define DEV_EXPLORE    1
 #define DEV_PROFILE    2
 #define DEV_CAPTURE    3
-#define DEV_DISCONNECT 4
+#define DEV_VULN       4
+#define DEV_DISCONNECT 5
 
 /* scene state */
 #define DEV_STATE_CONNECTING 0
@@ -25,6 +26,7 @@ static void dev_build_menu(BleCentralApp* app) {
     const char* plabel = bce_profile_class_action_label(app->sel_profile_class);
     if(plabel) submenu_add_item(app->submenu, plabel, DEV_PROFILE, dev_item_cb, app);
     submenu_add_item(app->submenu, "Capture to SD", DEV_CAPTURE, dev_item_cb, app);
+    submenu_add_item(app->submenu, "Vuln Hunt", DEV_VULN, dev_item_cb, app);
     submenu_add_item(app->submenu, "Disconnect", DEV_DISCONNECT, dev_item_cb, app);
 }
 
@@ -83,6 +85,9 @@ bool ble_central_scene_device_on_event(void* context, SceneManagerEvent event) {
             break;
         case DEV_CAPTURE:
             scene_manager_next_scene(app->scene_manager, BceSceneCapture);
+            break;
+        case DEV_VULN:
+            scene_manager_next_scene(app->scene_manager, BceSceneVuln);
             break;
         case DEV_DISCONNECT:
             bce_engine_disconnect(app->engine);
