@@ -94,7 +94,7 @@ static void fiat_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
         "%s\r\n"
         "%08lX %03lX%01X %08lX\r\n"
         "Sync:%02X UID:%08lX\r\n"
-        "Btn:%02X [%s] Ctrl:%03lX\r\n"
+        "Btn:%02X [%s] Cnt:%03lX\r\n"
         "Tail:%u XOR:%02X\r\n"
         "Auth:%08lX\r\n",
         instance->generic.protocol_name,

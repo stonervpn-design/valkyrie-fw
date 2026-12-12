@@ -440,7 +440,12 @@ SubGhzProtocolStatus
             if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
                 control = override_cnt;
             } else if(fiat_v1_txraw == 0) {
-                control += (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                // An authenticated RKE fob must present a fresh counter every press,
+                // so advance by at least 1 even if the global "Counter increment"
+                // (rolling_counter_mult) is 0.
+                uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                if(step == 0U) step = 1U;
+                control += step;
             }
         }
 

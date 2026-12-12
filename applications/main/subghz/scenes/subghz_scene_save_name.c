@@ -4,6 +4,7 @@
 #include <lib/subghz/protocols/raw.h>
 #include <gui/modules/validators.h>
 #include <toolbox/name_generator.h>
+#include <storage/storage.h>
 
 static void subghz_scene_save_name_apply_prefix(SubGhz* subghz, char* name_buf, size_t max_len) {
     if(subghz->last_settings->file_prefix[0] == '\0') return;
@@ -12,6 +13,31 @@ static void subghz_scene_save_name_apply_prefix(SubGhz* subghz, char* name_buf, 
     snprintf(tmp, sizeof(tmp), "%s%s", subghz->last_settings->file_prefix, name_buf);
     strncpy(name_buf, tmp, max_len - 1);
     name_buf[max_len - 1] = '\0';
+}
+
+/* Auto-organise captures: derive a filesystem-safe sub-folder from the decoder /
+ * car-brand protocol name (e.g. "KIA/HYU V0" -> "KIA_HYU V0"), create it under
+ * /ext/subghz, and point file_path at it. Flat folder if proto is empty. */
+static void subghz_scene_save_name_set_proto_folder(const char* proto, FuriString* out_dir) {
+    if(proto == NULL || proto[0] == '\0') {
+        furi_string_set(out_dir, SUBGHZ_APP_FOLDER);
+        return;
+    }
+    char folder[SUBGHZ_MAX_LEN_NAME] = {0};
+    size_t j = 0;
+    for(size_t i = 0; proto[i] != '\0' && j < sizeof(folder) - 1U; i++) {
+        char c = proto[i];
+        if(c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' ||
+           c == '>' || c == '|') {
+            c = '_';
+        }
+        folder[j++] = c;
+    }
+    folder[j] = '\0';
+    furi_string_printf(out_dir, "%s/%s", SUBGHZ_APP_FOLDER, folder);
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_mkdir(storage, furi_string_get_cstr(out_dir));
+    furi_record_close(RECORD_STORAGE);
 }
 
 void subghz_scene_save_name_text_input_callback(void* context) {
@@ -35,31 +61,27 @@ void subghz_scene_save_name_on_enter(void* context) {
     if(!subghz_path_is_file(subghz->file_path)) {
         SubGhzProtocolDecoderBase* decoder_result = subghz_txrx_get_decoder(subghz->txrx);
 
-        bool skip_dec_is_present = false;
-        if(decoder_result != 0x0) {
-            if(decoder_result != NULL) {
-                if(strlen(decoder_result->protocol->name) != 0 &&
-                   subghz->last_settings->protocol_file_names) {
-                    if(!scene_manager_has_previous_scene(
-                           subghz->scene_manager, SubGhzSceneSetType)) {
-                        name_generator_make_auto_datetime(
-                            file_name_buf,
-                            SUBGHZ_MAX_LEN_NAME,
-                            decoder_result->protocol->name,
-                            datetime);
-                        subghz_scene_save_name_apply_prefix(
-                            subghz, file_name_buf, SUBGHZ_MAX_LEN_NAME);
-                        skip_dec_is_present = true;
-                    }
-                }
-            }
+        const char* proto_name = NULL;
+        if(decoder_result != NULL && decoder_result->protocol != NULL &&
+           strlen(decoder_result->protocol->name) != 0) {
+            proto_name = decoder_result->protocol->name;
         }
-        if(!skip_dec_is_present) {
-            name_generator_make_auto_datetime(file_name_buf, SUBGHZ_MAX_LEN_NAME, NULL, datetime);
-            subghz_scene_save_name_apply_prefix(subghz, file_name_buf, SUBGHZ_MAX_LEN_NAME);
+        bool from_set_type =
+            scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneSetType);
+
+        // Auto-organise: always stamp the date-time into the name, and (for a
+        // decoded capture that isn't a manual Add) file it in a per-decoder/
+        // car-brand sub-folder under /ext/subghz.
+        name_generator_make_detailed_datetime(
+            file_name_buf, SUBGHZ_MAX_LEN_NAME, proto_name, datetime);
+        subghz_scene_save_name_apply_prefix(subghz, file_name_buf, SUBGHZ_MAX_LEN_NAME);
+
+        if(proto_name != NULL && !from_set_type) {
+            subghz_scene_save_name_set_proto_folder(proto_name, subghz->file_path);
+        } else {
+            furi_string_set(subghz->file_path, SUBGHZ_APP_FOLDER);
         }
         furi_string_set(file_name, file_name_buf);
-        furi_string_set(subghz->file_path, SUBGHZ_APP_FOLDER);
 
         dev_name_empty = true;
     } else {
