@@ -261,15 +261,20 @@ static void do_vuln_read_all(BceEngine* e) {
     }
     furi_mutex_release(e->device_mutex);
 
-    for(size_t i = 0; i < hc; i++) {
-        uint8_t buf[BCE_CHAR_VALUE_MAX];
-        uint8_t len = 0;
-        if(ble_central_read(handles[i], buf, sizeof(buf), &len, BCE_OP_TIMEOUT_MS)) {
-            furi_mutex_acquire(e->device_mutex, FuriWaitForever);
-            BceCharacteristic* c = find_char(e, handles[i], NULL);
-            if(c) bce_char_set_value(c, buf, len);
-            furi_mutex_release(e->device_mutex);
+    /* buffer on the heap: this runs on the worker thread and descends into the
+     * deep ble_central_read call chain, so keep the stack frame tiny. */
+    uint8_t* buf = malloc(BCE_CHAR_VALUE_MAX);
+    if(buf) {
+        for(size_t i = 0; i < hc; i++) {
+            uint8_t len = 0;
+            if(ble_central_read(handles[i], buf, BCE_CHAR_VALUE_MAX, &len, BCE_OP_TIMEOUT_MS)) {
+                furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+                BceCharacteristic* c = find_char(e, handles[i], NULL);
+                if(c) bce_char_set_value(c, buf, len);
+                furi_mutex_release(e->device_mutex);
+            }
         }
+        free(buf);
     }
     bce_fire(e, BceEvtVulnReadDone);
 }
@@ -277,30 +282,30 @@ static void do_vuln_read_all(BceEngine* e) {
 static void do_vuln_probe(BceEngine* e) {
     e->vuln_confirmed_count = 0;
     /* iterate the (worker-owned, stable) tree; round-trip the cached bytes */
-    if(!e->device) {
-        bce_fire(e, BceEvtVulnProbeDone);
-        return;
-    }
-    for(size_t si = 0; si < bce_device_service_count(e->device); si++) {
-        BceService* s = bce_device_service_at(e->device, si);
-        for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
-            BceCharacteristic* c = bce_service_char_at(s, ci);
-            uint8_t props = bce_char_props(c);
-            if(!(props & 0x0C)) continue; /* not writable */
-            uint8_t buf[BCE_CHAR_VALUE_MAX];
-            uint8_t len = 0;
-            furi_mutex_acquire(e->device_mutex, FuriWaitForever);
-            const uint8_t* v = bce_char_value(c, &len);
-            if(len > 0) memcpy(buf, v, len);
-            uint16_t h = bce_char_value_handle(c);
-            furi_mutex_release(e->device_mutex);
-            if(len == 0) continue; /* nothing safe to round-trip */
-            bool wr = (props & 0x08) != 0;
-            if(ble_central_write(h, buf, len, wr, BCE_OP_TIMEOUT_MS)) {
-                if(e->vuln_confirmed_count < 32) e->vuln_confirmed[e->vuln_confirmed_count++] = h;
+    uint8_t* buf = malloc(BCE_CHAR_VALUE_MAX); /* keep worker stack frame tiny */
+    if(e->device && buf) {
+        for(size_t si = 0; si < bce_device_service_count(e->device); si++) {
+            BceService* s = bce_device_service_at(e->device, si);
+            for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+                BceCharacteristic* c = bce_service_char_at(s, ci);
+                uint8_t props = bce_char_props(c);
+                if(!(props & 0x0C)) continue; /* not writable */
+                uint8_t len = 0;
+                furi_mutex_acquire(e->device_mutex, FuriWaitForever);
+                const uint8_t* v = bce_char_value(c, &len);
+                if(len > 0) memcpy(buf, v, len);
+                uint16_t h = bce_char_value_handle(c);
+                furi_mutex_release(e->device_mutex);
+                if(len == 0) continue; /* nothing safe to round-trip */
+                bool wr = (props & 0x08) != 0;
+                if(ble_central_write(h, buf, len, wr, BCE_OP_TIMEOUT_MS)) {
+                    if(e->vuln_confirmed_count < 32)
+                        e->vuln_confirmed[e->vuln_confirmed_count++] = h;
+                }
             }
         }
     }
+    if(buf) free(buf);
     bce_fire(e, BceEvtVulnProbeDone);
 }
 
@@ -382,9 +387,10 @@ BceEngine* bce_engine_alloc(void) {
     ble_central_init();
     ble_central_set_notify_callback(notify_cb, e);
 
-    /* 3072: vuln read-all/probe keep a handle list + 244B value buffer live
-     * across the deep ble_central_read/write call chain. */
-    e->worker = furi_thread_alloc_ex("BceWorker", 3072, bce_worker, e);
+    /* 4096: the ble_central_read/write/enumerate calls descend deep into the
+     * stack's ACI/HCI layer; the vuln sweep drives them in a tight loop. Value
+     * buffers are heap-allocated to keep worker frames small. */
+    e->worker = furi_thread_alloc_ex("BceWorker", 4096, bce_worker, e);
     furi_thread_start(e->worker);
     return e;
 }
