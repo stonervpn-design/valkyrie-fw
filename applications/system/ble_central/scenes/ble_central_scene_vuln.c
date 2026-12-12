@@ -1,6 +1,7 @@
 #include "../ble_central_app_i.h"
 #include "engine/bce_vulnscan.h"
 #include "engine/bce_gattdict.h"
+#include "engine/bce_cve.h"
 #include <furi_hal_rtc.h>
 #include <stdio.h>
 #include <string.h>
@@ -52,6 +53,69 @@ static void vuln_fmt_char(const BceDevice* d, uint16_t handle, FuriString* out) 
                 (p & 0x10) ? "N" : "", (p & 0x20) ? "I" : "");
             return;
         }
+    }
+}
+
+/* Pulls the DIS string char whose 16-bit UUID is `want` into out (empty if
+ * absent). */
+static void vuln_dis_string(const BceDevice* d, uint16_t want, char* out, size_t out_size) {
+    out[0] = '\0';
+    for(size_t si = 0; si < bce_device_service_count(d); si++) {
+        BceService* s = bce_device_service_at(d, si);
+        for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+            BceCharacteristic* c = bce_service_char_at(s, ci);
+            uint8_t cl = 0;
+            const uint8_t* cu = bce_char_uuid(c, &cl);
+            if(cl != 2 || (uint16_t)(cu[0] | (cu[1] << 8)) != want) continue;
+            uint8_t vlen = 0;
+            const uint8_t* v = bce_char_value(c, &vlen);
+            size_t j = 0;
+            for(uint8_t i = 0; i < vlen && j < out_size - 1; i++) {
+                char ch = (char)v[i];
+                out[j++] = (ch >= 0x20 && ch < 0x7F) ? ch : '.';
+            }
+            out[j] = '\0';
+            return;
+        }
+    }
+}
+
+/* Appends the offline known-issue / RCE check: matches the peer's identity and
+ * structure against the curated advisory table. */
+static void vuln_append_cve(const BceDevice* d, FuriString* out) {
+    if(!d) return;
+    char mfr[40], model[40], fw[40];
+    vuln_dis_string(d, 0x2A29, mfr, sizeof(mfr));
+    vuln_dis_string(d, 0x2A24, model, sizeof(model));
+    vuln_dis_string(d, 0x2A26, fw, sizeof(fw));
+
+    bool has_dfu = false, dfu_writable = false;
+    for(size_t si = 0; si < bce_device_service_count(d); si++) {
+        BceService* s = bce_device_service_at(d, si);
+        uint8_t ul = 0;
+        const uint8_t* u = bce_service_uuid(s, &ul);
+        if(ul == 2 && (uint16_t)(u[0] | (u[1] << 8)) == 0xFE59) {
+            has_dfu = true;
+            for(size_t ci = 0; ci < bce_service_char_count(s); ci++) {
+                uint8_t p = bce_char_props(bce_service_char_at(s, ci));
+                if(p & 0x0C) dfu_writable = true; /* write or write-no-rsp */
+            }
+        }
+    }
+
+    BceCveMatch m[8];
+    size_t n = bce_cve_match(
+        mfr[0] ? mfr : NULL, model[0] ? model : NULL, fw[0] ? fw : NULL, has_dfu, dfu_writable, m,
+        8);
+
+    furi_string_cat_str(out, "\n===== KNOWN-ISSUE / RCE CHECK =====\n");
+    furi_string_cat_str(out, "(offline DB; a match is a lead to VERIFY)\n");
+    if(n == 0) {
+        furi_string_cat_str(out, "No advisory match for this identity.\n");
+        return;
+    }
+    for(size_t i = 0; i < n; i++) {
+        furi_string_cat_printf(out, "[HIGH] %s\n  %s\n", m[i].id, m[i].desc);
     }
 }
 
@@ -164,6 +228,7 @@ static size_t vuln_render(BleCentralApp* app, bool include_confirmed) {
         furi_string_cat_str(app->text_box_store, "\n");
     }
 
+    vuln_append_cve(d, app->text_box_store);
     vuln_append_inventory(d, app->text_box_store);
 
     if(f) free(f);
