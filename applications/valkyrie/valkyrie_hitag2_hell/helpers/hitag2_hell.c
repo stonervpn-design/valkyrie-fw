@@ -44,6 +44,8 @@ typedef uint32_t bitslice_t;
 static const uint64_t INV_MASK = (0xce0044c101cdULL >> 1) | (1ULL << 47);
 
 static inline uint64_t bitrev48(uint64_t x) {
+    // Cold path: only runs per final surviving candidate, not per l0. Keep it
+    // portable and simple so it compiles identically on host and ARM.
     uint64_t r = 0;
     for(uint8_t i = 0; i < 48U; i++)
         if((x >> i) & 1ULL) r |= (1ULL << (47U - i));
@@ -63,26 +65,55 @@ static void emit_candidate(Hitag2HellResult* result, uint64_t s48_gpu) {
     result->candidates[result->candidate_count++] = state31;
 }
 
+// Destination bit positions of the 20 layer-0 bits within the 48-bit state,
+// precomputed once from EXPAND_MASK. Replaces a 48-iteration masked loop per l0
+// with a flat 20-iteration deposit.
+static uint8_t g_expand_shift[20];
+static bool g_expand_ready = false;
+
+static void expand_l0_init(void) {
+    uint8_t src = 0;
+    for(uint8_t dst = 0; dst < 48U && src < 20U; dst++) {
+        if((EXPAND_MASK >> dst) & 1ULL) g_expand_shift[src++] = dst;
+    }
+    g_expand_ready = true;
+}
+
 static uint64_t expand_l0(uint32_t i0) {
     uint64_t s = 0;
-    uint8_t src = 0;
-    for(uint8_t dst = 0; dst < 48U; dst++) {
-        if((EXPAND_MASK >> dst) & 1ULL) {
-            s |= ((uint64_t)((i0 >> src) & 1u)) << dst;
-            src++;
-        }
+    for(uint8_t k = 0; k < 20U; k++) {
+        s |= ((uint64_t)((i0 >> k) & 1u)) << g_expand_shift[k];
     }
     return s;
 }
 
-// The round-0 filter output is fully determined by the 20 layer-0 bits, so it
-// can reject ~half of all candidates before the bitslice search runs.
-static uint32_t l0_filter(uint64_t cand) {
-    bitslice_t s[STATE_ARR_LEN];
-    for(uint8_t b = 0; b < 48U; b++) s[b] = ((cand >> b) & 1ULL) ? ONES : 0u;
-    for(uint8_t b = 48; b < STATE_ARR_LEN; b++) s[b] = 0u;
-    return FILT(s, 0) & 1u;
+// Scalar forms of the Hitag2 filter sub-functions (single-bit inputs), used only
+// for the round-0 prefilter below.
+static inline uint32_t fa_bit(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    return (~(((a | b) & c) ^ (a | d) ^ b)) & 1u;
 }
+static inline uint32_t fb_bit(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+    return (~(((d | c) & (a ^ b)) ^ (d | a | b))) & 1u;
+}
+static inline uint32_t fc_bit(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t e) {
+    return (~((((((c ^ e) | d) & a) ^ b) & (c ^ b)) ^ (((d ^ e) | a) & ((d ^ b) | c)))) & 1u;
+}
+
+// The round-0 filter output is fully determined by the 20 layer-0 bits (all 48
+// state bits are fixed scalars at round 0), so it can reject ~half of all
+// candidates before the bitslice search runs. Compute it directly from the
+// candidate word instead of building and filtering the full 80-word bitslice
+// array for every one of the 2^20 l0 values.
+#define CB(n) ((uint32_t)((cand >> (n)) & 1ULL))
+static uint32_t l0_filter(uint64_t cand) {
+    uint32_t a = fa_bit(CB(2), CB(3), CB(5), CB(6));
+    uint32_t b = fb_bit(CB(8), CB(12), CB(14), CB(15));
+    uint32_t c = fb_bit(CB(17), CB(21), CB(23), CB(26));
+    uint32_t d = fb_bit(CB(28), CB(29), CB(31), CB(33));
+    uint32_t e = fa_bit(CB(34), CB(43), CB(44), CB(46));
+    return fc_bit(a, b, c, d, e);
+}
+#undef CB
 
 static void kernel_cand(uint32_t target, uint64_t cand, Hitag2HellResult* result) {
     bitslice_t s[STATE_ARR_LEN];
@@ -207,6 +238,8 @@ bool hitag2_hell_recover(
     Hitag2HellResult* result) {
     if(!result) return false;
     memset(result, 0, sizeof(*result));
+
+    if(!g_expand_ready) expand_l0_init();
 
     const uint32_t l0_full = 1U << 20;
     uint32_t l0_start = 0;

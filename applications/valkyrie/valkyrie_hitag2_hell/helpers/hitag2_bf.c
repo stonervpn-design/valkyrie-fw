@@ -27,6 +27,67 @@ static const uint8_t hitag2_bf_known_keys[HITAG2_BF_KNOWN_KEY_COUNT][6] = {
 #define SUBGHZ_HITAG2_BF_L5_CHUNK_SIZE 4096U
 #define SUBGHZ_HITAG2_BF_L5_TOTAL_SLOTS (1UL << 20)
 
+// --- Hitag2-Hell checkpoint/resume ---------------------------------------
+// A full 2^20 l0 sweep is minutes-to-tens-of-minutes on-device. Persist the
+// next un-searched chunk so an interrupted sweep (app closed, reboot, power
+// loss) continues instead of restarting from zero. The checkpoint is keyed on
+// (uid, hop) so it only ever resumes the identical job.
+#define SUBGHZ_HITAG2_BF_RESUME_DIR  EXT_PATH("apps_data/valkyrie_hitag2_hell")
+#define SUBGHZ_HITAG2_BF_RESUME_FILE SUBGHZ_HITAG2_BF_RESUME_DIR "/hell_resume.bin"
+#define SUBGHZ_HITAG2_BF_RESUME_MAGIC 0x48324852UL // "H2HR"
+
+typedef struct {
+    uint32_t magic;
+    uint32_t uid;
+    uint32_t hop;
+    uint32_t next_chunk;
+} SubGhzHitag2BfResume;
+
+static uint32_t subghz_hitag2_bf_resume_load(uint32_t uid, uint32_t hop) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    File* file = storage_file_alloc(storage);
+    uint32_t resume_chunk = 0;
+    if(storage_file_open(
+           file, SUBGHZ_HITAG2_BF_RESUME_FILE, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        SubGhzHitag2BfResume rec;
+        uint16_t got = storage_file_read(file, &rec, sizeof(rec));
+        if(got == sizeof(rec) && rec.magic == SUBGHZ_HITAG2_BF_RESUME_MAGIC &&
+           rec.uid == uid && rec.hop == hop && rec.next_chunk < SUBGHZ_HITAG2_BF_L5_TOTAL_SLOTS) {
+            resume_chunk = rec.next_chunk;
+            FURI_LOG_I(TAG, "Resuming Hitag2Hell from chunk %lu", (unsigned long)resume_chunk);
+        }
+    }
+    storage_file_close(file);
+    storage_file_free(file);
+    furi_record_close(RECORD_STORAGE);
+    return resume_chunk;
+}
+
+static void subghz_hitag2_bf_resume_save(uint32_t uid, uint32_t hop, uint32_t next_chunk) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_common_mkdir(storage, SUBGHZ_HITAG2_BF_RESUME_DIR);
+    File* file = storage_file_alloc(storage);
+    if(storage_file_open(
+           file, SUBGHZ_HITAG2_BF_RESUME_FILE, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        SubGhzHitag2BfResume rec = {
+            .magic = SUBGHZ_HITAG2_BF_RESUME_MAGIC,
+            .uid = uid,
+            .hop = hop,
+            .next_chunk = next_chunk,
+        };
+        storage_file_write(file, &rec, sizeof(rec));
+    }
+    storage_file_close(file);
+    storage_file_free(file);
+    furi_record_close(RECORD_STORAGE);
+}
+
+static void subghz_hitag2_bf_resume_clear(void) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_remove(storage, SUBGHZ_HITAG2_BF_RESUME_FILE);
+    furi_record_close(RECORD_STORAGE);
+}
+
 struct SubGhzHitag2Bf {
     SubGhzHitag2BfCapture captures[SUBGHZ_HITAG2_BF_MAX_CAPTURES];
     uint8_t capture_count;
@@ -507,10 +568,16 @@ static bool subghz_hitag2_bf_try_hell_on_capture(
     bridge.outer_cb = progress_cb;
     bridge.outer_ctx = context;
 
-    for(uint32_t chunk_start = 0;
+    uint32_t resume_chunk = subghz_hitag2_bf_resume_load(cap->uid, cap->hop);
+
+    for(uint32_t chunk_start = resume_chunk;
         chunk_start < SUBGHZ_HITAG2_BF_L5_TOTAL_SLOTS;
         chunk_start += SUBGHZ_HITAG2_BF_L5_CHUNK_SIZE) {
-        if(instance->cancel) return false;
+        if(instance->cancel) {
+            // Preserve progress so the next run continues from here.
+            subghz_hitag2_bf_resume_save(cap->uid, cap->hop, chunk_start);
+            return false;
+        }
 
         bridge.chunk_base = chunk_start;
 
@@ -532,7 +599,10 @@ static bool subghz_hitag2_bf_try_hell_on_capture(
         if(hitag2_hell_recover(cap->hop, &cfg, &result)) {
 
             for(uint32_t i = 0; i < result.candidate_count; i++) {
-                if(instance->cancel) return false;
+                if(instance->cancel) {
+                    subghz_hitag2_bf_resume_save(cap->uid, cap->hop, chunk_start);
+                    return false;
+                }
                 uint8_t key[6];
                 if(!hitag2_fiat_invert_init(
                        result.candidates[i],
@@ -549,16 +619,25 @@ static bool subghz_hitag2_bf_try_hell_on_capture(
                     instance->found_epoch = 0;
                     instance->found_level = SubGhzHitag2BfLevelHitag2Hell;
                     instance->found = true;
+                    subghz_hitag2_bf_resume_clear(); // job done; drop checkpoint
                     return true;
                 }
             }
         }
 
         if(result.cancelled) {
+            // Interrupted mid-chunk: keep this chunk as the resume point.
+            subghz_hitag2_bf_resume_save(cap->uid, cap->hop, chunk_start);
             instance->cancel = true;
             return false;
         }
+
+        // Chunk fully searched, key not here: advance the resume point.
+        subghz_hitag2_bf_resume_save(
+            cap->uid, cap->hop, chunk_start + SUBGHZ_HITAG2_BF_L5_CHUNK_SIZE);
     }
+    // Entire 2^20 space swept without a hit: no point resuming this job.
+    subghz_hitag2_bf_resume_clear();
     return false;
 }
 
