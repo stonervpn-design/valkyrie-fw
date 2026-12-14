@@ -463,7 +463,9 @@ static bool kia_v6_decrypt(SubGhzProtocolDecoderKiaV6* instance) {
 
     instance->crc2_field = decrypted[15];
 
-    return (calculated_crc ^ stored_crc) < 2;
+    // Exact CRC match only. `< 2` accepted a low-bit difference (xor of 0 or 1), admitting frames
+    // whose CRC was off by one bit. The core kia_v6 decoder was already tightened to this; match it.
+    return (calculated_crc ^ stored_crc) == 0;
 }
 
 void* kia_protocol_decoder_v6_alloc(SubGhzEnvironment* environment) {
@@ -636,9 +638,10 @@ void kia_protocol_decoder_v6_feed(void* context, bool level, uint32_t duration) 
         instance->generic.data_count_bit = kia_protocol_v6_const.min_count_bit_for_found;
         instance->data_part3 = ~((uint16_t)instance->data_part1_low);
 
-        kia_v6_decrypt(instance);
-
-        if(instance->base.callback) {
+        // Gate the callback on the AES/CRC verdict — previously the return of kia_v6_decrypt() was
+        // discarded and the callback fired for any 144-bit frame, so a frame whose embedded CRC did
+        // not match the AES-decrypted plaintext was still reported as a valid Kia V6 press.
+        if(kia_v6_decrypt(instance) && instance->base.callback) {
             instance->base.callback(&instance->base, instance->base.context);
         }
 

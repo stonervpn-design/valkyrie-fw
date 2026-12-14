@@ -134,6 +134,12 @@ static bool mazda_check_completion(SubGhzProtocolDecoderMazdaSiemens* instance) 
 
     instance->generic.data = packed;
     instance->generic.data_count_bit = 64;
+    // Populate semantic fields before the callback fires. The instance is malloc'd (not zeroed),
+    // so leaving these unset surfaces uninitialised garbage to RPC/history/dedup — only the SD
+    // get_string plugin re-derived them. Layout matches decode_mazda_siemens.c (the .fal).
+    instance->generic.serial = (uint32_t)(packed >> 32);
+    instance->generic.btn = (uint8_t)((packed >> 24) & 0xFF);
+    instance->generic.cnt = (uint32_t)((packed >> 8) & 0xFFFF);
     return true;
 }
 

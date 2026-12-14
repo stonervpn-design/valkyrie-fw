@@ -205,6 +205,15 @@ void subghz_protocol_decoder_kia_feed(void* context, bool level, uint32_t durati
                     instance->generic.data_count_bit = instance->decoder.decode_count_bit;
 
                     if(kia_verify_crc(instance->generic.data)) {
+                        // Populate the semantic fields BEFORE firing the callback. The instance is
+                        // malloc'd (not zeroed), so leaving these unset surfaces uninitialised
+                        // garbage to RPC/history/dedup consumers — only the SD get_string plugin
+                        // re-derived them. Layout matches decode_kia_v0.c (the .fal display path).
+                        instance->generic.serial =
+                            (uint32_t)((instance->generic.data >> 12) & 0x0FFFFFFFUL);
+                        instance->generic.btn = (uint8_t)((instance->generic.data >> 8) & 0x0F);
+                        instance->generic.cnt =
+                            (uint32_t)((instance->generic.data >> 40) & 0xFFFFUL);
                         if(instance->base.callback)
                             instance->base.callback(&instance->base, instance->base.context);
                     } else {

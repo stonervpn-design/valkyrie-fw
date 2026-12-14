@@ -237,7 +237,13 @@ static uint32_t audi_uid(const uint8_t raw[AUDI_WIRE_BYTES]) {
 
 static bool audi_frame_valid(const uint8_t raw[AUDI_WIRE_BYTES]) {
     const uint32_t uid = audi_uid(raw);
-    return uid != 0U && uid != 0xFFFFFFU;
+    if(uid == 0U || uid == 0xFFFFFFU) return false;
+    // Verify the documented checksum (b7 = sum(b0..b6) & 0xFF over the on-wire/scrambled bytes).
+    // It was computed into the format but never checked, so noise frames with a plausible UID but a
+    // garbage checksum byte were accepted. The checksum is taken AFTER scramble, so raw[] is correct.
+    uint8_t sum = 0U;
+    for(int i = 0; i < 7; i++) sum = (uint8_t)(sum + raw[i]);
+    return sum == raw[7];
 }
 
 static void audi_decode_fields(SubGhzBlockGeneric* generic, const uint8_t raw[AUDI_WIRE_BYTES]) {

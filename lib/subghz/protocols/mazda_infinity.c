@@ -316,6 +316,11 @@ static void mazda_inf_try_decode(SubGhzProtocolDecoderMazdaInfinity* instance) {
         if(!mazda_inf_frame_valid(logical)) continue;
 
         const bool cs_ok = (logical[7] == mazda_inf_checksum(logical));
+        // Gate acceptance on the additive checksum. It was computed and stored into checksum_ok
+        // but never used, so any frame matching the 3 sync bytes + trailer was surfaced as a
+        // genuine press even with a bit-flipped payload. With framing already pinned by the sync
+        // words, a checksum mismatch means corruption — reject it rather than report garbage fields.
+        if(!cs_ok) continue;
 
         if(instance->last_valid &&
            memcmp(instance->last_logical, logical, MAZDA_INF_PAYLOAD_BYTES) == 0) {

@@ -356,7 +356,11 @@ static bool ford_v1_process_data(SubGhzProtocolDecoderFordV1* instance) {
     instance->data2 = key2;
     instance->generic.data_count_bit = FORD_V1_DATA_BITS;
 
-    if(strict_ok) {
+    if(strict_ok || rolling_ok) {
+        // Both paths filled `decoded` with a validated plaintext (strict = header-echo check,
+        // rolling = full encode round-trip, the stronger gate), so extract the real serial/button/
+        // 20-bit counter. Previously the rolling_ok result was discarded via `(void)rolling_ok`,
+        // leaving encrypted-variant fobs on header-only serial with btn=0, cnt=0.
         ford_v1_fields_from_plain(
             decoded, &instance->generic.serial, &instance->generic.btn, &instance->generic.cnt);
         instance->encryption_supported = 1;
@@ -366,7 +370,6 @@ static bool ford_v1_process_data(SubGhzProtocolDecoderFordV1* instance) {
         instance->generic.btn = 0;
         instance->generic.cnt = 0;
         instance->encryption_supported = 0;
-        (void)rolling_ok;
     }
 
     FURI_LOG_I(

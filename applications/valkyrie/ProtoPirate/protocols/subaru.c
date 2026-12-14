@@ -193,9 +193,10 @@ static bool subaru_process_data(SubGhzProtocolDecoderSubaru* instance) {
                     ((uint64_t)b[3] << 32) | ((uint64_t)b[4] << 24) | ((uint64_t)b[5] << 16) |
                     ((uint64_t)b[6] << 8) | ((uint64_t)b[7]);
 
-    (void)subaru_decode_fields_exact(b, &instance->serial, &instance->btn, &instance->cnt);
-
-    return true;
+    // Return the integrity verdict instead of discarding it: subaru_decode_fields_exact() runs the
+    // protocol's self-consistency check, and a frame that fails it (noise, mis-synced preamble, a
+    // different protocol of the same bit length) must be rejected, not surfaced with garbage fields.
+    return subaru_decode_fields_exact(b, &instance->serial, &instance->btn, &instance->cnt);
 }
 
 static uint8_t subghz_protocol_decoder_subaru_get_hash_data(void* context) {
@@ -540,14 +541,15 @@ void subghz_protocol_decoder_subaru_feed(void* context, bool level, uint32_t dur
            (instance->decoder.decode_count_bit <= 80)) {
             instance->generic.data_count_bit = instance->decoder.decode_count_bit;
             instance->generic.data = instance->decoder.decode_data;
+            // Fire the callback ONLY when the integrity check passed — previously it fired
+            // unconditionally, so failed frames were still reported as genuine Subaru presses.
             if(subaru_process_data(instance)) {
                 instance->generic.serial = instance->serial;
                 instance->generic.btn = instance->btn;
                 instance->generic.cnt = instance->cnt;
-            }
-
-            if(instance->base.callback) {
-                instance->base.callback(&instance->base, instance->base.context);
+                if(instance->base.callback) {
+                    instance->base.callback(&instance->base, instance->base.context);
+                }
             }
 
             instance->decoder.decode_data = 0;

@@ -311,6 +311,12 @@ static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
         break;
 
     case 3: {
+        // Structural gate FIRST (was missing entirely): without it, a mis-synced 64-bit block was
+        // run through all three AUT64 keys and accepted on the loose vag_button_valid() test alone,
+        // surfacing a false-positive clone candidate. type 4 already gated on this; type 3 did not.
+        if(!vag_dispatch_type_3_4(dispatch_byte)) {
+            break;
+        }
         uint8_t block_copy[8];
 
         memcpy(block_copy, block, 8);

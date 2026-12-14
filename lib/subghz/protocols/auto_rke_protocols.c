@@ -61,7 +61,10 @@ void subaru_encode(const SubaruFrame *f, RawBuf *buf)
 
     uint64_t word = (uint64_t)f->fixed_id |
                     ((uint64_t)f->counter  << 32) |
-                    ((uint64_t)((f->button << 4) | ck) << 40);
+                    // ck masked to its low nibble: the checksum occupies bits 40-43 and the button
+                    // nibble bits 44-47. Decode reads ck as `(word>>40)&0xF` and compares against
+                    // `cksum & 0xF`, so an unmasked 8-bit ck here corrupted the button nibble above it.
+                    ((uint64_t)((f->button << 4) | (ck & 0x0F)) << 40);
 
     for (uint32_t rep = 0; rep < SUBARU_REPEAT; rep++) {
 
