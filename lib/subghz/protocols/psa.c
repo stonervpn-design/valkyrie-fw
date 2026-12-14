@@ -373,84 +373,126 @@ static void psa_extract_fields_mode36(uint8_t* buffer, SubGhzProtocolDecoderPSA*
     instance->decrypted_seed = instance->decrypted_serial;
 }
 
-__attribute__((optimize("O3"))) static bool psa_brute_force_decrypt_bf1(SubGhzProtocolDecoderPSA* instance, uint8_t* buffer, uint32_t w0, uint32_t w1, PsaDecryptProgressCallback progress_cb, void* progress_ctx) {
-	uint32_t bf1_total = PSA_BF1_END - PSA_BF1_START;
-	PsaTeaSchedule bf1_sched;
-	psa_tea_build_schedule(PSA_BF1_KEY_SCHEDULE, &bf1_sched);
-	for(uint32_t counter = PSA_BF1_START; counter < PSA_BF1_END; counter++) {
-		if(progress_cb && ((counter - PSA_BF1_START) & 0xFFFF) == 0) {
-			uint8_t pct = (uint8_t)(((uint64_t)(counter - PSA_BF1_START) * 50) / bf1_total);
-			if(!progress_cb(pct, counter - PSA_BF1_START, progress_ctx)) return false;
-		}
-        uint32_t wk2 = PSA_BF1_CONST_U4;
-        uint32_t wk3 = counter;
-        psa_tea_encrypt_with_schedule(&wk2, &wk3, &bf1_sched);
+/* ---- priority-ordered full-space seed search --------------------------------
+ *
+ * The seed's top byte is arbitrary (observed on real remotes: 0x1C,0x32,0x3F,
+ * 0x06,0xAB,0xFF,0xE2,0x5D...). The old scan only covered the 0x23 (BF1) and
+ * 0xF3 (BF2) windows, so almost every real type-0x36 fob failed to decrypt.
+ * We now scan ALL 256 top-byte windows, common bytes FIRST, early-exiting on a
+ * hit. Same key-derivations (BF1 then BF2); the top byte is the only thing that
+ * changes per window. Full-scan on an F7 is minutes, but a common remote cracks
+ * in the first few windows, and a once-cracked remote is instant via the
+ * known-seed table. Progress 0..100 spans both phases so the user can cancel. */
+#define PSA_WINDOW_SIZE 0x01000000U
+#define PSA_WINDOW_COUNT 256
+#define PSA_PHASE_WINDOWS (2 * PSA_WINDOW_COUNT) /* BF1 over 256, then BF2 over 256 */
 
-        uint32_t wk0 = (counter << 8) | 0x0E;
-        uint32_t wk1 = PSA_BF1_CONST_U5;
-        psa_tea_encrypt_with_schedule(&wk0, &wk1, &bf1_sched);
+/* Top bytes seen on real remotes, scanned first; then the rest ascending. Mirrors
+ * the APK native engine (app/src/main/cpp/psa_seed.c PSA_PRIO) exactly. */
+static const uint8_t PSA_PRIO[] = {0x1C, 0x32, 0x3F, 0x06, 0xAB, 0xFF, 0xE2, 0x5D, 0x23, 0xF3};
 
+static void psa_build_topbyte_order(uint8_t order[256]) {
+    uint8_t used[256] = {0};
+    int n = 0;
+    for(unsigned i = 0; i < sizeof(PSA_PRIO); i++) {
+        if(!used[PSA_PRIO[i]]) { order[n++] = PSA_PRIO[i]; used[PSA_PRIO[i]] = 1; }
+    }
+    for(int b = 0; b < 256; b++)
+        if(!used[b]) order[n++] = (uint8_t)b;
+}
+
+/* Scan one 2^24 window with BF1 derivation. gwin = global window index (0..511)
+ * for overall progress. Returns 1=hit, 0=miss, -1=cancelled. */
+__attribute__((optimize("O3"))) static int psa_scan_window_bf1(
+    SubGhzProtocolDecoderPSA* instance, uint8_t* buffer, uint32_t w0, uint32_t w1, uint32_t base,
+    const PsaTeaSchedule* sched, uint32_t gwin, PsaDecryptProgressCallback progress_cb, void* progress_ctx) {
+    for(uint32_t off = 0; off < PSA_WINDOW_SIZE; off++) {
+        if(progress_cb && (off & 0xFFFF) == 0) {
+            uint64_t done = (uint64_t)gwin * PSA_WINDOW_SIZE + off;
+            uint8_t pct = (uint8_t)((done * 100) / ((uint64_t)PSA_PHASE_WINDOWS * PSA_WINDOW_SIZE));
+            if(!progress_cb(pct, (uint32_t)done, progress_ctx)) return -1;
+        }
+        uint32_t counter = base | off;
+        uint32_t wk2 = PSA_BF1_CONST_U4, wk3 = counter;
+        psa_tea_encrypt_with_schedule(&wk2, &wk3, sched);
+        uint32_t wk0 = (counter << 8) | 0x0E, wk1 = PSA_BF1_CONST_U5;
+        psa_tea_encrypt_with_schedule(&wk0, &wk1, sched);
         uint32_t working_key[4] = {wk0, wk1, wk2, wk3};
 
-        uint32_t dec_v0 = w0;
-        uint32_t dec_v1 = w1;
+        uint32_t dec_v0 = w0, dec_v1 = w1;
         psa_tea_decrypt(&dec_v0, &dec_v1, working_key);
-
         if((counter & 0xFFFFFF) == (dec_v0 >> 8)) {
-            uint8_t crc = psa_calculate_tea_crc(dec_v0, dec_v1);
-            if(crc == (dec_v1 & 0xFF)) {
+            if(psa_calculate_tea_crc(dec_v0, dec_v1) == (dec_v1 & 0xFF)) {
                 psa_unpack_tea_result_to_buffer(buffer, dec_v0, dec_v1);
                 psa_extract_fields_mode36(buffer, instance);
-				instance->decrypted_seed = counter;
-                return true;
+                instance->decrypted_seed = counter;
+                return 1;
             }
         }
     }
-    return false;
+    return 0;
 }
 
-__attribute__((optimize("O3"))) static bool psa_brute_force_decrypt_bf2(SubGhzProtocolDecoderPSA* instance, uint8_t* buffer, uint32_t w0, uint32_t w1, PsaDecryptProgressCallback progress_cb, void* progress_ctx) {
-	uint32_t bf2_total = PSA_BF2_END - PSA_BF2_START;
-	for(uint32_t counter = PSA_BF2_START; counter < PSA_BF2_END; counter++) {
-		if(progress_cb && ((counter - PSA_BF2_START) & 0xFFFF) == 0) {
-			uint8_t pct = 50 + (uint8_t)(((uint64_t)(counter - PSA_BF2_START) * 50) / bf2_total);
-			if(!progress_cb(pct, 0x1000000 + (counter - PSA_BF2_START), progress_ctx)) return false;
-		}
+/* Scan one 2^24 window with BF2 derivation. Returns 1=hit, 0=miss, -1=cancelled. */
+__attribute__((optimize("O3"))) static int psa_scan_window_bf2(
+    SubGhzProtocolDecoderPSA* instance, uint8_t* buffer, uint32_t w0, uint32_t w1, uint32_t base,
+    uint32_t gwin, PsaDecryptProgressCallback progress_cb, void* progress_ctx) {
+    for(uint32_t off = 0; off < PSA_WINDOW_SIZE; off++) {
+        if(progress_cb && (off & 0xFFFF) == 0) {
+            uint64_t done = (uint64_t)gwin * PSA_WINDOW_SIZE + off;
+            uint8_t pct = (uint8_t)((done * 100) / ((uint64_t)PSA_PHASE_WINDOWS * PSA_WINDOW_SIZE));
+            if(!progress_cb(pct, (uint32_t)done, progress_ctx)) return -1;
+        }
+        uint32_t counter = base | off;
         uint32_t working_key[4] = {
-            PSA_BF2_KEY_SCHEDULE[0] ^ counter,
-            PSA_BF2_KEY_SCHEDULE[1] ^ counter,
-            PSA_BF2_KEY_SCHEDULE[2] ^ counter,
-            PSA_BF2_KEY_SCHEDULE[3] ^ counter,
-        };
+            PSA_BF2_KEY_SCHEDULE[0] ^ counter, PSA_BF2_KEY_SCHEDULE[1] ^ counter,
+            PSA_BF2_KEY_SCHEDULE[2] ^ counter, PSA_BF2_KEY_SCHEDULE[3] ^ counter};
 
-        uint32_t dec_v0 = w0;
-        uint32_t dec_v1 = w1;
+        uint32_t dec_v0 = w0, dec_v1 = w1;
         psa_tea_decrypt(&dec_v0, &dec_v1, working_key);
-
         if((counter & 0xFFFFFF) == (dec_v0 >> 8)) {
             psa_unpack_tea_result_to_buffer(buffer, dec_v0, dec_v1);
-
-            // CRC-16/BUYPASS input is natural big-endian; the two middle dec_v0
-            // bytes must NOT be swapped. (Fix 2026-10-03: they were, so a genuine
-            // type-0x36 BF2 frame never validated. Confirmed against the
-            // Ghidra-reconstructed authoritative psa2.c and a host round-trip.)
+            // CRC-16/BUYPASS input is natural big-endian; the two middle dec_v0 bytes must NOT be
+            // swapped (fix 2026-10-03, confirmed vs the Ghidra-reconstructed psa2.c + host round-trip).
             uint8_t crc_buffer[6] = {
-                (uint8_t)((dec_v0 >> 24) & 0xFF),
-                (uint8_t)((dec_v0 >> 16) & 0xFF),
-                (uint8_t)((dec_v0 >> 8) & 0xFF),
-                (uint8_t)(dec_v0 & 0xFF),
-                (uint8_t)((dec_v1 >> 24) & 0xFF),
-                (uint8_t)((dec_v1 >> 16) & 0xFF),
-            };
+                (uint8_t)((dec_v0 >> 24) & 0xFF), (uint8_t)((dec_v0 >> 16) & 0xFF),
+                (uint8_t)((dec_v0 >> 8) & 0xFF),  (uint8_t)(dec_v0 & 0xFF),
+                (uint8_t)((dec_v1 >> 24) & 0xFF), (uint8_t)((dec_v1 >> 16) & 0xFF)};
             uint16_t crc16 = psa_calculate_crc16_bf2(crc_buffer, 6);
             uint16_t expected_crc = (((dec_v1 >> 16) & 0xFF) << 8) | (dec_v1 & 0xFF);
-
             if(crc16 == expected_crc) {
                 psa_extract_fields_mode36(buffer, instance);
-				instance->decrypted_seed = counter;
-                return true;
+                instance->decrypted_seed = counter;
+                return 1;
             }
         }
+    }
+    return 0;
+}
+
+/* Full 2^32 search in priority-of-top-byte order: BF1 across all 256 windows,
+ * then BF2. Returns true on a hit; false on exhaustion or user-cancel. */
+static bool psa_brute_force_full(
+    SubGhzProtocolDecoderPSA* instance, uint8_t* buffer, uint32_t w0, uint32_t w1,
+    PsaDecryptProgressCallback progress_cb, void* progress_ctx) {
+    uint8_t order[256];
+    psa_build_topbyte_order(order);
+    PsaTeaSchedule bf1_sched;
+    psa_tea_build_schedule(PSA_BF1_KEY_SCHEDULE, &bf1_sched);
+
+    for(int wi = 0; wi < PSA_WINDOW_COUNT; wi++) {
+        int r = psa_scan_window_bf1(
+            instance, buffer, w0, w1, (uint32_t)order[wi] << 24, &bf1_sched, (uint32_t)wi,
+            progress_cb, progress_ctx);
+        if(r == 1) return true;
+        if(r < 0) return false; /* cancelled */
+    }
+    for(int wi = 0; wi < PSA_WINDOW_COUNT; wi++) {
+        int r = psa_scan_window_bf2(
+            instance, buffer, w0, w1, (uint32_t)order[wi] << 24,
+            (uint32_t)(PSA_WINDOW_COUNT + wi), progress_cb, progress_ctx);
+        if(r == 1) return true;
+        if(r < 0) return false;
     }
     return false;
 }
@@ -632,12 +674,7 @@ static void psa_decrypt_full(SubGhzProtocolDecoderPSA* instance, PsaDecryptProgr
     } else if(mode == 0x36) {
         uint32_t w0, w1;
         psa_prepare_tea_data(buffer, &w0, &w1);
-        if(psa_brute_force_decrypt_bf1(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
-            instance->mode_serialize = 0x36;
-            instance->decrypted = 0x50;
-            return;
-        }
-        if(psa_brute_force_decrypt_bf2(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
+        if(psa_brute_force_full(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
             instance->mode_serialize = 0x36;
             instance->decrypted = 0x50;
             return;
@@ -650,12 +687,7 @@ static void psa_decrypt_full(SubGhzProtocolDecoderPSA* instance, PsaDecryptProgr
         }
         uint32_t w0, w1;
         psa_prepare_tea_data(buffer, &w0, &w1);
-        if(psa_brute_force_decrypt_bf1(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
-            instance->mode_serialize = 0x36;
-            instance->decrypted = 0x50;
-            return;
-        }
-        if(psa_brute_force_decrypt_bf2(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
+        if(psa_brute_force_full(instance, buffer, w0, w1, progress_cb, progress_ctx)) {
             instance->mode_serialize = 0x36;
             instance->decrypted = 0x50;
             return;
