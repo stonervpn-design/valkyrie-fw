@@ -13,12 +13,22 @@
 extern "C" {
 #endif
 
+typedef enum {
+    ACCESSID_FMT_EM4100 = 0, /* base_id = 40-bit EM4100 ID; sweep increments the ID */
+    ACCESSID_FMT_HID26 = 1, /* base_id = (facility << 16) | card; sweep increments card */
+} AccessidFormat;
+
 typedef struct AccessidEmu AccessidEmu;
 
 AccessidEmu* accessid_emu_alloc(void);
 void accessid_emu_free(AccessidEmu* emu);
 
-void accessid_emu_start(AccessidEmu* emu, uint64_t base_id, uint32_t count, uint16_t frames_per_id);
+void accessid_emu_start(
+    AccessidEmu* emu,
+    AccessidFormat format,
+    uint64_t base_id,
+    uint32_t count,
+    uint16_t frames_per_id);
 void accessid_emu_stop(AccessidEmu* emu);
 
 bool accessid_emu_is_running(AccessidEmu* emu);

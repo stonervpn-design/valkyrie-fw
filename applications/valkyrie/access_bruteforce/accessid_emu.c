@@ -18,12 +18,14 @@ struct AccessidEmu {
     volatile bool stop;
     volatile bool done;
 
+    AccessidFormat format;
     uint64_t base;
     uint32_t count;
     uint16_t frames_per_id;
 
     /* thread-owned sweep state */
     AccessidEm4100Enc enc;
+    AccessidHidEnc hid;
     volatile uint32_t cur_k;
     uint32_t half_in_frame;
     uint32_t frame_count;
@@ -35,25 +37,42 @@ struct AccessidEmu {
 };
 
 static void emu_load_id(AccessidEmu* e, uint32_t k) {
-    uint8_t d[ACCESSID_EM4100_DATA_SIZE];
-    accessid_em4100_id_to_bytes(e->base + k, d);
-    accessid_em4100_enc_init(&e->enc, d, ACCESSID_EM4100_CLOCK);
+    if(e->format == ACCESSID_FMT_HID26) {
+        uint8_t facility = (uint8_t)((e->base >> 16) & 0xFFu);
+        uint16_t card = (uint16_t)((e->base + k) & 0xFFFFu); /* sweep card, facility fixed */
+        accessid_hid_enc_init(&e->hid, facility, card);
+    } else {
+        uint8_t d[ACCESSID_EM4100_DATA_SIZE];
+        accessid_em4100_id_to_bytes(e->base + k, d);
+        accessid_em4100_enc_init(&e->enc, d, ACCESSID_EM4100_CLOCK);
+    }
 }
 
-/* One Manchester half-bit, advancing the sweep at frame boundaries. */
+/* Advance the sweep after `frames_per_id` full frames of the current ID. */
+static void emu_advance_id(AccessidEmu* e) {
+    if(++e->frame_count >= e->frames_per_id) {
+        e->frame_count = 0;
+        uint32_t k = e->cur_k + 1;
+        if(k >= e->count) {
+            e->done = true; /* keep emitting the last ID until stopped */
+        } else {
+            e->cur_k = k;
+            emu_load_id(e, k);
+        }
+    }
+}
+
+/* One half-pulse, advancing the sweep at frame boundaries (per-format modulation). */
 static void emu_next_half(AccessidEmu* e, bool* lvl, uint32_t* dur) {
-    accessid_em4100_enc_yield(&e->enc, lvl, dur);
-    if(++e->half_in_frame >= FRAME_HALVES) {
-        e->half_in_frame = 0;
-        if(++e->frame_count >= e->frames_per_id) {
-            e->frame_count = 0;
-            uint32_t k = e->cur_k + 1;
-            if(k >= e->count) {
-                e->done = true; /* keep emitting the last ID until stopped */
-            } else {
-                e->cur_k = k;
-                emu_load_id(e, k);
-            }
+    if(e->format == ACCESSID_FMT_HID26) {
+        bool frame_done = false;
+        accessid_hid_enc_yield(&e->hid, lvl, dur, &frame_done);
+        if(frame_done) emu_advance_id(e);
+    } else {
+        accessid_em4100_enc_yield(&e->enc, lvl, dur);
+        if(++e->half_in_frame >= FRAME_HALVES) {
+            e->half_in_frame = 0;
+            emu_advance_id(e);
         }
     }
 }
@@ -129,8 +148,14 @@ void accessid_emu_free(AccessidEmu* e) {
     free(e);
 }
 
-void accessid_emu_start(AccessidEmu* e, uint64_t base_id, uint32_t count, uint16_t frames_per_id) {
+void accessid_emu_start(
+    AccessidEmu* e,
+    AccessidFormat format,
+    uint64_t base_id,
+    uint32_t count,
+    uint16_t frames_per_id) {
     if(e->running) return;
+    e->format = format;
     e->base = base_id;
     e->count = count ? count : 1;
     e->frames_per_id = frames_per_id ? frames_per_id : 4;

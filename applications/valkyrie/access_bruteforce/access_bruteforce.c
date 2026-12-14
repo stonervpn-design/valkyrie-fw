@@ -1,9 +1,11 @@
 /**
  * Access ID Brute — LF (125 kHz) access-card ID sweeper.
  *
- * Emulates a range of EM4100 IDs in sequence to a reader. Point the Flipper's
+ * Emulates a range of access-card IDs in sequence to a reader. Point the Flipper's
  * LF antenna at the reader, set a base ID + count, and it steps through each ID
- * for a few frames apiece. Fixed-ID formats only (EM4100 now; HID FSK later).
+ * for a few frames apiece. Formats: EM4100 (Manchester) and HID Prox H10301 26-bit
+ * (FSK2a RF/50). For HID the low 3 bytes of the base are facility (1) + card (2),
+ * and the sweep increments the 16-bit card number with facility fixed.
  */
 #include "accessid.h"
 #include "accessid_emu.h"
@@ -21,12 +23,17 @@
 
 /* EM4100 frame airtime: 64 bits * (64/125000)s ~= 32.77 ms. */
 #define EM4100_FRAME_MS 33u
+/* HID H10301 airtime: 96 encoded bits * ~50 carrier clocks / 125000 ~= 38.4 ms. */
+#define HID_FRAME_MS 39u
 
 typedef enum {
     ViewByteInput = 0,
     ViewConfig = 1,
     ViewTx = 2,
 } ViewId;
+
+static const char* const FORMAT_LBL[] = {"EM4100", "HID 26b"};
+#define FORMAT_N (sizeof(FORMAT_LBL) / sizeof(FORMAT_LBL[0]))
 
 static const uint32_t COUNTS[] = {256, 1024, 4096, 16384, 65536};
 static const char* const COUNT_LBL[] = {"256", "1024", "4096", "16384", "65536"};
@@ -36,7 +43,7 @@ static const uint16_t FRAMES[] = {2, 4, 6, 10};
 static const char* const FRAMES_LBL[] = {"2", "4", "6", "10"};
 #define FRAMES_N (sizeof(FRAMES) / sizeof(FRAMES[0]))
 
-#define ITEM_START_INDEX 2u
+#define ITEM_START_INDEX 3u
 
 typedef struct {
     uint32_t k;
@@ -44,6 +51,7 @@ typedef struct {
     uint64_t cur_id;
     uint64_t base;
     uint32_t airtime_ms;
+    uint8_t format_idx;
     bool done;
 } TxModel;
 
@@ -61,6 +69,7 @@ typedef struct {
     uint8_t base_bytes[ACCESSID_EM4100_DATA_SIZE];
     uint8_t count_idx;
     uint8_t frames_idx;
+    uint8_t format_idx; /* 0 = EM4100, 1 = HID 26-bit */
 } App;
 
 static void go(App* app, ViewId v) {
@@ -81,6 +90,14 @@ static void byte_input_done_cb(void* ctx) {
 }
 
 /* ---- config ---- */
+static void cfg_format_cb(VariableItem* item) {
+    App* app = variable_item_get_context(item);
+    app->format_idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, FORMAT_LBL[app->format_idx]);
+    byte_input_set_header_text(
+        app->byte_input,
+        app->format_idx == 1 ? "HID base: ..FC CARD_hi CARD_lo" : "Base EM4100 ID (5 bytes)");
+}
 static void cfg_count_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
     app->count_idx = variable_item_get_current_value_index(item);
@@ -101,10 +118,24 @@ static void tx_draw_cb(Canvas* canvas, void* model) {
     canvas_set_font(canvas, FontSecondary);
 
     char line[40];
-    snprintf(line, sizeof(line), "EM4100  %lu IDs", (unsigned long)m->count);
+    snprintf(
+        line,
+        sizeof(line),
+        "%s  %lu IDs",
+        m->format_idx == 1 ? "HID 26b" : "EM4100",
+        (unsigned long)m->count);
     canvas_draw_str(canvas, 2, 22, line);
 
-    snprintf(line, sizeof(line), "ID %010llX", (unsigned long long)m->cur_id);
+    if(m->format_idx == 1) {
+        snprintf(
+            line,
+            sizeof(line),
+            "FC %u  CN %u",
+            (unsigned)((m->base >> 16) & 0xFFu), /* facility fixed */
+            (unsigned)(m->cur_id & 0xFFFFu)); /* card swept */
+    } else {
+        snprintf(line, sizeof(line), "ID %010llX", (unsigned long long)m->cur_id);
+    }
     canvas_draw_str(canvas, 2, 33, line);
 
     snprintf(line, sizeof(line), "%lu/%lu  ~%lus total", (unsigned long)m->k, (unsigned long)m->count, (unsigned long)(m->airtime_ms / 1000u));
@@ -152,9 +183,12 @@ static bool tx_input_cb(InputEvent* event, void* ctx) {
 
 static void start_brute(App* app) {
     uint64_t base = base_id_from_bytes(app->base_bytes);
+    AccessidFormat format = app->format_idx == 1 ? ACCESSID_FMT_HID26 : ACCESSID_FMT_EM4100;
     uint32_t count = COUNTS[app->count_idx];
     uint16_t frames = FRAMES[app->frames_idx];
-    uint32_t airtime = count * frames * EM4100_FRAME_MS;
+    uint32_t frame_ms = (format == ACCESSID_FMT_HID26) ? HID_FRAME_MS : EM4100_FRAME_MS;
+    uint32_t airtime = count * frames * frame_ms;
+    uint64_t show_id = (format == ACCESSID_FMT_HID26) ? (base & 0xFFFFFFu) : base;
 
     with_view_model(
         app->tx_view,
@@ -162,15 +196,16 @@ static void start_brute(App* app) {
         {
             m->k = 0;
             m->count = count;
-            m->base = base;
-            m->cur_id = base;
+            m->base = show_id;
+            m->cur_id = show_id;
             m->airtime_ms = airtime;
+            m->format_idx = app->format_idx;
             m->done = false;
         },
         true);
     go(app, ViewTx);
 
-    accessid_emu_start(app->emu, base, count, frames);
+    accessid_emu_start(app->emu, format, base, count, frames);
     notification_message(app->notif, &sequence_blink_start_magenta);
     furi_timer_start(app->timer, furi_ms_to_ticks(150));
 }
@@ -211,6 +246,9 @@ static App* app_alloc(void) {
 
     app->config = variable_item_list_alloc();
     VariableItem* item;
+    item = variable_item_list_add(app->config, "Format", FORMAT_N, cfg_format_cb, app);
+    variable_item_set_current_value_index(item, app->format_idx);
+    variable_item_set_current_value_text(item, FORMAT_LBL[app->format_idx]);
     item = variable_item_list_add(app->config, "Count", COUNT_N, cfg_count_cb, app);
     variable_item_set_current_value_index(item, app->count_idx);
     variable_item_set_current_value_text(item, COUNT_LBL[app->count_idx]);
