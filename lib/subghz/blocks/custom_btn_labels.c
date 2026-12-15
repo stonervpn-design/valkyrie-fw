@@ -19,7 +19,7 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "KIA/HYU V6",   "Lock",  "Unlock", "Trunk",  "Panic"  },
     { "Kia V7",       "Lock",  "Unlock", "Trunk",  "Panic"  },
 
-    { "VAG GROUP",    "Lock",  "Unlock", "Trunk",  "Panic"  },
+    { "VAG GROUP",    "Lock",  "Unlock", "Trunk",  NULL     }, // enc maps left+right both to Boot
     { "Porsche AG",   "Lock",  "Unlock", "Trunk",  "Panic"  },
 
     { "PSA GROUP",    "Lock",  "Unlock", "Trunk",  "Trunk"  },
@@ -38,9 +38,9 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "SUBARU",       "Lock",  "Unlock", "Trunk",  "Panic"  },
     { "SUZUKI",       "Panic", "Trunk",  "Lock",   "Unlock" },
     { "Mazda V0",     "Lock",  "Unlock", "Trunk",  "Panic"  },
-    { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  "Panic"  },
+    { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  NULL     }, // enc set_max(3): no 4th button
     { "Mitsubishi V0","Lock",  "Unlock", NULL,     NULL     },
-    { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Panic"  },
+    { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Horn"   }, // decoder names btn 4 = Horn
 
     { "Audi",         "Lock",   "Unlock", "Trunk",  NULL     },
     { "Audi V1",      "Unlock", "Lock",   NULL,     NULL     },

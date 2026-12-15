@@ -179,6 +179,24 @@ static void subaru_v1_rebuild_payload(SubGhzBlockGeneric* instance) {
     instance->te = SUBARU_V1_TE_HALF;
 }
 
+/* Map a pressed D-pad direction to the Subaru button nibble for the on-screen preview.
+ * Mirrors the encoder switch: Up=Lock(0x1) Down=Unlock(0x2) Left=Trunk(0xB) Right=Panic(0xA). */
+static uint8_t subaru_v1_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return 0x1;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x2;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return 0xB;
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0xA;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 /* native button nibble -> name (rs:44-53). */
 static const char* subaru_v1_btn_name(uint8_t code) {
     switch(code) {
@@ -390,6 +408,13 @@ void subghz_protocol_decoder_subaru_v1_get_string(void* context, FuriString* out
     }
     subghz_custom_btn_set_max(4);
 
+    /* Preview the pressed D-pad button so the Btn line tracks the chosen direction. */
+    uint8_t display_btn = instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = subaru_v1_ui_button(custom_btn_id, instance->generic.btn);
+    }
+
     furi_string_cat_printf(
         output,
         "%s 56bit\r\n"
@@ -397,8 +422,8 @@ void subghz_protocol_decoder_subaru_v1_get_string(void* context, FuriString* out
         "Btn:%s(%X) Cnt:%05lX",
         instance->generic.protocol_name,
         (unsigned long)(instance->generic.serial & SUBARU_V1_SERIAL_MASK),
-        subaru_v1_btn_name(instance->generic.btn),
-        instance->generic.btn & 0x0FU,
+        subaru_v1_btn_name(display_btn),
+        display_btn & 0x0FU,
         (unsigned long)(instance->generic.cnt & SUBARU_V1_CNT_MASK));
 }
 

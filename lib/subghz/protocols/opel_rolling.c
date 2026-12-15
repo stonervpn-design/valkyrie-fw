@@ -226,6 +226,20 @@ static void opel_rebuild(SubGhzBlockGeneric* g) {
     g->te = OPEL_UNIT_US;
 }
 
+// Map a pressed D-pad direction to the Opel button nibble for the on-screen preview.
+// Mirrors the encoder's bit map: Up = Unlock (0xA), Down = Lock (0xB); else keep captured.
+static uint8_t opel_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return OPEL_UNLOCK;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return OPEL_LOCK;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static const char* opel_btn_name(uint8_t btn) {
     // rs lines 88-95.
     switch(btn) {
@@ -587,6 +601,13 @@ void subghz_protocol_decoder_opel_rolling_get_string(void* context, FuriString* 
     }
     subghz_custom_btn_set_max(2);
 
+    // Preview the pressed D-pad button so the Btn line tracks Up=Unlock/Down=Lock.
+    uint8_t display_btn = instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = opel_ui_button(custom_btn_id, instance->generic.btn);
+    }
+
     furi_string_cat_printf(
         output,
         "%s 60bit\r\n"
@@ -595,7 +616,7 @@ void subghz_protocol_decoder_opel_rolling_get_string(void* context, FuriString* 
         "Plain:%06lX",
         instance->generic.protocol_name,
         (unsigned long)instance->generic.serial,
-        opel_btn_name(instance->generic.btn),
+        opel_btn_name(display_btn),
         (unsigned long)instance->generic.cnt,
         (unsigned long)instance->generic.extra);
 }

@@ -194,6 +194,20 @@ static uint64_t vw_1_build_frame(uint32_t uid, uint32_t state, uint8_t button) {
     return frame;
 }
 
+// Map a pressed D-pad direction to the VW-1 button nibble for the on-screen preview.
+// Mirrors the enc get_upload switch: Up = Unlock, Down = Lock; otherwise keep captured.
+static uint8_t vw_1_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return VW_1_UNLOCK;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return VW_1_LOCK;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static const char* vw_1_btn_name(uint8_t button) {
     switch(button) {
     case VW_1_UNLOCK:
@@ -403,6 +417,13 @@ void subghz_protocol_decoder_vw_1_get_string(void* context, FuriString* output) 
     }
     subghz_custom_btn_set_max(2);
 
+    // Preview the pressed D-pad button so the Btn line tracks Up=Unlock/Down=Lock.
+    uint8_t display_btn = instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = vw_1_ui_button(custom_btn_id, instance->generic.btn);
+    }
+
     // Prints serial (UID), button name and the 24-bit register state (vw_1.rs:50-52).
     furi_string_cat_printf(
         output,
@@ -413,7 +434,7 @@ void subghz_protocol_decoder_vw_1_get_string(void* context, FuriString* output) 
         instance->generic.protocol_name,
         VW_1_FRAME_BITS,
         (unsigned long)instance->generic.serial,
-        vw_1_btn_name(instance->generic.btn),
+        vw_1_btn_name(display_btn),
         (unsigned long)(instance->generic.cnt & VW_1_STATE_MASK));
 }
 

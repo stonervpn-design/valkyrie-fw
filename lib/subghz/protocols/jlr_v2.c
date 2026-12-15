@@ -144,6 +144,22 @@ static void jlr_v2_parse_fields(SubGhzBlockGeneric* instance) {
     instance->data_count_bit = JLR_V2_KEY_BITS;
 }
 
+// Map a pressed D-pad direction to the JLR V2 button code for the on-screen preview.
+// Mirrors jlr_v2_select_button: Up=Lock, Down=Unlock, Left=Trunk; else keep captured.
+static uint8_t jlr_v2_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return JLR_V2_BTN_LOCK;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return JLR_V2_BTN_UNLOCK;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return JLR_V2_BTN_TRUNK;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static const char* jlr_v2_btn_name(uint8_t btn) {
     switch(btn) {
     case JLR_V2_BTN_LOCK:
@@ -411,6 +427,13 @@ void subghz_protocol_decoder_jlr_v2_get_string(void* context, FuriString* output
     }
     subghz_custom_btn_set_max(3);
 
+    // Preview the pressed D-pad button so the Btn line tracks Up=Lock/Down=Unlock/Left=Trunk.
+    uint8_t display_btn = instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = jlr_v2_ui_button(custom_btn_id, instance->generic.btn);
+    }
+
     furi_string_cat_printf(
         output,
         "%s %dbit\r\n"
@@ -419,7 +442,7 @@ void subghz_protocol_decoder_jlr_v2_get_string(void* context, FuriString* output
         instance->generic.protocol_name,
         JLR_V2_FRAME_BITS,
         (unsigned long)instance->generic.serial,
-        jlr_v2_btn_name(instance->generic.btn),
+        jlr_v2_btn_name(display_btn),
         (unsigned long)instance->generic.cnt);
 }
 

@@ -548,6 +548,26 @@ void subghz_protocol_decoder_ppa_get_string(void* context, FuriString* output) {
     }
     subghz_custom_btn_set_max(4);
 
+    /* Preview the pressed D-pad button so the Btn line tracks the 2-bit code the encoder
+     * would send: Up=0 Btn1, Down=1 Btn2, Left=2 Btn3, Right=3 Btn4. */
+    uint8_t display_btn = instance->generic.btn;
+    switch(subghz_custom_btn_get()) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        display_btn = 0;
+        break;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        display_btn = 1;
+        break;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        display_btn = 2;
+        break;
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        display_btn = 3;
+        break;
+    default:
+        break;
+    }
+
     if(is_rolling) {
         furi_string_cat_printf(
             output,
@@ -557,7 +577,7 @@ void subghz_protocol_decoder_ppa_get_string(void* context, FuriString* output) {
             instance->generic.protocol_name,
             PPA_ROLLING_BITS,
             (unsigned long)instance->generic.serial,
-            ppa_btn_name(instance->generic.btn),
+            ppa_btn_name(display_btn),
             (unsigned long)instance->generic.cnt);
     } else {
         furi_string_cat_printf(
@@ -568,7 +588,7 @@ void subghz_protocol_decoder_ppa_get_string(void* context, FuriString* output) {
             instance->generic.protocol_name,
             PPA_STATIC_BITS,
             (unsigned long)instance->generic.serial,
-            ppa_btn_name(instance->generic.btn));
+            ppa_btn_name(display_btn));
     }
 }
 

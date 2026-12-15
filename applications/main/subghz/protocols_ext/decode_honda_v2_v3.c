@@ -120,6 +120,7 @@ static const HondaVariantParams honda_variant_params[HONDA_VARIANT_COUNT] = {
 
 static const HondaVariantParams* honda_get_params(HondaVariant v);
 static const char* honda_get_button_name(HondaVariant variant, uint8_t btn);
+static uint8_t honda_ui_button(HondaVariant variant, uint8_t custom, uint8_t original_btn);
 static void honda_v2_unpack_generic(
     const SubGhzBlockGeneric* generic,
     uint32_t* serial_out,
@@ -172,6 +173,39 @@ static const char* honda_get_button_name(HondaVariant variant, uint8_t btn) {
         }
     }
     return "UNKNOWN";
+}
+
+/* Map a pressed D-pad direction to the Honda button code for the on-screen
+ * preview. Mirrors the enc_honda_v2_v3 honda_get_btn_code() switch exactly so
+ * the displayed name tracks what will transmit. custom_btn_labels row
+ * { "HondaV2&V3", up=Unlock, down=Lock, left=Trunk, right=NULL }. */
+static uint8_t honda_ui_button(HondaVariant variant, uint8_t custom, uint8_t original_btn) {
+    if(custom == SUBGHZ_CUSTOM_BTN_OK) return original_btn;
+
+    switch(variant) {
+    case HondaVariantV2:
+        switch(custom) {
+        case SUBGHZ_CUSTOM_BTN_UP:
+            return HONDA_V2_BTN_UNLOCK;
+        case SUBGHZ_CUSTOM_BTN_DOWN:
+            return HONDA_V2_BTN_LOCK;
+        case SUBGHZ_CUSTOM_BTN_LEFT:
+        case SUBGHZ_CUSTOM_BTN_RIGHT:
+            return HONDA_V2_BTN_TRUNK;
+        default:
+            return original_btn;
+        }
+    case HondaVariantV3:
+        switch(custom) {
+        case SUBGHZ_CUSTOM_BTN_UP:
+            return HONDA_V3_BTN_UNLOCK;
+        case SUBGHZ_CUSTOM_BTN_DOWN:
+            return HONDA_V3_BTN_LOCK;
+        default:
+            return original_btn;
+        }
+    }
+    return original_btn;
 }
 
 static void honda_v2_unpack_generic(
@@ -244,6 +278,17 @@ static void honda_v2_v3_decode(const SubGhzDecodeInput* input, FuriString* outpu
     subghz_block_generic_global.cnt_length_bit = params->cnt_length_bit;
     subghz_block_generic_global.current_cnt = dec->generic.cnt;
 
+    /* Preview the pressed D-pad button on screen: read the active custom button
+     * and remap the displayed button so the info line tracks the selection. */
+    subghz_custom_btn_set_max(honda_get_params(dec->variant)->btn_max);
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    uint8_t v2_display_btn = (uint8_t)dec->generic.btn;
+    uint8_t v3_display_btn = dec->extra.v3.btn_byte;
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        v2_display_btn = honda_ui_button(dec->variant, custom_btn_id, v2_display_btn);
+        v3_display_btn = honda_ui_button(dec->variant, custom_btn_id, v3_display_btn);
+    }
+
     // Display with variant-specific format
     switch(dec->variant) {
     case HondaVariantV2:
@@ -258,7 +303,7 @@ static void honda_v2_v3_decode(const SubGhzDecodeInput* input, FuriString* outpu
             (unsigned long)(dec->generic.data >> 32),
             (unsigned long)(dec->generic.data & 0xFFFFFFFF),
             (unsigned long)(dec->extra.v2.serial & 0xFFFFFF),
-            honda_get_button_name(dec->variant, dec->generic.btn),
+            honda_get_button_name(dec->variant, v2_display_btn),
             (unsigned long)dec->extra.v2.counter,
             (unsigned long)dec->extra.v2.rolling);
         break;
@@ -275,7 +320,7 @@ static void honda_v2_v3_decode(const SubGhzDecodeInput* input, FuriString* outpu
             (unsigned long)(dec->generic.data >> 32),
             (unsigned long)(dec->generic.data & 0xFFFFFFFF),
             (unsigned long)dec->extra.v3.serial,
-            honda_get_button_name(dec->variant, dec->extra.v3.btn_byte),
+            honda_get_button_name(dec->variant, v3_display_btn),
             dec->extra.v3.is_fixed ? "Fixed" : "Hop",
             (unsigned long)(dec->extra.v3.counter >> 2),
             dec->extra.v3.crc);

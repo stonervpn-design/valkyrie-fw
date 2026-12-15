@@ -357,6 +357,27 @@ void subghz_protocol_decoder_microchip_hcs361_get_string(void* context, FuriStri
     SubGhzProtocolDecoderMicrochipHcs361* instance = context;
     uint32_t fix = (uint32_t)(instance->generic.data >> 32);
     uint32_t hop = (uint32_t)(instance->generic.data & 0xFFFFFFFF);
+
+    /* Preview the pressed D-pad button so the Btn line tracks the code the encoder
+     * would send: Up=0x1 Btn1, Down=0x2 Btn2, Left=0x4 Btn3, Right=0x8 Btn4. */
+    uint8_t display_btn = instance->generic.btn;
+    switch(subghz_custom_btn_get()) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        display_btn = 0x1;
+        break;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        display_btn = 0x2;
+        break;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        display_btn = 0x4;
+        break;
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        display_btn = 0x8;
+        break;
+    default:
+        break;
+    }
+
     furi_string_printf(
         output,
         "%s [KeeLoq (%s)]\r\n"
@@ -367,7 +388,7 @@ void subghz_protocol_decoder_microchip_hcs361_get_string(void* context, FuriStri
         (unsigned long)fix,
         (unsigned long)hop,
         (unsigned long)instance->generic.serial,
-        instance->generic.btn,
+        display_btn,
         (unsigned long)instance->generic.cnt,
         instance->vlow);
 }

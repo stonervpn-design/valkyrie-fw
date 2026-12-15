@@ -578,6 +578,26 @@ void subghz_protocol_decoder_belkorn_get_string(void* context, FuriString* outpu
     }
     subghz_custom_btn_set_max(4);
 
+    /* Preview the pressed D-pad button so the Btn line tracks the one-hot code the encoder
+     * would send: Up=0x01 Btn1, Down=0x02 Btn2, Left=0x04 Btn3, Right=0x08 Btn4. */
+    uint8_t display_btn = instance->generic.btn;
+    switch(subghz_custom_btn_get()) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        display_btn = 0x01U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        display_btn = 0x02U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        display_btn = 0x04U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        display_btn = 0x08U;
+        break;
+    default:
+        break;
+    }
+
     /* belkorn.rs:47-49: serial (low 32 bits), the 6-bit one-hot button, counter n. */
     furi_string_cat_printf(
         output,
@@ -588,6 +608,6 @@ void subghz_protocol_decoder_belkorn_get_string(void* context, FuriString* outpu
         (int)BELKORN_MIN_COUNT_BIT,
         (unsigned int)(belkorn_get(instance->generic.data, instance->generic.data_2, 12, 4) & 0xFU),
         (unsigned long)instance->generic.serial,
-        (unsigned int)instance->generic.btn,
+        (unsigned int)display_btn,
         (unsigned long)instance->generic.cnt);
 }
