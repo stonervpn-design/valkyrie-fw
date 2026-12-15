@@ -17,6 +17,7 @@
 #include <lib/subghz/blocks/math.h>
 #include <lib/toolbox/manchester_decoder.h>
 #include <lib/subghz/protocols/common.h>
+#include <furi_hal_subghz.h>
 
 #define FIAT_SPA_PREAMBLE_PAIRS 150
 #define FIAT_SPA_GAP_US 800
@@ -182,6 +183,28 @@ SubGhzProtocolStatus subghz_protocol_encoder_fiat_spa_deserialize(
 
         instance->hop = (uint32_t)(instance->generic.data >> 32);
         instance->fix = (uint32_t)(instance->generic.data & 0xFFFFFFFF);
+
+        /* Roll the 32-bit hop so each press sends a fresh code, like the real fob. fiat_spa is a
+           cleartext rolling protocol (hop||fix||endbyte, no hop-dependent checksum in the frame),
+           so a bumped hop yields a valid new frame. */
+        {
+            uint32_t override_cnt = 0U;
+            if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+                instance->hop = override_cnt;
+            } else {
+                uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                if(step == 0U) step = 1U;
+                instance->hop += step;
+            }
+            instance->generic.data =
+                ((uint64_t)instance->hop << 32) | (uint64_t)instance->fix;
+            uint8_t key_be[8];
+            for(int i = 0; i < 8; i++) {
+                key_be[i] = (uint8_t)(instance->generic.data >> (56 - 8 * i));
+            }
+            flipper_format_rewind(flipper_format);
+            flipper_format_insert_or_update_hex(flipper_format, "Key", key_be, 8);
+        }
 
         uint32_t endbyte_temp = 0;
         if(!flipper_format_read_uint32(flipper_format, "EndByte", &endbyte_temp, 1)) {

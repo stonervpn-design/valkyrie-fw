@@ -11,6 +11,8 @@
 #include <string.h>
 #include <lib/subghz/protocols/land_rover_v0.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
+#include <furi_hal_subghz.h>
 #include <string.h>
 #include <lib/subghz/protocols/common.h>
 
@@ -439,6 +441,21 @@ SubGhzProtocolStatus subghz_protocol_encoder_land_rover_v0_deserialize(
 
         if(instance->command_signature == 0U) break;
 
+        /* Roll the 9-bit counter so each press sends a fresh code, like the real fob.
+           build_key() + calculate_tail()/calculate_check() rebuild the frame and its 3-bit CRC
+           from instance->count, so a bumped counter yields a valid new frame (keyless remote,
+           no manufacturer secret). */
+        {
+            uint32_t override_cnt = 0U;
+            if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+                instance->count = override_cnt & 0x1FFU;
+            } else {
+                uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                if(step == 0U) step = 1U;
+                instance->count = (instance->count + step) & 0x1FFU;
+            }
+        }
+
         instance->key = land_rover_v0_build_key(
             instance->command_signature, instance->serial, instance->count);
 
@@ -459,6 +476,12 @@ SubGhzProtocolStatus subghz_protocol_encoder_land_rover_v0_deserialize(
         instance->generic.serial = instance->serial;
         instance->generic.btn    = instance->button;
         instance->generic.cnt    = instance->count;
+
+        /* Persist the rolled counter so each press continues forward across sends. */
+        {
+            uint32_t cnt_store = instance->count & 0x1FFU;
+            flipper_format_insert_or_update_uint32(flipper_format, LR_FF_CNT, &cnt_store, 1);
+        }
 
         flipper_format_rewind(flipper_format);
         instance->encoder.repeat = lr_encoder_read_repeat(flipper_format, 10);

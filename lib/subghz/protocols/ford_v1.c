@@ -186,6 +186,8 @@ static void ford_v1_fields_from_plain(
     uint32_t* serial_out,
     uint8_t* btn_out,
     uint32_t* cnt_out) {
+    // Serial layout matches arke_ford.py FordV1._fields_from_plain:
+    //   serial = p[1]<<24 | p[2]<<16 | p[3]<<8 | p[0]   (low byte is p[0], NOT p[4])
     *serial_out = ((uint32_t)plain9[1] << 24) | ((uint32_t)plain9[2] << 16) |
                   ((uint32_t)plain9[3] << 8) | plain9[0];
     *btn_out = (plain9[5] >> 4) & 0x0F;

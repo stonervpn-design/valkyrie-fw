@@ -12,7 +12,9 @@
 #include <lib/subghz/protocols/mitsubishi_v0.h>
 #include <inttypes.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/protocols/common.h>
+#include <furi_hal_subghz.h>
 
 #define MITSUBISHI_V0_PREAMBLE_COUNT 100
 #define MITSUBISHI_V0_BIT_TE         250
@@ -163,6 +165,22 @@ SubGhzProtocolStatus
             subghz_custom_btn_set_original(instance->generic.btn);
         }
         subghz_custom_btn_set_max(4);
+
+        /* Roll the 16-bit counter so each press sends a fresh code, like the real fob. The
+           encoder rebuilds and re-scrambles the whole payload from generic.cnt (keyless, no
+           CRC, no manufacturer secret), so a bumped counter yields a valid new frame. */
+        {
+            uint32_t override_cnt = 0U;
+            if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+                instance->generic.cnt = override_cnt & 0xFFFFU;
+            } else {
+                uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                if(step == 0U) step = 1U;
+                instance->generic.cnt = (instance->generic.cnt + step) & 0xFFFFU;
+            }
+            flipper_format_insert_or_update_uint32(
+                flipper_format, "Cnt", &instance->generic.cnt, 1);
+        }
 
         subghz_protocol_encoder_mitsubishi_v0_get_upload(instance);
         instance->encoder.is_running = true;

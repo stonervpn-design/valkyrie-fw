@@ -38,6 +38,7 @@
 #include <lib/subghz/blocks/decoder.h>
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
+#include <furi_hal_subghz.h>
 #include <lib/subghz/blocks/math.h>
 #include <lib/subghz/protocols/common.h>
 
@@ -119,6 +120,44 @@ SubGhzProtocolStatus
         flipper_format_rewind(flipper_format);
         ret = subghz_block_generic_deserialize(&instance->generic, flipper_format);
         if(ret != SubGhzProtocolStatusOk) break;
+
+        /* Roll the 5-bit counter (frame bits 49..53, cleartext per the decoder, no checksum) so
+           each press sends a fresh code, like the real fob. Layout (data MSB-first, fbN = data
+           bit 63-N): cnt = (fb53^fb49)<<4 | fb50<<3 | fb51<<2 | fb52<<1 | fb53. */
+        {
+            uint8_t fb49 = (instance->generic.data >> (63 - 49)) & 1;
+            uint8_t fb50 = (instance->generic.data >> (63 - 50)) & 1;
+            uint8_t fb51 = (instance->generic.data >> (63 - 51)) & 1;
+            uint8_t fb52 = (instance->generic.data >> (63 - 52)) & 1;
+            uint8_t fb53 = (instance->generic.data >> (63 - 53)) & 1;
+            uint8_t cnt = (uint8_t)(((fb53 ^ fb49) << 4) | (fb50 << 3) | (fb51 << 2) |
+                                    (fb52 << 1) | fb53);
+            uint32_t override_cnt = 0U;
+            if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+                cnt = (uint8_t)(override_cnt & 0x1FU);
+            } else {
+                uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+                if(step == 0U) step = 1U;
+                cnt = (uint8_t)((cnt + step) & 0x1FU);
+            }
+            uint8_t n_fb53 = cnt & 1;
+            uint8_t n_fb52 = (cnt >> 1) & 1;
+            uint8_t n_fb51 = (cnt >> 2) & 1;
+            uint8_t n_fb50 = (cnt >> 3) & 1;
+            uint8_t n_fb49 = (uint8_t)(((cnt >> 4) & 1) ^ n_fb53);
+            uint64_t d = instance->generic.data;
+            d = (d & ~((uint64_t)1 << (63 - 49))) | ((uint64_t)n_fb49 << (63 - 49));
+            d = (d & ~((uint64_t)1 << (63 - 50))) | ((uint64_t)n_fb50 << (63 - 50));
+            d = (d & ~((uint64_t)1 << (63 - 51))) | ((uint64_t)n_fb51 << (63 - 51));
+            d = (d & ~((uint64_t)1 << (63 - 52))) | ((uint64_t)n_fb52 << (63 - 52));
+            d = (d & ~((uint64_t)1 << (63 - 53))) | ((uint64_t)n_fb53 << (63 - 53));
+            instance->generic.data = d;
+            instance->generic.cnt = cnt;
+            uint8_t key_be[8];
+            for(int i = 0; i < 8; i++) key_be[i] = (uint8_t)(d >> (56 - 8 * i));
+            flipper_format_rewind(flipper_format);
+            flipper_format_insert_or_update_hex(flipper_format, "Key", key_be, 8);
+        }
 
         uint32_t tail = 0;
         flipper_format_rewind(flipper_format);

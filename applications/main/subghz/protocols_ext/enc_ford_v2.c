@@ -11,7 +11,9 @@
 #include <string.h>
 #include <lib/subghz/protocols/ford_v2.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <furi.h>
+#include <furi_hal_subghz.h>
 #include <string.h>
 #include <lib/subghz/protocols/common.h>
 
@@ -232,6 +234,30 @@ static SubGhzProtocolStatus
         return SubGhzProtocolStatusErrorParserOthers;
     }
 
+    /* Roll the 16-bit counter so every press sends a fresh code, like the real fob. Ford V2 is
+       keyless (the decoder validates only the button and the raw[7]<->counter parity, no CRC), so
+       a bumped counter re-packed into raw[7..9] decodes as a valid new frame. Counter layout:
+       bits15..9 = raw[7]&0x7F, bits8..1 = raw[8], bit0 = raw[9]>>7. We preserve raw[7] bit7
+       (button parity, set above) and raw[9] bits6..0 (payload). */
+    {
+        uint16_t cnt16 = (uint16_t)((((uint16_t)(instance->raw_bytes[7] & 0x7FU)) << 9) |
+                                    (((uint16_t)instance->raw_bytes[8]) << 1) |
+                                    ((uint16_t)(instance->raw_bytes[9] >> 7)));
+        uint32_t override_cnt = 0U;
+        if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+            cnt16 = (uint16_t)(override_cnt & 0xFFFFU);
+        } else {
+            uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+            if(step == 0U) step = 1U;
+            cnt16 = (uint16_t)((cnt16 + step) & 0xFFFFU);
+        }
+        instance->raw_bytes[7] =
+            (uint8_t)((instance->raw_bytes[7] & 0x80U) | (uint8_t)((cnt16 >> 9) & 0x7FU));
+        instance->raw_bytes[8] = (uint8_t)((cnt16 >> 1) & 0xFFU);
+        instance->raw_bytes[9] =
+            (uint8_t)((instance->raw_bytes[9] & 0x7FU) | (uint8_t)((cnt16 & 1U) << 7));
+    }
+
     ford_v2_encoder_refresh_data_from_raw(instance);
     instance->generic.btn = instance->raw_bytes[6];
     instance->generic.serial =
@@ -303,6 +329,15 @@ SubGhzProtocolStatus
     }
 
     if(ret == SubGhzProtocolStatusOk) {
+        /* Persist the rolled frame (Key = raw[0..7], TailRaw = raw[8..12]) so the next Send
+           continues from the advanced counter instead of replaying the captured one. */
+        flipper_format_rewind(flipper_format);
+        flipper_format_insert_or_update_hex(
+            flipper_format, "Key", instance->raw_bytes, FORD_V2_KEY_BYTE_COUNT);
+        flipper_format_rewind(flipper_format);
+        flipper_format_insert_or_update_hex(
+            flipper_format, "TailRaw", &instance->raw_bytes[8], FORD_V2_TAIL_RAW_BYTE_COUNT);
+
         ford_v2_encoder_deserialize_apply_repeat(instance, flipper_format);
         ford_v2_encoder_build_upload(instance);
         instance->encoder.is_running = true;

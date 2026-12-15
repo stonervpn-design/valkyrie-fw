@@ -14,6 +14,7 @@
 #include <lib/subghz/blocks/decoder.h>
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
+#include <furi_hal_subghz.h>
 #include <lib/subghz/blocks/math.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <furi.h>
@@ -191,6 +192,30 @@ SubGhzProtocolStatus
         return SubGhzProtocolStatusErrorParserOthers;
     }
 
+    /* Roll the 24-bit counter (raw[7..9]) so each press sends a fresh code, like the real fob.
+       GM frames carry no secret; validity is only sum(raw[1..13]) == 0 (mod 256). We bump the
+       counter and rebalance the trailing checksum byte raw[13] so the frame stays valid. (raw[13]
+       as the balancing byte is the conventional GM layout; real-car acceptance is unverified.) */
+    {
+        uint32_t seq = ((uint32_t)instance->raw_data[7] << 16) |
+                       ((uint32_t)instance->raw_data[8] << 8) | instance->raw_data[9];
+        uint32_t override_cnt = 0U;
+        if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+            seq = override_cnt & 0xFFFFFFU;
+        } else {
+            uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+            if(step == 0U) step = 1U;
+            seq = (seq + step) & 0xFFFFFFU;
+        }
+        instance->raw_data[7] = (uint8_t)(seq >> 16);
+        instance->raw_data[8] = (uint8_t)(seq >> 8);
+        instance->raw_data[9] = (uint8_t)seq;
+        uint32_t s = 0U;
+        for(int i = 1; i <= 13; i++) s += instance->raw_data[i];
+        instance->raw_data[13] =
+            (uint8_t)(((uint32_t)instance->raw_data[13] - (s & 0xFFU)) & 0xFFU);
+    }
+
     instance->generic.serial = gm_id(instance->raw_data);
     instance->generic.btn = gm_button(instance->raw_data);
     instance->generic.cnt = (uint16_t)(gm_sequence(instance->raw_data) & 0xFFFFU);
@@ -203,6 +228,10 @@ SubGhzProtocolStatus
     instance->generic.data =
         ((uint64_t)instance->generic.serial << 16U) | instance->generic.cnt;
     instance->generic.data_count_bit = GM_WIRE_BITS;
+
+    /* Persist the rolled frame so each press continues forward across sends. */
+    flipper_format_insert_or_update_hex(
+        flipper_format, GM_DATA_FIELD, instance->raw_data, GM_WIRE_BYTES);
 
     uint32_t repeat = GM_DEFAULT_REPEAT;
     flipper_format_rewind(flipper_format);
