@@ -1,170 +1,406 @@
-#include <stdint.h>
-#include <stdbool.h>
+// Land Rover RKE Sub-GHz protocol for Valkyrie.
+//
+// Air format from the Flipper-ARF / Pandora DXL 5000 lineage (D4C1-Labs) and
+// cross-checked against KAT (.kara, BSD-3-Clause) src/protocols/land_rover_rke.rs:
+//   OOK PWM, 1000us bit. Preamble 20x (400us high / 600us low), sync 400us high /
+//   9600us low, then 66 data bits MSB-first, 4 repeats, 12000us gap between.
+//   bit1 = 700/300, bit0 = 300/700 (high/low us), 20% tolerance.
+//   Frame (air order, index 0 = first on air / MSB):
+//     [0..31]  hop_code (32, rolling KeeLoq-style = encrypted, replay only)
+//     [32..55] serial   (24)
+//     [56..59] button   (4): 1=Lock 2=Unlock 4=Boot 8=Panic
+//     [60..63] func      (4)
+//     [64..65] status    (2)
+// The hop is encrypted, so the encoder REPLAYS the captured frame (no counter roll).
+
+#include "landrover_rke.h"
+
+#include "../blocks/decoder.h"
+#include "../blocks/encoder.h"
+#include "../blocks/generic.h"
+
 #include <string.h>
 
-#define LR_PREAMBLE_HIGH_US    400u
-#define LR_PREAMBLE_LOW_US     600u
-#define LR_PREAMBLE_COUNT       20u
+#define LR_PREAMBLE_HIGH_US 400u
+#define LR_PREAMBLE_LOW_US  600u
+#define LR_PREAMBLE_COUNT   20u
+#define LR_SYNC_HIGH_US     400u
+#define LR_SYNC_LOW_US      9600u
+#define LR_BIT1_HIGH_US     700u
+#define LR_BIT1_LOW_US      300u
+#define LR_BIT0_HIGH_US     300u
+#define LR_BIT0_LOW_US      700u
+#define LR_REPEAT_GAP_US    12000u
+#define LR_REPEAT_COUNT     4u
+#define LR_TOL_PCT          20
+#define LR_FRAME_BITS       66u
+#define LR_UPLOAD_CAPACITY  512u
 
-#define LR_SYNC_HIGH_US        400u
-#define LR_SYNC_LOW_US        9600u
+typedef enum {
+    LandRoverRkeDecoderStepReset = 0,
+    LandRoverRkeDecoderStepData,
+} LandRoverRkeDecoderStep;
 
-#define LR_BIT_PERIOD_US      1000u
-#define LR_BIT1_HIGH_US        700u
-#define LR_BIT1_LOW_US         300u
-#define LR_BIT0_HIGH_US        300u
-#define LR_BIT0_LOW_US         700u
+struct SubGhzProtocolDecoderLandRoverRke {
+    SubGhzProtocolDecoderBase base;
+    SubGhzBlockDecoder decoder;
+    SubGhzBlockGeneric generic;
 
-#define LR_REPEAT_GAP_US      12000u
-#define LR_REPEAT_COUNT          4u
-#define LR_TOLERANCE_PCT        20u
+    uint64_t hi;
+    uint64_t lo;
+    uint8_t nbits;
+    uint32_t last_high;
+    bool have_high;
+};
 
-#define LR_FRAME_BITS           66u
+struct SubGhzProtocolEncoderLandRoverRke {
+    SubGhzProtocolEncoderBase base;
+    SubGhzProtocolBlockEncoder encoder;
+    SubGhzBlockGeneric generic;
+};
 
-#define LR_BTN_LOCK             0x1u
-#define LR_BTN_UNLOCK           0x2u
-#define LR_BTN_BOOT             0x4u
-#define LR_BTN_PANIC            0x8u
+static void lr_rke_reset_soft(SubGhzProtocolDecoderLandRoverRke* instance);
+static void lr_rke_parse_fields(SubGhzBlockGeneric* instance);
 
-typedef struct {
-    uint32_t hop_code;
-    uint32_t serial;
-    uint8_t  button;
-    uint8_t  func_bits;
-    uint8_t  status;
-    bool     valid;
-} LandRoverFrame;
+const SubGhzProtocolDecoder subghz_protocol_land_rover_rke_decoder = {
+    .alloc = subghz_protocol_decoder_land_rover_rke_alloc,
+    .free = subghz_protocol_decoder_land_rover_rke_free,
+    .feed = subghz_protocol_decoder_land_rover_rke_feed,
+    .reset = subghz_protocol_decoder_land_rover_rke_reset,
+    .get_hash_data = subghz_protocol_decoder_land_rover_rke_get_hash_data,
+    .serialize = subghz_protocol_decoder_land_rover_rke_serialize,
+    .deserialize = subghz_protocol_decoder_land_rover_rke_deserialize,
+    .get_string = subghz_protocol_decoder_land_rover_rke_get_string,
+};
 
-typedef struct {
-    int32_t  pulses[512];
-    uint32_t count;
-} LandRoverRawBuf;
+const SubGhzProtocolEncoder subghz_protocol_land_rover_rke_encoder = {
+    .alloc = subghz_protocol_encoder_land_rover_rke_alloc,
+    .free = subghz_protocol_encoder_land_rover_rke_free,
+    .deserialize = subghz_protocol_encoder_land_rover_rke_deserialize,
+    .stop = subghz_protocol_encoder_land_rover_rke_stop,
+    .yield = subghz_protocol_encoder_land_rover_rke_yield,
+};
 
-static bool lr_in_range(int32_t measured_us, uint32_t ref_us)
-{
-    int32_t ref  = (int32_t)ref_us;
-    int32_t diff = measured_us - ref;
-    if (diff < 0) diff = -diff;
-    return (diff * 100) <= (ref * (int32_t)LR_TOLERANCE_PCT);
+const SubGhzProtocol subghz_protocol_land_rover_rke = {
+    .name = SUBGHZ_PROTOCOL_LAND_ROVER_RKE_NAME,
+    .type = SubGhzProtocolTypeDynamic,
+    .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_315 | SubGhzProtocolFlag_AM |
+            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+            SubGhzProtocolFlag_Send,
+    .decoder = &subghz_protocol_land_rover_rke_decoder,
+    .encoder = &subghz_protocol_land_rover_rke_encoder,
+};
+
+// ---- bit helpers (index 0 = first on air / MSB; hi=air[0..63], lo top=air[64..65]) ----
+
+static bool lr_rke_get_bit(uint64_t hi, uint64_t lo, uint8_t i) {
+    if(i < 64) return (hi >> (63U - i)) & 1U;
+    return (lo >> (63U - (i - 64U))) & 1U;
 }
 
-static void lr_push(LandRoverRawBuf *buf, int32_t val)
-{
-    if (buf->count < 512) buf->pulses[buf->count++] = val;
+static void lr_rke_set_bit(uint64_t* hi, uint64_t* lo, uint8_t i, bool value) {
+    if(i < 64) {
+        uint64_t mask = 1ULL << (63U - i);
+        if(value)
+            *hi |= mask;
+        else
+            *hi &= ~mask;
+    } else {
+        uint64_t mask = 1ULL << (63U - (i - 64U));
+        if(value)
+            *lo |= mask;
+        else
+            *lo &= ~mask;
+    }
 }
 
-static void lr_push_pair(LandRoverRawBuf *buf, uint32_t hi, uint32_t lo)
-{
-    lr_push(buf,  (int32_t)hi);
-    lr_push(buf, -(int32_t)lo);
+static uint32_t lr_rke_bits(uint64_t hi, uint64_t lo, uint8_t start, uint8_t len) {
+    uint32_t value = 0;
+    for(uint8_t i = 0; i < len; i++) {
+        value = (value << 1) | (lr_rke_get_bit(hi, lo, (uint8_t)(start + i)) ? 1U : 0U);
+    }
+    return value;
 }
 
-void lr_encode(const LandRoverFrame *frame, LandRoverRawBuf *buf)
-{
-    buf->count = 0;
+static bool lr_rke_in_range(uint32_t measured_us, uint32_t ref_us) {
+    int32_t diff = (int32_t)measured_us - (int32_t)ref_us;
+    if(diff < 0) diff = -diff;
+    return (diff * 100) <= ((int32_t)ref_us * LR_TOL_PCT);
+}
 
-    uint8_t bits[66];
-    memset(bits, 0, sizeof(bits));
-
-    for (int i = 0; i < 32; i++) {
-        bits[65 - i] = (frame->hop_code >> i) & 1u;
+static const char* lr_rke_btn_name(uint8_t btn) {
+    switch(btn) {
+    case 0x1:
+        return "Lock";
+    case 0x2:
+        return "Unlock";
+    case 0x4:
+        return "Boot";
+    case 0x8:
+        return "Panic";
+    default:
+        return "?";
     }
+}
 
-    for (int i = 0; i < 24; i++) {
-        bits[33 - i] = (frame->serial >> i) & 1u;
+static void lr_rke_parse_fields(SubGhzBlockGeneric* instance) {
+    const uint64_t hi = instance->data;
+    const uint64_t lo = instance->data_2;
+    instance->data_3 = lr_rke_bits(hi, lo, 0, 32); // hop_code
+    instance->serial = lr_rke_bits(hi, lo, 32, 24);
+    instance->btn = (uint8_t)lr_rke_bits(hi, lo, 56, 4);
+    instance->cnt = lr_rke_bits(hi, lo, 60, 6); // func(4) + status(2), shown as extra
+    instance->data_count_bit = LR_FRAME_BITS;
+}
+
+// ---------------------------- encoder ----------------------------
+
+static size_t lr_rke_emit(LevelDuration* up, size_t i, size_t cap, bool level, uint32_t us) {
+    if(i < cap) up[i++] = level_duration_make(level, us);
+    return i;
+}
+
+static bool lr_rke_get_upload(SubGhzProtocolEncoderLandRoverRke* instance) {
+    LevelDuration* up = instance->encoder.upload;
+    const size_t cap = LR_UPLOAD_CAPACITY;
+    size_t i = 0;
+    const uint64_t hi = instance->generic.data;
+    const uint64_t lo = instance->generic.data_2;
+
+    for(uint8_t p = 0; p < LR_PREAMBLE_COUNT; p++) {
+        i = lr_rke_emit(up, i, cap, true, LR_PREAMBLE_HIGH_US);
+        i = lr_rke_emit(up, i, cap, false, LR_PREAMBLE_LOW_US);
     }
-
-    for (int i = 0; i < 4; i++) {
-        bits[9 - i] = (frame->button >> i) & 1u;
-    }
-
-    for (int i = 0; i < 4; i++) {
-        bits[5 - i] = (frame->func_bits >> i) & 1u;
-    }
-
-    bits[1] = (frame->status >> 1) & 1u;
-    bits[0] =  frame->status       & 1u;
-
-    for (uint32_t rep = 0; rep < LR_REPEAT_COUNT; rep++) {
-
-        for (uint32_t p = 0; p < LR_PREAMBLE_COUNT; p++) {
-            lr_push_pair(buf, LR_PREAMBLE_HIGH_US, LR_PREAMBLE_LOW_US);
+    i = lr_rke_emit(up, i, cap, true, LR_SYNC_HIGH_US);
+    i = lr_rke_emit(up, i, cap, false, LR_SYNC_LOW_US);
+    for(uint8_t b = 0; b < LR_FRAME_BITS; b++) {
+        if(lr_rke_get_bit(hi, lo, b)) {
+            i = lr_rke_emit(up, i, cap, true, LR_BIT1_HIGH_US);
+            i = lr_rke_emit(up, i, cap, false, LR_BIT1_LOW_US);
+        } else {
+            i = lr_rke_emit(up, i, cap, true, LR_BIT0_HIGH_US);
+            i = lr_rke_emit(up, i, cap, false, LR_BIT0_LOW_US);
         }
+    }
+    i = lr_rke_emit(up, i, cap, false, LR_REPEAT_GAP_US);
 
-        lr_push_pair(buf, LR_SYNC_HIGH_US, LR_SYNC_LOW_US);
+    instance->encoder.size_upload = i;
+    return i > 0 && i < cap;
+}
 
-        for (int b = 65; b >= 0; b--) {
-            if (bits[b]) {
-                lr_push_pair(buf, LR_BIT1_HIGH_US, LR_BIT1_LOW_US);
+void* subghz_protocol_encoder_land_rover_rke_alloc(SubGhzEnvironment* environment) {
+    UNUSED(environment);
+    SubGhzProtocolEncoderLandRoverRke* instance =
+        malloc(sizeof(SubGhzProtocolEncoderLandRoverRke));
+    memset(instance, 0, sizeof(SubGhzProtocolEncoderLandRoverRke));
+    instance->base.protocol = &subghz_protocol_land_rover_rke;
+    instance->generic.protocol_name = instance->base.protocol->name;
+    instance->encoder.repeat = LR_REPEAT_COUNT;
+    instance->encoder.size_upload = LR_UPLOAD_CAPACITY;
+    instance->encoder.upload = malloc(instance->encoder.size_upload * sizeof(LevelDuration));
+    instance->encoder.is_running = false;
+    return instance;
+}
+
+void subghz_protocol_encoder_land_rover_rke_free(void* context) {
+    furi_check(context);
+    SubGhzProtocolEncoderLandRoverRke* instance = context;
+    free(instance->encoder.upload);
+    free(instance);
+}
+
+SubGhzProtocolStatus subghz_protocol_encoder_land_rover_rke_deserialize(
+    void* context,
+    FlipperFormat* flipper_format) {
+    furi_check(context);
+    SubGhzProtocolEncoderLandRoverRke* instance = context;
+    SubGhzProtocolStatus ret = subghz_block_generic_deserialize(&instance->generic, flipper_format);
+    if(ret != SubGhzProtocolStatusOk) return ret;
+    if(instance->generic.data_count_bit != LR_FRAME_BITS) {
+        return SubGhzProtocolStatusErrorValueBitCount;
+    }
+    lr_rke_parse_fields(&instance->generic);
+    flipper_format_read_uint32(flipper_format, "Repeat", (uint32_t*)&instance->encoder.repeat, 1);
+    instance->encoder.front = 0;
+    if(!lr_rke_get_upload(instance)) return SubGhzProtocolStatusErrorEncoderGetUpload;
+    instance->encoder.is_running = true;
+    return SubGhzProtocolStatusOk;
+}
+
+void subghz_protocol_encoder_land_rover_rke_stop(void* context) {
+    SubGhzProtocolEncoderLandRoverRke* instance = context;
+    instance->encoder.is_running = false;
+    instance->encoder.front = 0;
+}
+
+LevelDuration subghz_protocol_encoder_land_rover_rke_yield(void* context) {
+    SubGhzProtocolEncoderLandRoverRke* instance = context;
+    if(instance->encoder.repeat == 0 || !instance->encoder.is_running ||
+       instance->encoder.size_upload == 0) {
+        instance->encoder.is_running = false;
+        return level_duration_reset();
+    }
+    LevelDuration ret = instance->encoder.upload[instance->encoder.front];
+    if(++instance->encoder.front == instance->encoder.size_upload) {
+        if(!subghz_block_generic_global.endless_tx) instance->encoder.repeat--;
+        instance->encoder.front = 0;
+    }
+    return ret;
+}
+
+// ---------------------------- decoder ----------------------------
+
+void* subghz_protocol_decoder_land_rover_rke_alloc(SubGhzEnvironment* environment) {
+    UNUSED(environment);
+    SubGhzProtocolDecoderLandRoverRke* instance =
+        malloc(sizeof(SubGhzProtocolDecoderLandRoverRke));
+    memset(instance, 0, sizeof(SubGhzProtocolDecoderLandRoverRke));
+    instance->base.protocol = &subghz_protocol_land_rover_rke;
+    instance->generic.protocol_name = instance->base.protocol->name;
+    lr_rke_reset_soft(instance);
+    return instance;
+}
+
+void subghz_protocol_decoder_land_rover_rke_free(void* context) {
+    furi_check(context);
+    free(context);
+}
+
+static void lr_rke_reset_soft(SubGhzProtocolDecoderLandRoverRke* instance) {
+    instance->decoder.parser_step = LandRoverRkeDecoderStepReset;
+    instance->hi = 0;
+    instance->lo = 0;
+    instance->nbits = 0;
+    instance->last_high = 0;
+    instance->have_high = false;
+}
+
+void subghz_protocol_decoder_land_rover_rke_reset(void* context) {
+    furi_check(context);
+    lr_rke_reset_soft(context);
+}
+
+static void lr_rke_try_callback(SubGhzProtocolDecoderLandRoverRke* instance) {
+    instance->generic.data = instance->hi;
+    instance->generic.data_2 = instance->lo;
+    instance->generic.data_count_bit = LR_FRAME_BITS;
+    lr_rke_parse_fields(&instance->generic);
+    if(instance->base.callback) {
+        instance->base.callback(&instance->base, instance->base.context);
+    }
+    lr_rke_reset_soft(instance);
+}
+
+void subghz_protocol_decoder_land_rover_rke_feed(void* context, bool level, uint32_t duration) {
+    furi_check(context);
+    SubGhzProtocolDecoderLandRoverRke* instance = context;
+
+    switch(instance->decoder.parser_step) {
+    case LandRoverRkeDecoderStepReset:
+        if(level) {
+            instance->last_high = duration;
+            instance->have_high = true;
+        } else if(
+            instance->have_high && lr_rke_in_range(instance->last_high, LR_SYNC_HIGH_US) &&
+            lr_rke_in_range(duration, LR_SYNC_LOW_US)) {
+            // sync found
+            instance->decoder.parser_step = LandRoverRkeDecoderStepData;
+            instance->hi = 0;
+            instance->lo = 0;
+            instance->nbits = 0;
+            instance->have_high = false;
+        } else {
+            instance->have_high = false;
+        }
+        break;
+
+    case LandRoverRkeDecoderStepData:
+        if(level) {
+            instance->last_high = duration;
+            instance->have_high = true;
+        } else if(instance->have_high) {
+            instance->have_high = false;
+            bool bit;
+            if(lr_rke_in_range(instance->last_high, LR_BIT1_HIGH_US) &&
+               lr_rke_in_range(duration, LR_BIT1_LOW_US)) {
+                bit = true;
+            } else if(
+                lr_rke_in_range(instance->last_high, LR_BIT0_HIGH_US) &&
+                lr_rke_in_range(duration, LR_BIT0_LOW_US)) {
+                bit = false;
             } else {
-                lr_push_pair(buf, LR_BIT0_HIGH_US, LR_BIT0_LOW_US);
-            }
-        }
-
-        if (rep < LR_REPEAT_COUNT - 1) {
-            lr_push(buf, -(int32_t)LR_REPEAT_GAP_US);
-        }
-    }
-}
-
-bool lr_decode(const LandRoverRawBuf *buf, LandRoverFrame *frame)
-{
-    memset(frame, 0, sizeof(*frame));
-
-    for (uint32_t i = 0; i + 1 < buf->count; i++) {
-
-        if (!lr_in_range( buf->pulses[i],     LR_SYNC_HIGH_US)) continue;
-        if (!lr_in_range(-buf->pulses[i + 1], LR_SYNC_LOW_US))  continue;
-
-        uint32_t j = i + 2;
-        if (j + LR_FRAME_BITS * 2 > buf->count) continue;
-
-        uint8_t bits[66];
-        bool ok = true;
-
-        for (uint32_t b = 0; b < LR_FRAME_BITS; b++) {
-            int32_t hi =  buf->pulses[j];
-            int32_t lo = -buf->pulses[j + 1];
-            j += 2;
-
-            if (lr_in_range(hi, LR_BIT1_HIGH_US) && lr_in_range(lo, LR_BIT1_LOW_US)) {
-                bits[65 - b] = 1;
-            } else if (lr_in_range(hi, LR_BIT0_HIGH_US) && lr_in_range(lo, LR_BIT0_LOW_US)) {
-                bits[65 - b] = 0;
-            } else {
-                ok = false;
+                lr_rke_reset_soft(instance);
                 break;
             }
+            lr_rke_set_bit(&instance->hi, &instance->lo, instance->nbits, bit);
+            instance->nbits++;
+            instance->decoder.decode_count_bit = instance->nbits;
+            if(instance->nbits == LR_FRAME_BITS) {
+                lr_rke_try_callback(instance);
+            }
+        } else {
+            lr_rke_reset_soft(instance);
         }
+        break;
 
-        if (!ok) continue;
-
-        frame->hop_code = 0;
-        for (int k = 0; k < 32; k++) {
-            frame->hop_code |= (uint32_t)bits[65 - k] << (31 - k);
-        }
-        frame->serial = 0;
-        for (int k = 0; k < 24; k++) {
-            frame->serial |= (uint32_t)bits[33 - k] << (23 - k);
-        }
-        frame->button = 0;
-        for (int k = 0; k < 4; k++) {
-            frame->button |= (uint8_t)bits[9 - k] << (3 - k);
-        }
-        frame->func_bits = 0;
-        for (int k = 0; k < 4; k++) {
-            frame->func_bits |= (uint8_t)bits[5 - k] << (3 - k);
-        }
-        frame->status = (bits[1] << 1) | bits[0];
-        frame->valid  = true;
-        return true;
+    default:
+        lr_rke_reset_soft(instance);
+        break;
     }
 
-    return false;
+    instance->decoder.te_last = duration;
 }
 
-bool lr_counter_valid(uint16_t stored, uint16_t received)
-{
-    uint16_t delta = (uint16_t)(received - stored);
-    return (delta >= 1u && delta <= 32768u);
+uint8_t subghz_protocol_decoder_land_rover_rke_get_hash_data(void* context) {
+    furi_check(context);
+    SubGhzProtocolDecoderLandRoverRke* instance = context;
+    uint64_t mix = instance->generic.data ^ instance->generic.data_2 ^ instance->generic.data_3;
+    return (uint8_t)(mix ^ (mix >> 8) ^ (mix >> 16) ^ (mix >> 24) ^ (mix >> 32) ^ (mix >> 40));
+}
+
+SubGhzProtocolStatus subghz_protocol_decoder_land_rover_rke_serialize(
+    void* context,
+    FlipperFormat* flipper_format,
+    SubGhzRadioPreset* preset) {
+    furi_check(context);
+    SubGhzProtocolDecoderLandRoverRke* instance = context;
+    return subghz_block_generic_serialize(&instance->generic, flipper_format, preset);
+}
+
+SubGhzProtocolStatus subghz_protocol_decoder_land_rover_rke_deserialize(
+    void* context,
+    FlipperFormat* flipper_format) {
+    furi_check(context);
+    SubGhzProtocolDecoderLandRoverRke* instance = context;
+    SubGhzProtocolStatus ret = subghz_block_generic_deserialize(&instance->generic, flipper_format);
+    if(ret == SubGhzProtocolStatusOk) {
+        if(instance->generic.data_count_bit == LR_FRAME_BITS) {
+            lr_rke_parse_fields(&instance->generic);
+        } else {
+            ret = SubGhzProtocolStatusErrorValueBitCount;
+        }
+    }
+    return ret;
+}
+
+void subghz_protocol_decoder_land_rover_rke_get_string(void* context, FuriString* output) {
+    furi_check(context);
+    SubGhzProtocolDecoderLandRoverRke* instance = context;
+    lr_rke_parse_fields(&instance->generic);
+
+    const uint8_t func = (uint8_t)((instance->generic.cnt >> 2) & 0xF);
+    const uint8_t status = (uint8_t)(instance->generic.cnt & 0x3);
+
+    furi_string_cat_printf(
+        output,
+        "%s 66bit\r\n"
+        "Sn:%06lX Btn:%s\r\n"
+        "Hop:%08lX\r\n"
+        "Func:%X Sts:%X",
+        instance->generic.protocol_name,
+        (unsigned long)instance->generic.serial,
+        lr_rke_btn_name(instance->generic.btn),
+        (unsigned long)instance->generic.data_3,
+        func,
+        status);
 }

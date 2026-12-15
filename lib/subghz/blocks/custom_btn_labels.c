@@ -26,6 +26,8 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "PSA OLD",      "Lock",  "Unlock", "Trunk",  "Trunk"  },
 
     { "FORD V0",      "Lock",  "Unlock", "Trunk",  NULL     },
+    { "Ford V1",      "Unlock", "Panic",  "Lock",   "Trunk"  },
+    { "Ford V2",      "Unlock", "Trunk",  "Panic",  "Start"  },
 
     { "MARELLI",      "Lock",  "Unlock", "Trunk",  NULL     },
     { "FIAT SPA",     "Lock",  "Unlock", "Trunk",  "Panic"  },
@@ -39,6 +41,25 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  "Panic"  },
     { "Mitsubishi V0","Lock",  "Unlock", NULL,     NULL     },
     { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Panic"  },
+
+    { "Audi",         "Lock",   "Unlock", "Trunk",  NULL     },
+    { "Audi V1",      "Unlock", "Lock",   NULL,     NULL     },
+    { "Hundai",       "Lock",   "Unlock", "Trunk",  NULL     },
+    { "Mercedes",     "Lock",   "Unlock", "Trunk",  "Aux"    },
+    { "Mazda Infinity","Lock",  "Unlock", "Trunk",  NULL     },
+    { "HondaV2&V3",   "Unlock", "Lock",   "Trunk",  NULL     },
+    { "Renault V0",   "Lock",   "Unlock", NULL,     NULL     },
+    { "Fiat V2",      "Unlock", "Lock",   "Trunk",  NULL     },
+    { "Land Rover V0","Lock",   NULL,     NULL,     NULL     },
+    { "VW-1",         "Unlock", "Lock",   NULL,     NULL     },
+    { "Opel Rolling", "Unlock", "Lock",   NULL,     NULL     },
+    { "Subaru V1",    "Lock",   "Unlock", "Trunk",  "Panic"  },
+    { "BelKorn",      "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    // 2026-12-15 KAT 2nd-wave multi-button ports (up/down/left/right)
+    { "Land Rover V2","Lock",   "Unlock", "Trunk",  NULL     },
+    { "HCS361",       "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    { "HCS362",       "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    { "PPA",          "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
 
     { "Scher-Khan",   "Lock",  "Unlock", "Trunk",  "Start"  },
     { "Star Line",    "Lock",  "Unlock", "Trunk",  "Start"  },
