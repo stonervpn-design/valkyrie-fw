@@ -17,6 +17,7 @@
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/math.h>
+#include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/toolbox/manchester_decoder.h>
 #include <flipper_format/flipper_format.h>
 #include <lib/subghz/protocols/pp_auto_common.h>
@@ -78,6 +79,26 @@ static uint8_t sf_crc8(const uint8_t* data, size_t len) {
 }
 
 static bool sf_build_upload(SubGhzProtocolEncoderSantaFe* instance, uint8_t button) {
+    /* D-pad custom-button select: pick which button this frame transmits. The
+       rolling code was already advanced by the caller and the CRC-8 is rebuilt
+       below, so the chosen button rides a fresh valid frame. Codes
+       (Lock/Unlock/Trunk/Panic) from ProtoPirate santa_fe.c sf_button_name. */
+    {
+        const uint8_t original_btn = button;
+        if(subghz_custom_btn_get_original() == 0) {
+            subghz_custom_btn_set_original(original_btn);
+        }
+        subghz_custom_btn_set_max(4);
+        switch(subghz_custom_btn_get()) {
+        case SUBGHZ_CUSTOM_BTN_UP:    button = 0x01; break;
+        case SUBGHZ_CUSTOM_BTN_DOWN:  button = 0x02; break;
+        case SUBGHZ_CUSTOM_BTN_LEFT:  button = 0x04; break;
+        case SUBGHZ_CUSTOM_BTN_RIGHT: button = 0x08; break;
+        case SUBGHZ_CUSTOM_BTN_OK:
+        default:                      button = original_btn; break;
+        }
+    }
+
     uint8_t pkt[SF_BYTES];
     pkt[0] = (uint8_t)(instance->rolling >> 24);
     pkt[1] = (uint8_t)(instance->rolling >> 16);

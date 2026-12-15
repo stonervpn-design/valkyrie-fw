@@ -68,6 +68,9 @@ static const SubGhzBtnLabelEntry label_table[] = {
 
     { "Hitag-2",      "Lock",  "Unlock", NULL,     NULL     },
 
+    // 2026-12-15 D-pad custom-button TX wired into rolling encoders
+    { "SantaFe 13-16","Lock",  "Unlock", "Trunk",  "Panic"  },
+
     { NULL, NULL, NULL, NULL, NULL }
 };
 
