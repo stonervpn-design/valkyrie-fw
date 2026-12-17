@@ -70,6 +70,22 @@ const char* hw_names[] = {
 const char* attack_mode_names[] = {
     "RollJam",
     "RollingPWN",
+    "RollBack",
+};
+
+const char* rb_order_names[] = {
+    "Forward",
+    "Reverse",
+};
+
+const uint8_t rb_repeat_values[] = {1, 2, 3, 4, 5};
+
+const char* rb_repeat_names[] = {
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
 };
 
 const char* cap_radio_names[] = {
@@ -94,6 +110,8 @@ void (*const rolljam_scene_on_enter_handlers[])(void*) = {
     rolljam_scene_result_on_enter,
     rolljam_scene_rollingpwn_capture_on_enter,
     rolljam_scene_rollingpwn_replay_on_enter,
+    rolljam_scene_rollback_capture_on_enter,
+    rolljam_scene_rollback_replay_on_enter,
 };
 
 bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
@@ -104,6 +122,8 @@ bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
     rolljam_scene_result_on_event,
     rolljam_scene_rollingpwn_capture_on_event,
     rolljam_scene_rollingpwn_replay_on_event,
+    rolljam_scene_rollback_capture_on_event,
+    rolljam_scene_rollback_replay_on_event,
 };
 
 void (*const rolljam_scene_on_exit_handlers[])(void*) = {
@@ -114,6 +134,8 @@ void (*const rolljam_scene_on_exit_handlers[])(void*) = {
     rolljam_scene_result_on_exit,
     rolljam_scene_rollingpwn_capture_on_exit,
     rolljam_scene_rollingpwn_replay_on_exit,
+    rolljam_scene_rollback_capture_on_exit,
+    rolljam_scene_rollback_replay_on_exit,
 };
 
 const SceneManagerHandlers rolljam_scene_handlers = {
@@ -148,6 +170,9 @@ static RollJamApp* rolljam_app_alloc(void) {
     app->pwn_count_index = PwnCountIndex_3;
     app->pwn_target = pwn_count_values[PwnCountIndex_3];
     app->pwn_captured = 0;
+    app->rb_order_index = RBOrder_Forward;
+    app->rb_repeat_index = RBRepeat_2;
+    app->rb_hold_slot = 0;
     app->radio_device = NULL;
 
     app->pwn_seq = malloc(sizeof(RawSignal) * ROLLJAM_PWN_MAX);

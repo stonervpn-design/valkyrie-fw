@@ -1,7 +1,28 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include <dialogs/dialogs.h>
 
-#define ROLLJAM_MENU_START_INDEX 7
+#define ROLLJAM_MENU_START_INDEX 9
+#define ROLLJAM_MENU_LOAD_INDEX  10
+
+// Browse /ext/subghz for a .sub and load it as a RollBack sequence.
+static bool rolljam_rb_browse_and_load(RollJamApp* app) {
+    DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
+    FuriString* start = furi_string_alloc_set("/ext/subghz");
+    FuriString* result = furi_string_alloc();
+    DialogsFileBrowserOptions opts;
+    dialog_file_browser_set_basic_options(&opts, ".sub", NULL);
+    opts.base_path = "/ext/subghz";
+    bool picked = dialog_file_browser_show(dialogs, result, start, &opts);
+    bool loaded = false;
+    if(picked) {
+        loaded = rolljam_rb_load_seq(app, furi_string_get_cstr(result));
+    }
+    furi_string_free(start);
+    furi_string_free(result);
+    furi_record_close(RECORD_DIALOGS);
+    return loaded;
+}
 
 static uint8_t get_min_offset_index(uint8_t mod_index) {
     if(mod_index == ModIndex_AM270) return JamOffIndex_1000k;
@@ -23,6 +44,7 @@ static void enforce_min_offset(RollJamApp* app, VariableItem* offset_item) {
 }
 
 static VariableItem* s_offset_item = NULL;
+static VariableItem* s_pwn_item = NULL;
 
 static void menu_freq_changed(VariableItem* item) {
     RollJamApp* app = variable_item_get_context(item);
@@ -68,6 +90,29 @@ static void menu_attack_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     app->attack_mode = index;
     variable_item_set_current_value_text(item, attack_mode_names[index]);
+
+    // RollBack's canonical capture count is 2 (USENIX'22); nudge the shared
+    // PWN Codes selector to 2 when the user switches into RollBack.
+    if(index == AttackMode_RollBack && s_pwn_item) {
+        app->pwn_count_index = PwnCountIndex_2;
+        app->pwn_target = pwn_count_values[PwnCountIndex_2];
+        variable_item_set_current_value_index(s_pwn_item, PwnCountIndex_2);
+        variable_item_set_current_value_text(s_pwn_item, pwn_count_names[PwnCountIndex_2]);
+    }
+}
+
+static void menu_rb_order_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->rb_order_index = index;
+    variable_item_set_current_value_text(item, rb_order_names[index]);
+}
+
+static void menu_rb_repeat_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->rb_repeat_index = index;
+    variable_item_set_current_value_text(item, rb_repeat_names[index]);
 }
 
 static void menu_capture_changed(VariableItem* item) {
@@ -90,6 +135,8 @@ static void menu_enter_callback(void* context, uint32_t index) {
     if(index == ROLLJAM_MENU_START_INDEX) {
         view_dispatcher_send_custom_event(
             app->view_dispatcher, RollJamEventStartAttack);
+    } else if(index == ROLLJAM_MENU_LOAD_INDEX) {
+        view_dispatcher_send_custom_event(app->view_dispatcher, RollJamEventLoad);
     }
 }
 
@@ -158,6 +205,26 @@ void rolljam_scene_menu_on_enter(void* context) {
         app);
     variable_item_set_current_value_index(pwn_item, app->pwn_count_index);
     variable_item_set_current_value_text(pwn_item, pwn_count_names[app->pwn_count_index]);
+    s_pwn_item = pwn_item;
+
+    // RollBack-only tuning (harmless/ignored for RollJam + RollingPWN).
+    VariableItem* order_item = variable_item_list_add(
+        app->var_item_list,
+        "Order",
+        RBOrder_COUNT,
+        menu_rb_order_changed,
+        app);
+    variable_item_set_current_value_index(order_item, app->rb_order_index);
+    variable_item_set_current_value_text(order_item, rb_order_names[app->rb_order_index]);
+
+    VariableItem* repeat_item = variable_item_list_add(
+        app->var_item_list,
+        "Repeat",
+        RBRepeat_COUNT,
+        menu_rb_repeat_changed,
+        app);
+    variable_item_set_current_value_index(repeat_item, app->rb_repeat_index);
+    variable_item_set_current_value_text(repeat_item, rb_repeat_names[app->rb_repeat_index]);
 
     VariableItem* hw_item = variable_item_list_add(
         app->var_item_list,
@@ -171,6 +238,13 @@ void rolljam_scene_menu_on_enter(void* context) {
     variable_item_list_add(
         app->var_item_list,
         ">> START ATTACK <<",
+        0,
+        NULL,
+        app);
+
+    variable_item_list_add(
+        app->var_item_list,
+        "Load RB seq",
         0,
         NULL,
         app);
@@ -200,11 +274,29 @@ bool rolljam_scene_menu_on_event(void* context, SceneManagerEvent event) {
                 return true;
             }
 
+            if(app->attack_mode == AttackMode_RollBack) {
+                for(uint8_t i = 0; i < ROLLJAM_PWN_MAX; i++) {
+                    memset(&app->pwn_seq[i], 0, sizeof(RawSignal));
+                }
+                app->pwn_captured = 0;
+                app->pwn_target = pwn_count_values[app->pwn_count_index];
+                app->rb_hold_slot = 0;
+                scene_manager_next_scene(
+                    app->scene_manager, RollJamSceneRollBackCapture);
+                return true;
+            }
+
             memset(&app->signal_first,  0, sizeof(RawSignal));
             memset(&app->signal_second, 0, sizeof(RawSignal));
 
             scene_manager_next_scene(
                 app->scene_manager, RollJamSceneAttackPhase1);
+            return true;
+        } else if(event.event == RollJamEventLoad) {
+            if(rolljam_rb_browse_and_load(app)) {
+                app->attack_mode = AttackMode_RollBack;
+                scene_manager_next_scene(app->scene_manager, RollJamSceneRollBackReplay);
+            }
             return true;
         }
     }
@@ -214,5 +306,6 @@ bool rolljam_scene_menu_on_event(void* context, SceneManagerEvent event) {
 void rolljam_scene_menu_on_exit(void* context) {
     RollJamApp* app = context;
     s_offset_item = NULL;
+    s_pwn_item = NULL;
     variable_item_list_reset(app->var_item_list);
 }
