@@ -16,6 +16,11 @@ void rolljam_pwn_capture_start(RollJamApp* app, uint8_t slot);
 // Replay app->pwn_seq[0..pwn_captured-1] back-to-back, in capture order.
 void rolljam_pwn_replay(RollJamApp* app);
 
+// RollBack replay: send the captured sequence `repeat` times, each pass in
+// capture order (reverse=false) or reversed (reverse=true). Invalid/empty slots
+// are skipped.
+void rolljam_rollback_replay(RollJamApp* app, bool reverse, uint8_t repeat);
+
 bool rolljam_signal_is_valid(RawSignal* signal);
 
 // RSSI squelch support. Call sample_rssi periodically from the capture scene's

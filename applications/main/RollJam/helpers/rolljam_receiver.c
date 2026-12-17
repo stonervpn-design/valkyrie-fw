@@ -816,6 +816,32 @@ void rolljam_pwn_replay(RollJamApp* app) {
     FURI_LOG_I(TAG, "PWN replay: sequence done");
 }
 
+void rolljam_rollback_replay(RollJamApp* app, bool reverse, uint8_t repeat) {
+    if(app->pwn_captured == 0) {
+        FURI_LOG_E(TAG, "RollBack replay: nothing captured");
+        return;
+    }
+    if(repeat == 0) repeat = 1;
+    FURI_LOG_I(TAG, "RollBack replay: %d codes x%d (%s)",
+               (int)app->pwn_captured, (int)repeat, reverse ? "reverse" : "forward");
+    rolljam_tx_setup(app);
+
+    for(uint8_t r = 0; r < repeat; r++) {
+        for(uint8_t k = 0; k < app->pwn_captured && k < ROLLJAM_PWN_MAX; k++) {
+            uint8_t i = reverse ? (uint8_t)(app->pwn_captured - 1 - k) : k;
+            RawSignal* s = &app->pwn_seq[i];
+            if(!s->valid || s->size == 0) continue; // skip invalid/empty slots
+            rolljam_tx_one(app, s);
+            FURI_LOG_I(TAG, "RollBack replay: pass %d slot %d (%d samples)",
+                       (int)(r + 1), (int)i, (int)s->size);
+            furi_delay_ms(40);
+        }
+        if(r + 1 < repeat) furi_delay_ms(60);
+    }
+    subghz_devices_idle(app->radio_device);
+    FURI_LOG_I(TAG, "RollBack replay: done");
+}
+
 static void rolljam_write_sub(RollJamApp* app, RawSignal* signal, const char* path) {
     FURI_LOG_I(TAG, "Saving: %s", path);
 
