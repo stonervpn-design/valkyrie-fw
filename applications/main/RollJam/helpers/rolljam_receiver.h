@@ -36,3 +36,7 @@ void rolljam_transmit_signal(RollJamApp* app, RawSignal* signal);
 void rolljam_save_signal(RollJamApp* app, RawSignal* signal);
 // Save every captured RollingPWN code as its own numbered .sub.
 void rolljam_pwn_save_all(RollJamApp* app);
+
+// Save the RollBack sequence (pwn_seq[0..pwn_captured-1]) as one RB_*.sub, with
+// frames separated by a -RB_GAP_SENTINEL silence sample.
+void rolljam_rb_save_seq(RollJamApp* app);

@@ -105,6 +105,11 @@ bool rolljam_scene_rollback_replay_on_event(void* context, SceneManagerEvent eve
                 rb_show_popup(app, "No held code", "Capture first");
             }
             return true;
+        } else if(event.event == RollJamEventSaveSignal) {
+            rolljam_rb_save_seq(app);
+            notification_message(app->notification, &sequence_success);
+            rb_show_popup(app, "Saved!", "/ext/subghz/RB_*");
+            return true;
         }
     } else if(event.type == SceneManagerEventTypeBack) {
         uint32_t view =

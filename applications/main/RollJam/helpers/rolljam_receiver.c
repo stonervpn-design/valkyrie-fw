@@ -928,3 +928,79 @@ void rolljam_pwn_save_all(RollJamApp* app) {
     }
     FURI_LOG_I(TAG, "PWN save: wrote %d files", (int)app->pwn_captured);
 }
+
+void rolljam_rb_save_seq(RollJamApp* app) {
+    if(app->pwn_captured == 0) {
+        FURI_LOG_E(TAG, "RB save: nothing captured");
+        return;
+    }
+
+    DateTime dt;
+    furi_hal_rtc_get_datetime(&dt);
+    FuriString* path = furi_string_alloc_printf(
+        "/ext/subghz/RB_%04d%02d%02d_%02d%02d%02d.sub",
+        dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second);
+
+    FURI_LOG_I(TAG, "RB save: %s", furi_string_get_cstr(path));
+
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_mkdir(storage, "/ext/subghz");
+    File* file = storage_file_alloc(storage);
+
+    if(storage_file_open(file, furi_string_get_cstr(path), FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        FuriString* line = furi_string_alloc();
+
+        furi_string_set(line, "Filetype: Flipper SubGhz RAW File\n");
+        storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+        furi_string_printf(line, "Version: 1\n");
+        storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+        furi_string_printf(line, "Frequency: %lu\n", app->frequency);
+        storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+
+        const char* pname;
+        switch(app->mod_index) {
+        case ModIndex_AM270: pname = "FuriHalSubGhzPresetOok270Async";     break;
+        case ModIndex_FM238: pname = "FuriHalSubGhzPreset2FSKDev238Async"; break;
+        case ModIndex_FM476: pname = "FuriHalSubGhzPreset2FSKDev476Async"; break;
+        default:             pname = "FuriHalSubGhzPresetOok650Async";     break;
+        }
+        furi_string_printf(line, "Preset: %s\n", pname);
+        storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+        furi_string_printf(line, "Protocol: RAW\n");
+        storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+
+        bool first = true;
+        for(uint8_t f = 0; f < app->pwn_captured && f < ROLLJAM_PWN_MAX; f++) {
+            RawSignal* s = &app->pwn_seq[f];
+            if(!s->valid || s->size == 0) continue;
+
+            // Inter-frame delimiter: 30 ms of silence (negative = off level).
+            // Our loader splits frames on it; stock Flipper plays it as a gap.
+            if(!first) {
+                furi_string_printf(line, "RAW_Data: %d\n", -RB_GAP_SENTINEL);
+                storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+            }
+            first = false;
+
+            size_t i = 0;
+            while(i < s->size) {
+                furi_string_set(line, "RAW_Data:");
+                size_t end = i + 512;
+                if(end > s->size) end = s->size;
+                for(; i < end; i++)
+                    furi_string_cat_printf(line, " %d", s->data[i]);
+                furi_string_cat(line, "\n");
+                storage_file_write(file, furi_string_get_cstr(line), furi_string_size(line));
+            }
+        }
+        furi_string_free(line);
+        FURI_LOG_I(TAG, "RB save: wrote %d frames", (int)app->pwn_captured);
+    } else {
+        FURI_LOG_E(TAG, "RB save: open failed");
+    }
+
+    storage_file_close(file);
+    storage_file_free(file);
+    furi_record_close(RECORD_STORAGE);
+    furi_string_free(path);
+}
