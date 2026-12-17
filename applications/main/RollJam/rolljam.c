@@ -110,6 +110,8 @@ void (*const rolljam_scene_on_enter_handlers[])(void*) = {
     rolljam_scene_result_on_enter,
     rolljam_scene_rollingpwn_capture_on_enter,
     rolljam_scene_rollingpwn_replay_on_enter,
+    rolljam_scene_rollback_capture_on_enter,
+    rolljam_scene_rollback_replay_on_enter,
 };
 
 bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
@@ -120,6 +122,8 @@ bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
     rolljam_scene_result_on_event,
     rolljam_scene_rollingpwn_capture_on_event,
     rolljam_scene_rollingpwn_replay_on_event,
+    rolljam_scene_rollback_capture_on_event,
+    rolljam_scene_rollback_replay_on_event,
 };
 
 void (*const rolljam_scene_on_exit_handlers[])(void*) = {
@@ -130,6 +134,8 @@ void (*const rolljam_scene_on_exit_handlers[])(void*) = {
     rolljam_scene_result_on_exit,
     rolljam_scene_rollingpwn_capture_on_exit,
     rolljam_scene_rollingpwn_replay_on_exit,
+    rolljam_scene_rollback_capture_on_exit,
+    rolljam_scene_rollback_replay_on_exit,
 };
 
 const SceneManagerHandlers rolljam_scene_handlers = {
