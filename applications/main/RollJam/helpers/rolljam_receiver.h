@@ -40,3 +40,8 @@ void rolljam_pwn_save_all(RollJamApp* app);
 // Save the RollBack sequence (pwn_seq[0..pwn_captured-1]) as one RB_*.sub, with
 // frames separated by a -RB_GAP_SENTINEL silence sample.
 void rolljam_rb_save_seq(RollJamApp* app);
+
+// Load a RollBack sequence from an RB_*.sub into pwn_seq, splitting frames on the
+// gap sentinel. Sets frequency/mod_index, pwn_captured and rb_hold_slot. Clamps
+// to RAW_SIGNAL_MAX_SIZE / ROLLJAM_PWN_MAX. Returns false if no valid frame.
+bool rolljam_rb_load_seq(RollJamApp* app, const char* path);

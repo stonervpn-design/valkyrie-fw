@@ -1,5 +1,6 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include <dialogs/dialogs.h>
 #include <stdio.h>
 
 // RollBack replay: an action list over the captured sequence.
@@ -63,6 +64,24 @@ static void rb_replay_build_list(RollJamApp* app) {
     view_dispatcher_switch_to_view(app->view_dispatcher, RollJamViewVarItemList);
 }
 
+static bool rb_browse_and_load(RollJamApp* app) {
+    DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
+    FuriString* start = furi_string_alloc_set("/ext/subghz");
+    FuriString* result = furi_string_alloc();
+    DialogsFileBrowserOptions opts;
+    dialog_file_browser_set_basic_options(&opts, ".sub", NULL);
+    opts.base_path = "/ext/subghz";
+    bool picked = dialog_file_browser_show(dialogs, result, start, &opts);
+    bool loaded = false;
+    if(picked) {
+        loaded = rolljam_rb_load_seq(app, furi_string_get_cstr(result));
+    }
+    furi_string_free(start);
+    furi_string_free(result);
+    furi_record_close(RECORD_DIALOGS);
+    return loaded;
+}
+
 static void rb_show_popup(RollJamApp* app, const char* header, const char* text) {
     popup_reset(app->popup);
     popup_set_header(app->popup, header, 64, 18, AlignCenter, AlignCenter);
@@ -109,6 +128,14 @@ bool rolljam_scene_rollback_replay_on_event(void* context, SceneManagerEvent eve
             rolljam_rb_save_seq(app);
             notification_message(app->notification, &sequence_success);
             rb_show_popup(app, "Saved!", "/ext/subghz/RB_*");
+            return true;
+        } else if(event.event == RollJamEventLoad) {
+            if(rb_browse_and_load(app)) {
+                notification_message(app->notification, &sequence_success);
+                scene_manager_set_scene_state(
+                    app->scene_manager, RollJamSceneRollBackReplay, RB_VIEW_LIST);
+                rb_replay_build_list(app);
+            }
             return true;
         }
     } else if(event.type == SceneManagerEventTypeBack) {

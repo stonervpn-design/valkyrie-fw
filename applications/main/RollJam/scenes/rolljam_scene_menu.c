@@ -1,7 +1,28 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include <dialogs/dialogs.h>
 
 #define ROLLJAM_MENU_START_INDEX 9
+#define ROLLJAM_MENU_LOAD_INDEX  10
+
+// Browse /ext/subghz for a .sub and load it as a RollBack sequence.
+static bool rolljam_rb_browse_and_load(RollJamApp* app) {
+    DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
+    FuriString* start = furi_string_alloc_set("/ext/subghz");
+    FuriString* result = furi_string_alloc();
+    DialogsFileBrowserOptions opts;
+    dialog_file_browser_set_basic_options(&opts, ".sub", NULL);
+    opts.base_path = "/ext/subghz";
+    bool picked = dialog_file_browser_show(dialogs, result, start, &opts);
+    bool loaded = false;
+    if(picked) {
+        loaded = rolljam_rb_load_seq(app, furi_string_get_cstr(result));
+    }
+    furi_string_free(start);
+    furi_string_free(result);
+    furi_record_close(RECORD_DIALOGS);
+    return loaded;
+}
 
 static uint8_t get_min_offset_index(uint8_t mod_index) {
     if(mod_index == ModIndex_AM270) return JamOffIndex_1000k;
@@ -114,6 +135,8 @@ static void menu_enter_callback(void* context, uint32_t index) {
     if(index == ROLLJAM_MENU_START_INDEX) {
         view_dispatcher_send_custom_event(
             app->view_dispatcher, RollJamEventStartAttack);
+    } else if(index == ROLLJAM_MENU_LOAD_INDEX) {
+        view_dispatcher_send_custom_event(app->view_dispatcher, RollJamEventLoad);
     }
 }
 
@@ -219,6 +242,13 @@ void rolljam_scene_menu_on_enter(void* context) {
         NULL,
         app);
 
+    variable_item_list_add(
+        app->var_item_list,
+        "Load RB seq",
+        0,
+        NULL,
+        app);
+
     variable_item_list_set_enter_callback(
         app->var_item_list, menu_enter_callback, app);
 
@@ -261,6 +291,12 @@ bool rolljam_scene_menu_on_event(void* context, SceneManagerEvent event) {
 
             scene_manager_next_scene(
                 app->scene_manager, RollJamSceneAttackPhase1);
+            return true;
+        } else if(event.event == RollJamEventLoad) {
+            if(rolljam_rb_browse_and_load(app)) {
+                app->attack_mode = AttackMode_RollBack;
+                scene_manager_next_scene(app->scene_manager, RollJamSceneRollBackReplay);
+            }
             return true;
         }
     }

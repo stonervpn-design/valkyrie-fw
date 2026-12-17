@@ -8,9 +8,9 @@ App(
     fap_icon="rolljam.png",
     fap_icon_assets="images",
     fap_libs=["assets"],
-    fap_description="RollJam + RollingPWN rolling code attack tool (dual CC1101)",
+    fap_description="RollJam + RollingPWN + RollBack rolling code attack tool (dual CC1101)",
     fap_author="@user",
-    fap_version="2.0",
+    fap_version="2.1",
     fap_weburl="",
     order=50,
     requires=[

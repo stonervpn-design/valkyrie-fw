@@ -3,6 +3,9 @@
 #include <furi_hal_subghz.h>
 #include <furi_hal_rtc.h>
 #include <lib/subghz/devices/devices.h>
+#include <toolbox/stream/stream.h>
+#include <toolbox/stream/file_stream.h>
+#include <stdlib.h>
 
 #define CC_IOCFG0   0x02
 #define CC_FIFOTHR  0x03
@@ -1003,4 +1006,85 @@ void rolljam_rb_save_seq(RollJamApp* app) {
     storage_file_free(file);
     furi_record_close(RECORD_STORAGE);
     furi_string_free(path);
+}
+
+bool rolljam_rb_load_seq(RollJamApp* app, const char* path) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    Stream* stream = file_stream_alloc(storage);
+
+    // Start from a clean sequence buffer.
+    for(uint8_t i = 0; i < ROLLJAM_PWN_MAX; i++) {
+        memset(&app->pwn_seq[i], 0, sizeof(RawSignal));
+    }
+
+    uint8_t frames = 0; // completed frames
+    size_t cur = 0; // samples in the frame currently being filled
+    bool opened = file_stream_open(stream, path, FSAM_READ, FSOM_OPEN_EXISTING);
+
+    if(opened) {
+        FuriString* line = furi_string_alloc();
+        while(stream_read_line(stream, line)) {
+            const char* c = furi_string_get_cstr(line);
+
+            if(strncmp(c, "Frequency:", 10) == 0) {
+                app->frequency = (uint32_t)strtoul(c + 10, NULL, 10);
+            } else if(strncmp(c, "Preset:", 7) == 0) {
+                if(strstr(c, "Ook270")) {
+                    app->mod_index = ModIndex_AM270;
+                } else if(strstr(c, "2FSKDev238")) {
+                    app->mod_index = ModIndex_FM238;
+                } else if(strstr(c, "2FSKDev476")) {
+                    app->mod_index = ModIndex_FM476;
+                } else {
+                    app->mod_index = ModIndex_AM650;
+                }
+            } else if(strncmp(c, "RAW_Data:", 9) == 0) {
+                const char* p = c + 9;
+                while(1) {
+                    char* endp;
+                    long v = strtol(p, &endp, 10);
+                    if(endp == p) break; // no more integers on this line
+                    p = endp;
+
+                    if(v == RB_GAP_SENTINEL || v == -RB_GAP_SENTINEL) {
+                        // Frame boundary: finalise the current frame.
+                        if(cur >= 20 && frames < ROLLJAM_PWN_MAX) {
+                            app->pwn_seq[frames].size = cur;
+                            app->pwn_seq[frames].valid = true;
+                            frames++;
+                        }
+                        cur = 0;
+                        continue;
+                    }
+                    if(frames >= ROLLJAM_PWN_MAX) continue; // sequence buffer full
+                    if(cur < RAW_SIGNAL_MAX_SIZE) { // clamp oversize frames
+                        app->pwn_seq[frames].data[cur++] = (int16_t)v;
+                    }
+                }
+            }
+        }
+        // Finalise the trailing frame (files have no sentinel after the last).
+        if(cur >= 20 && frames < ROLLJAM_PWN_MAX) {
+            app->pwn_seq[frames].size = cur;
+            app->pwn_seq[frames].valid = true;
+            frames++;
+        }
+        furi_string_free(line);
+    } else {
+        FURI_LOG_E(TAG, "RB load: open failed %s", path);
+    }
+
+    stream_free(stream);
+    furi_record_close(RECORD_STORAGE);
+
+    if(frames == 0) {
+        FURI_LOG_E(TAG, "RB load: no valid frames in %s", path);
+        return false;
+    }
+
+    app->pwn_captured = frames;
+    app->pwn_target = frames;
+    app->rb_hold_slot = frames - 1;
+    FURI_LOG_I(TAG, "RB load: %d frames from %s", (int)frames, path);
+    return true;
 }
