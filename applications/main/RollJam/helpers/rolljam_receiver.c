@@ -1040,25 +1040,38 @@ bool rolljam_rb_load_seq(RollJamApp* app, const char* path) {
                 }
             } else if(strncmp(c, "RAW_Data:", 9) == 0) {
                 const char* p = c + 9;
-                while(1) {
-                    char* endp;
-                    long v = strtol(p, &endp, 10);
-                    if(endp == p) break; // no more integers on this line
-                    p = endp;
 
-                    if(v == RB_GAP_SENTINEL || v == -RB_GAP_SENTINEL) {
-                        // Frame boundary: finalise the current frame.
-                        if(cur >= 20 && frames < ROLLJAM_PWN_MAX) {
-                            app->pwn_seq[frames].size = cur;
-                            app->pwn_seq[frames].valid = true;
-                            frames++;
-                        }
-                        cur = 0;
-                        continue;
+                // A frame boundary is a RAW_Data line holding ONLY the gap
+                // sentinel (that is exactly how rolljam_rb_save_seq writes it).
+                // A sentinel-magnitude value that appears among real samples on
+                // a data line is therefore read as data, not a boundary.
+                char* e1;
+                long first = strtol(p, &e1, 10);
+                bool lone_sentinel = false;
+                if(e1 != p && (first == RB_GAP_SENTINEL || first == -RB_GAP_SENTINEL)) {
+                    char* e2;
+                    strtol(e1, &e2, 10);
+                    if(e2 == e1) lone_sentinel = true; // no second token on the line
+                }
+
+                if(lone_sentinel) {
+                    // Frame boundary: finalise the current frame.
+                    if(cur >= 20 && frames < ROLLJAM_PWN_MAX) {
+                        app->pwn_seq[frames].size = cur;
+                        app->pwn_seq[frames].valid = true;
+                        frames++;
                     }
-                    if(frames >= ROLLJAM_PWN_MAX) continue; // sequence buffer full
-                    if(cur < RAW_SIGNAL_MAX_SIZE) { // clamp oversize frames
-                        app->pwn_seq[frames].data[cur++] = (int16_t)v;
+                    cur = 0;
+                } else {
+                    while(1) {
+                        char* endp;
+                        long v = strtol(p, &endp, 10);
+                        if(endp == p) break; // no more integers on this line
+                        p = endp;
+                        if(frames >= ROLLJAM_PWN_MAX) continue; // sequence buffer full
+                        if(cur < RAW_SIGNAL_MAX_SIZE) { // clamp oversize frames
+                            app->pwn_seq[frames].data[cur++] = (int16_t)v;
+                        }
                     }
                 }
             }
