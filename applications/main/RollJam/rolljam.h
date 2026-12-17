@@ -22,6 +22,11 @@
 #define RAW_SIGNAL_MAX_SIZE 4096
 #define ROLLJAM_PWN_MAX     5
 
+// RollBack: one sample of this duration (us) is written between frames in the
+// combined RB_*.sub. Stock Flipper plays it as a ~30 ms inter-frame gap; our
+// loader splits the captured sequence back into discrete frames on it.
+#define RB_GAP_SENTINEL     30000
+
 typedef enum {
     FreqIndex_300_00 = 0,
     FreqIndex_303_87,
@@ -83,6 +88,7 @@ extern const char* hw_names[];
 typedef enum {
     AttackMode_RollJam = 0, // jam + capture 2 codes + replay the 1st
     AttackMode_RollingPwn, // capture N consecutive codes, replay them in order
+    AttackMode_RollBack, // capture N consecutive, replay w/ order+repeat, re-fire, save/load
     AttackMode_COUNT,
 } AttackMode;
 
@@ -110,6 +116,29 @@ typedef enum {
 extern const uint8_t pwn_count_values[];
 extern const char* pwn_count_names[];
 
+// RollBack replay order: forward (capture order) or reversed. Different
+// receivers resync on one or the other.
+typedef enum {
+    RBOrder_Forward = 0,
+    RBOrder_Reverse,
+    RBOrder_COUNT,
+} RollBackOrderIndex;
+
+extern const char* rb_order_names[];
+
+// RollBack: how many times the whole sequence is replayed back-to-back.
+typedef enum {
+    RBRepeat_1 = 0,
+    RBRepeat_2,
+    RBRepeat_3,
+    RBRepeat_4,
+    RBRepeat_5,
+    RBRepeat_COUNT,
+} RollBackRepeatIndex;
+
+extern const uint8_t rb_repeat_values[];
+extern const char* rb_repeat_names[];
+
 typedef enum {
     RollJamSceneMenu,
     RollJamSceneAttackPhase1,
@@ -118,6 +147,8 @@ typedef enum {
     RollJamSceneResult,
     RollJamSceneRollingPwnCapture,
     RollJamSceneRollingPwnReplay,
+    RollJamSceneRollBackCapture,
+    RollJamSceneRollBackReplay,
     RollJamSceneCount,
 } RollJamScene;
 
@@ -137,6 +168,10 @@ typedef enum {
     RollJamEventBack,
     RollJamEventPwnCaptured,
     RollJamEventPwnReplayDone,
+    RollJamEventRollBackCaptured,
+    RollJamEventRollBackReplayDone,
+    RollJamEventReFire,
+    RollJamEventLoad,
 } RollJamEvent;
 
 typedef struct {
@@ -164,6 +199,9 @@ typedef struct {
     AttackMode attack_mode;
     CapRadioIndex cap_radio_index;
     PwnCountIndex pwn_count_index;
+    RollBackOrderIndex rb_order_index;
+    RollBackRepeatIndex rb_repeat_index;
+    uint8_t rb_hold_slot; // which captured frame is the re-usable "held" unlock
     uint32_t frequency;
     uint32_t jam_frequency;
     uint32_t jam_offset_hz;
