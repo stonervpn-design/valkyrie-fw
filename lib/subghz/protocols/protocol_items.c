@@ -35,6 +35,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_fiat_spa,
     &subghz_protocol_subaru,
     &subghz_protocol_mazda_siemens,
+    &subghz_protocol_siemens_vdo,
     &subghz_protocol_kia_v0,
     &subghz_protocol_kia_v1,
     &subghz_protocol_kia_v2,

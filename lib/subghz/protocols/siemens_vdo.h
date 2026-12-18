@@ -8,7 +8,6 @@ typedef struct SubGhzProtocolDecoderSiemensVdo SubGhzProtocolDecoderSiemensVdo;
 typedef struct SubGhzProtocolEncoderSiemensVdo SubGhzProtocolEncoderSiemensVdo;
 
 extern const SubGhzProtocolDecoder subghz_protocol_siemens_vdo_decoder;
-extern const SubGhzProtocolEncoder subghz_protocol_siemens_vdo_encoder;
 extern const SubGhzProtocol subghz_protocol_siemens_vdo;
 
 void* subghz_protocol_decoder_siemens_vdo_alloc(SubGhzEnvironment* environment);

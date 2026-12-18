@@ -13,7 +13,11 @@ struct SubGhzProtocolDecoderSiemensVdo {
     SubGhzBlockDecoder decoder;
     SubGhzBlockGeneric generic;
 
-    ManchesterState manchester_state;
+    // NOTE: must mirror the core decoder struct in lib/subghz/protocols/siemens_vdo.c
+    // exactly — this plugin casts input->decoder to read generic/crc/crc_check.
+    int32_t time_since_last;
+    bool lead_zero_pending;
+    uint16_t row_bit_index;
     uint16_t sync_shift; // sliding 16-bit window while hunting for the sync word
     uint16_t sync_bits; // number of bits shifted in (saturates at 16)
     bool synced; // sync word found, now collecting payload

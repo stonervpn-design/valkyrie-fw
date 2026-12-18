@@ -1416,6 +1416,15 @@ App(
 )
 
 App(
+    appid="enc_siemens_vdo",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_siemens_vdo_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_siemens_vdo.c"],
+)
+
+App(
     appid="enc_mazda_v0",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],

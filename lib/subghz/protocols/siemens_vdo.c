@@ -1,7 +1,7 @@
 #include "siemens_vdo.h"
 #include "pp_auto_common.h"
-#include <lib/toolbox/manchester_decoder.h>
 #include "common.h"
+#include "../encode_plugin.h"
 
 /*
  * Siemens VDO car remote (a.k.a. Siemens 5WY72XX) decoder.
@@ -43,6 +43,14 @@
 #define SIEMENS_VDO_SYNC_INV 0x9FFEU
 #define SIEMENS_VDO_PAYLOAD_BITS  96U
 #define SIEMENS_VDO_PAYLOAD_BYTES 12U
+// rtl_433 OOK_PULSE_MANCHESTER_ZEROBIT reset_limit (us): a gap longer than this
+// ends the row/message.
+#define SIEMENS_VDO_RESET 10000U
+// KAT gate: the 0x6001 sync must start within the first MAX_SYNC_AT bits of the
+// recovered row. The tolerance=0 slicer never rejects noisy pulses, so a long
+// noise row can throw up a chance 0x6001 deep inside it whose 8-bit XOR then
+// holds 1-in-256; bounding the sync position to the row start rejects those.
+#define SIEMENS_VDO_MAX_SYNC_AT 24U
 
 static const SubGhzBlockConst subghz_protocol_siemens_vdo_const = {
     .te_short = 220,
@@ -57,7 +65,14 @@ struct SubGhzProtocolDecoderSiemensVdo {
     SubGhzBlockDecoder decoder;
     SubGhzBlockGeneric generic;
 
-    ManchesterState manchester_state;
+    // rtl_433 OOK_PULSE_MANCHESTER_ZEROBIT slicer state (tolerance=0). Unlike the
+    // Flipper Manchester toolbox, which reset on every out-of-range pulse and so
+    // never locked on low-SNR captures, this tolerates noisy pulses and recovers
+    // bits from the time since the last data edge; it only breaks a row on a gap
+    // over the reset limit.
+    int32_t time_since_last; // us accumulated since the last recovered data edge
+    bool lead_zero_pending; // emit the slicer's hard-coded leading 0 at row start
+    uint16_t row_bit_index; // bits recovered since the current row started
     uint16_t sync_shift; // sliding 16-bit window while hunting for the sync word
     uint16_t sync_bits; // number of bits shifted in (saturates at 16)
     bool synced; // sync word found, now collecting payload
@@ -88,23 +103,21 @@ const SubGhzProtocolDecoder subghz_protocol_siemens_vdo_decoder = {
     .get_string = subghz_protocol_decoder_common_get_string,
 };
 
-// Rolling / encrypted code: no transmit support (stub encoder).
-const SubGhzProtocolEncoder subghz_protocol_siemens_vdo_encoder = {
-    .alloc = NULL,
-    .free = NULL,
-    .deserialize = NULL,
-    .stop = NULL,
-    .yield = NULL,
-};
+// Exact-frame REPLAY encoder (enc_siemens_vdo.fal). The rolling authenticator
+// (bytes 7..10) uses an unreversed cipher, so a next-counter frame cannot be
+// forged; the encoder re-transmits the captured frame verbatim.
+static const SubGhzEncoderExternal subghz_protocol_siemens_vdo_encoder_ext =
+    SUBGHZ_ENCODER_EXTERNAL("enc_siemens_vdo");
 
 const SubGhzProtocol subghz_protocol_siemens_vdo = {
     .name = SIEMENS_VDO_PROTOCOL_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
-            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
+            SubGhzProtocolFlag_Send,
 
     .decoder = &subghz_protocol_siemens_vdo_decoder,
-    .encoder = &subghz_protocol_siemens_vdo_encoder,
+    .encoder = &subghz_protocol_siemens_vdo_encoder_ext.vtable,
 };
 
 // ============================================================================
@@ -146,6 +159,21 @@ static void siemens_vdo_process_frame(SubGhzProtocolDecoderSiemensVdo* instance)
         x ^= b[i];
     }
     if(x != 0) {
+        return;
+    }
+
+    // Degenerate gate: the tolerance=0 slicer turns a steady alternating OOK
+    // stream (e.g. a fan remote) into an all-0x55 payload, which passes the XOR
+    // (even byte count) and sum gates. Reject any payload whose 12 bytes are all
+    // identical; a real frame never is.
+    bool all_same = true;
+    for(uint8_t i = 1; i < SIEMENS_VDO_PAYLOAD_BYTES; i++) {
+        if(b[i] != b[0]) {
+            all_same = false;
+            break;
+        }
+    }
+    if(all_same) {
         return;
     }
 
@@ -205,53 +233,34 @@ void subghz_protocol_decoder_siemens_vdo_reset(void* context) {
     instance->synced = false;
     instance->invert = false;
     instance->data_bit_count = 0;
-    manchester_advance(
-        instance->manchester_state, ManchesterEventReset, &instance->manchester_state, NULL);
+    instance->time_since_last = 0;
+    instance->row_bit_index = 0;
+    instance->lead_zero_pending = true;
 }
 
 // ============================================================================
-// Decoder: feed
+// Decoder: bit push
 //
-// Every RF edge (level + duration) is classified into a Manchester event and
-// fed to the toolbox Manchester state machine. Recovered bits are shifted into
-// a 16-bit window while hunting for the 0x6001 sync word (or its inverse);
-// after sync we collect 96 payload bits MSB-first into bytes[] and validate.
+// One recovered Manchester-zerobit data bit is shifted into a 16-bit window
+// while hunting for the 0x6001 sync word (or its inverse); after sync we
+// collect 96 payload bits MSB-first into bytes[] and validate.
 // ============================================================================
 
-void subghz_protocol_decoder_siemens_vdo_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
-    SubGhzProtocolDecoderSiemensVdo* instance = context;
-
-    ManchesterEvent event =
-        ppa_manchester_event(duration, level, &subghz_protocol_siemens_vdo_const);
-
-    if(event == ManchesterEventReset) {
-        // Gap / out-of-range pulse: abandon any in-progress frame and resync.
-        instance->sync_shift = 0;
-        instance->sync_bits = 0;
-        instance->synced = false;
-        instance->invert = false;
-        instance->data_bit_count = 0;
-        manchester_advance(
-            instance->manchester_state, ManchesterEventReset, &instance->manchester_state, NULL);
-        return;
-    }
-
-    bool data = false;
-    if(!manchester_advance(
-           instance->manchester_state, event, &instance->manchester_state, &data)) {
-        return; // half-bit consumed, no full data bit yet
-    }
+static void siemens_vdo_push_bit(SubGhzProtocolDecoderSiemensVdo* instance, bool data) {
+    if(instance->row_bit_index < 0xFFFF) instance->row_bit_index++;
 
     if(!instance->synced) {
         instance->sync_shift = (uint16_t)((instance->sync_shift << 1) | (data ? 1U : 0U));
         if(instance->sync_bits < 16) instance->sync_bits++;
 
         if(instance->sync_bits >= 16) {
-            if(instance->sync_shift == SIEMENS_VDO_SYNC) {
+            // The 16-bit window ends at row_bit_index; its sync starts at
+            // row_bit_index - 16, which the gate bounds to the row's first bits.
+            bool in_window = instance->row_bit_index <= (SIEMENS_VDO_MAX_SYNC_AT + 16U);
+            if(in_window && instance->sync_shift == SIEMENS_VDO_SYNC) {
                 instance->synced = true;
                 instance->invert = false;
-            } else if(instance->sync_shift == SIEMENS_VDO_SYNC_INV) {
+            } else if(in_window && instance->sync_shift == SIEMENS_VDO_SYNC_INV) {
                 instance->synced = true;
                 instance->invert = true;
             }
@@ -278,6 +287,56 @@ void subghz_protocol_decoder_siemens_vdo_feed(void* context, bool level, uint32_
         instance->sync_shift = 0;
         instance->sync_bits = 0;
         instance->data_bit_count = 0;
+    }
+}
+
+// ============================================================================
+// Decoder: feed
+//
+// Direct port of rtl_433's pulse_slicer_manchester_zerobit with tolerance=0
+// (merbanan/rtl_433 pulse_slicer.c). Each RF edge is one half of a (pulse,gap)
+// pair: a falling edge (pulse end) more than 1.5x short_width after the last
+// data edge is a data edge worth a 1; a rising edge (gap end) likewise a 0;
+// shorter edges only accumulate time_since_last. The slicer never rejects an
+// out-of-range pulse (that is what let the old toolbox decoder fail on noisy
+// captures); it only breaks the row on a gap over the reset limit. Each row
+// starts with the slicer's hard-coded leading 0.
+// ============================================================================
+
+void subghz_protocol_decoder_siemens_vdo_feed(void* context, bool level, uint32_t duration) {
+    furi_check(context);
+    SubGhzProtocolDecoderSiemensVdo* instance = context;
+
+    const int32_t s_short = (int32_t)subghz_protocol_siemens_vdo_const.te_short; // 220us
+    const int32_t three_s = 3 * s_short; // the integer form of 1.5 x short_width
+    const int32_t dur = (int32_t)duration;
+
+    // Gap over the reset limit: end the row/message and arm the next leading 0.
+    if(!level && duration > SIEMENS_VDO_RESET) {
+        instance->sync_shift = 0;
+        instance->sync_bits = 0;
+        instance->synced = false;
+        instance->invert = false;
+        instance->data_bit_count = 0;
+        instance->time_since_last = 0;
+        instance->row_bit_index = 0;
+        instance->lead_zero_pending = true;
+        return;
+    }
+
+    // Row start: emit the slicer's hard-coded leading 0 before the first edge.
+    if(instance->lead_zero_pending) {
+        instance->lead_zero_pending = false;
+        instance->row_bit_index = 0;
+        siemens_vdo_push_bit(instance, false);
+    }
+
+    if(2 * (dur + instance->time_since_last) > three_s) {
+        // Data edge: pulse end (level true) -> 1, gap end (level false) -> 0.
+        instance->time_since_last = 0;
+        siemens_vdo_push_bit(instance, level);
+    } else {
+        instance->time_since_last += dur;
     }
 }
 
