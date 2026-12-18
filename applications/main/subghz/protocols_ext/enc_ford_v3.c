@@ -73,25 +73,41 @@ static inline void ford_v3_encoder_add_level(
 static inline void ford_v3_encoder_emit_manchester_bit(
     SubGhzProtocolEncoderFordV3* instance,
     bool bit) {
+    /* Ford V3 Manchester: bit 1 = low-half then high-half, bit 0 = high-half
+       then low-half (verified empirically against real captures and the core
+       decoder; the previous convention was inverted and TX'd a corrupt frame). */
     if(bit) {
-        ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
         ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
+        ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
     } else {
-        ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
         ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
+        ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
     }
 }
 
 static void ford_v3_encoder_emit_burst(SubGhzProtocolEncoderFordV3* instance) {
+    /* No explicit sync pulse: the preamble's last half-bit merges with bit 0's
+       first Manchester half-bit to form the long transition the decoder latches
+       as its sync (which is where it reads bit 0). Emitting bit 0 in the data
+       loop — rather than folding it into a hand-built sync — keeps all 104 bits
+       in phase; the old explicit sync dropped bit 0 and shifted the whole frame
+       by one. For the merge to form, the preamble must END on the same level as
+       bit 0's first half-bit: bit 0 = 0 -> (high,low) so end high (EU, raw[0]=00);
+       bit 0 = 1 -> (low,high) so end low (US, raw[0]=FF). Pick the pair polarity
+       from bit 0 so a long sync always forms, for either variant. */
+    const bool bit0 = ((instance->raw_bytes[0] >> 7) & 1U) != 0U;
+    const bool bit0_first_high = !bit0; /* emit_manchester_bit: 0 -> high first, 1 -> low first */
     for(uint8_t i = 0; i < FORD_V3_ENC_PREAMBLE_PAIRS; i++) {
-        ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
-        ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
+        if(bit0_first_high) {
+            ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
+            ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
+        } else {
+            ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
+            ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_TE_SHORT);
+        }
     }
 
-    ford_v3_encoder_add_level(instance, false, FORD_V3_ENC_SYNC_LO_US);
-    ford_v3_encoder_add_level(instance, true, FORD_V3_ENC_TE_SHORT);
-
-    for(uint16_t bit_pos = 1U; bit_pos < FORD_V3_DATA_BITS; bit_pos++) {
+    for(uint16_t bit_pos = 0U; bit_pos < FORD_V3_DATA_BITS; bit_pos++) {
         const uint8_t byte_idx = (uint8_t)(bit_pos / 8U);
         const uint8_t bit_idx = (uint8_t)(7U - (bit_pos % 8U));
         ford_v3_encoder_emit_manchester_bit(
