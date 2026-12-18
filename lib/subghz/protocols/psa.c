@@ -106,6 +106,7 @@ struct SubGhzProtocolDecoderPSA {
     uint16_t decrypted_crc;
     uint32_t decrypted_seed;
     uint8_t decrypted_type;
+    uint8_t decrypted_is_bf2; /* 1 = type-0x36 frame uses the BF2 key/layout (16-bit counter, button byte) */
 
     uint16_t pattern_counter;
     ManchesterState manchester_state;
@@ -360,6 +361,7 @@ static void psa_extract_fields_mode23(uint8_t* buffer, SubGhzProtocolDecoderPSA*
     instance->decrypted_counter = (uint32_t)buffer[6] | ((uint32_t)buffer[5] << 8);
     instance->decrypted_crc = (uint16_t)buffer[7];
     instance->decrypted_type = 0x23;
+    instance->decrypted_is_bf2 = 0;
     instance->decrypted_seed = instance->decrypted_serial;
 }
 
@@ -370,7 +372,27 @@ static void psa_extract_fields_mode36(uint8_t* buffer, SubGhzProtocolDecoderPSA*
                                    (uint32_t)buffer[8] | (((uint32_t)buffer[5] & 0xF) << 24);
     instance->decrypted_crc = (uint16_t)buffer[9];
     instance->decrypted_type = 0x36;
+    instance->decrypted_is_bf2 = 0;
     instance->decrypted_seed = instance->decrypted_serial;
+}
+
+/* BF2 type-0x36 plaintext layout (KAT tea_fields_bf2 / doctor psa_extract_fields_bf2),
+ * which differs from BF1's: a 16-bit counter and a whole button byte, not BF1's 28-bit
+ * counter and 4-bit button. dec_v0/dec_v1 are the decrypted TEA words.
+ *   serial  = v0 >> 8                      (24-bit)
+ *   counter = (v0 & 0xFF) << 8 | v1 >> 24  (16-bit)
+ *   button  = (v1 >> 16) & 0xFF            (8-bit)
+ *   crc16   = v1 & 0xFFFF
+ * Reading a BF2 frame with the mode36 (BF1) layout gives a wrong counter/button and a
+ * rolled frame the car rejects (verified against KAT on a 2016-era Peugeot/Citroen fob:
+ * serial 1A9833 cnt 0x12F2 btn 0). */
+static void psa_extract_fields_bf2(uint32_t dec_v0, uint32_t dec_v1, SubGhzProtocolDecoderPSA* instance) {
+    instance->decrypted_serial = (dec_v0 >> 8) & 0xFFFFFF;
+    instance->decrypted_counter = ((dec_v0 & 0xFF) << 8) | ((dec_v1 >> 24) & 0xFF);
+    instance->decrypted_button = (uint8_t)((dec_v1 >> 16) & 0xFF);
+    instance->decrypted_crc = (uint16_t)(dec_v1 & 0xFFFF);
+    instance->decrypted_type = 0x36;
+    instance->decrypted_is_bf2 = 1;
 }
 
 /* ---- priority-ordered full-space seed search --------------------------------
@@ -459,9 +481,15 @@ __attribute__((optimize("O3"))) static int psa_scan_window_bf2(
                 (uint8_t)((dec_v0 >> 8) & 0xFF),  (uint8_t)(dec_v0 & 0xFF),
                 (uint8_t)((dec_v1 >> 24) & 0xFF), (uint8_t)((dec_v1 >> 16) & 0xFF)};
             uint16_t crc16 = psa_calculate_crc16_bf2(crc_buffer, 6);
-            uint16_t expected_crc = (((dec_v1 >> 16) & 0xFF) << 8) | (dec_v1 & 0xFF);
-            if(crc16 == expected_crc) {
-                psa_extract_fields_mode36(buffer, instance);
+            /* A genuine BF2 remote carries the CRC-16 at b8:b9 (= dec_v1 & 0xFFFF). The
+             * older code only compared the b7:b9 position ((v1>>16)<<8 | v1&0xFF), which
+             * dropped byte b8 and rejected real BF2 frames (e.g. the 2016 Peugeot/Citroen
+             * lock fob: crc D935 at b8:b9, but b7:b9 read 0035). KAT accepts either the
+             * b8:b9 or b7:b9 position; do the same. */
+            uint16_t expected_b8b9 = (uint16_t)(dec_v1 & 0xFFFF);
+            uint16_t expected_b7b9 = (uint16_t)((((dec_v1 >> 16) & 0xFF) << 8) | (dec_v1 & 0xFF));
+            if(crc16 == expected_b8b9 || crc16 == expected_b7b9) {
+                psa_extract_fields_bf2(dec_v0, dec_v1, instance);
                 instance->decrypted_seed = counter;
                 return 1;
             }
@@ -576,6 +604,28 @@ static bool psa_try_known_seeds(SubGhzProtocolDecoderPSA* instance) {
             instance->mode_serialize = 0x36;
             return true;
         }
+
+        /* Same seed, BF2 derivation (SCHED ^ seed) + BF2 CRC-16/layout. Lets a known
+         * BF2 remote decode live and roll on Send, not just via the full brute force. */
+        uint32_t bk[4] = {
+            PSA_BF2_KEY_SCHEDULE[0] ^ seed, PSA_BF2_KEY_SCHEDULE[1] ^ seed,
+            PSA_BF2_KEY_SCHEDULE[2] ^ seed, PSA_BF2_KEY_SCHEDULE[3] ^ seed};
+        uint32_t e0 = w0, e1 = w1;
+        psa_tea_decrypt(&e0, &e1, bk);
+        if((seed & 0xFFFFFF) == (e0 >> 8)) {
+            uint8_t cb[6] = {
+                (uint8_t)((e0 >> 24) & 0xFF), (uint8_t)((e0 >> 16) & 0xFF),
+                (uint8_t)((e0 >> 8) & 0xFF),  (uint8_t)(e0 & 0xFF),
+                (uint8_t)((e1 >> 24) & 0xFF), (uint8_t)((e1 >> 16) & 0xFF)};
+            uint16_t c16 = psa_calculate_crc16_bf2(cb, 6);
+            if(c16 == (uint16_t)(e1 & 0xFFFF) ||
+               c16 == (uint16_t)((((e1 >> 16) & 0xFF) << 8) | (e1 & 0xFF))) {
+                psa_extract_fields_bf2(e0, e1, instance);
+                instance->decrypted_seed = seed;
+                instance->mode_serialize = 0x36;
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -624,6 +674,30 @@ bool subghz_protocol_psa_known_seed_decrypt(
             if(out_crc) *out_crc = (uint16_t)b[9];
             if(out_seed) *out_seed = seed;
             return true;
+        }
+
+        /* BF2 derivation + layout for a known BF2 seed. The caller recognises BF2 by the
+         * seed's top byte (0xF3) and rolls with the BF2 builder. */
+        uint32_t bk[4] = {
+            PSA_BF2_KEY_SCHEDULE[0] ^ seed, PSA_BF2_KEY_SCHEDULE[1] ^ seed,
+            PSA_BF2_KEY_SCHEDULE[2] ^ seed, PSA_BF2_KEY_SCHEDULE[3] ^ seed};
+        uint32_t e0 = w0, e1 = w1;
+        psa_tea_decrypt(&e0, &e1, bk);
+        if((seed & 0xFFFFFF) == (e0 >> 8)) {
+            uint8_t cb[6] = {
+                (uint8_t)((e0 >> 24) & 0xFF), (uint8_t)((e0 >> 16) & 0xFF),
+                (uint8_t)((e0 >> 8) & 0xFF),  (uint8_t)(e0 & 0xFF),
+                (uint8_t)((e1 >> 24) & 0xFF), (uint8_t)((e1 >> 16) & 0xFF)};
+            uint16_t c16 = psa_calculate_crc16_bf2(cb, 6);
+            if(c16 == (uint16_t)(e1 & 0xFFFF) ||
+               c16 == (uint16_t)((((e1 >> 16) & 0xFF) << 8) | (e1 & 0xFF))) {
+                if(out_serial) *out_serial = (e0 >> 8) & 0xFFFFFF;
+                if(out_counter) *out_counter = ((e0 & 0xFF) << 8) | ((e1 >> 24) & 0xFF);
+                if(out_button) *out_button = (uint8_t)((e1 >> 16) & 0xFF);
+                if(out_crc) *out_crc = (uint16_t)(e1 & 0xFFFF);
+                if(out_seed) *out_seed = seed;
+                return true;
+            }
         }
     }
     return false;
@@ -734,6 +808,7 @@ void subghz_protocol_decoder_psa_reset(void* context) {
     instance->decrypted_crc = 0;
     instance->decrypted_seed = 0;
     instance->decrypted_type = 0;
+    instance->decrypted_is_bf2 = 0;
 
     instance->pre_glitch = 0;
     instance->am_await_high = 0;
@@ -845,11 +920,26 @@ static bool psa_am_complete(SubGhzProtocolDecoderPSA* instance) {
 
     int16_t best_off = -1;
     int16_t best_score = -1;
+    uint8_t best_inv = 0;
     uint32_t hi = 0, lo = 0, k2 = 0;
     uint8_t nib = 0;
 
     for(uint8_t off = 0; off <= max_off; off++) {
         if(!psa_am_frame_at(instance, off, &hi, &lo, &k2, &nib)) continue;
+        /* Some fobs (seen on the 125 us / adaptive-AM path, e.g. a 2016-era
+         * Peugeot/Citroen lock remote) arrive at inverted Manchester polarity:
+         * the whole frame is bit-complemented, so the sync nibble reads 0x5
+         * (= ~0xA). Accept it and de-invert; the recovered frame is identical
+         * to the canonical 0xA frame (host-verified against KAT: the captured
+         * 0x16258B6CF008386F de-inverts to 0xE9DA74930FF7C790). */
+        uint8_t inv = 0;
+        if(nib == 0x5) {
+            hi = ~hi;
+            lo = ~lo;
+            k2 = (~k2) & 0xFFFFU;
+            nib = 0xA;
+            inv = 1;
+        }
         if(nib != 0xA) continue;
         if(!psa_am_varied(hi, lo)) continue;
         int16_t score = 0;
@@ -861,6 +951,7 @@ static bool psa_am_complete(SubGhzProtocolDecoderPSA* instance) {
         if(score > best_score) {
             best_score = score;
             best_off = (int16_t)off;
+            best_inv = inv;
         }
     }
 
@@ -874,6 +965,11 @@ static bool psa_am_complete(SubGhzProtocolDecoderPSA* instance) {
     }
 
     psa_am_frame_at(instance, (uint8_t)best_off, &hi, &lo, &k2, &nib);
+    if(best_inv) {
+        hi = ~hi;
+        lo = ~lo;
+        k2 = (~k2) & 0xFFFFU;
+    }
     instance->key1_high = hi;
     instance->key1_low = lo;
     instance->key2_low = k2;
@@ -897,6 +993,14 @@ static bool psa_am_complete(SubGhzProtocolDecoderPSA* instance) {
     instance->decoder.decode_data = instance->generic.data;
     instance->decoder.decode_count_bit = 64;
 
+    /* This frame already passed the strong AM validation above (80-bit lock,
+     * sync nibble 0xA, >=4 varied bytes). The _psa_like ratio in
+     * PSA_FIRE_CALLBACK_IF_NEW (long pulses 360..560 us >= 4% of AM pulses)
+     * assumes the 250/500 us clock and rejects a fast ~125 us fob whose
+     * te_long is ~226 us. Zero am_pulse_count so the macro treats this
+     * validated frame as PSA-like (the counter is re-zeroed on the next
+     * State3 entry regardless). */
+    instance->am_pulse_count = 0;
     PSA_FIRE_CALLBACK_IF_NEW(instance);
 
     instance->decode_data_low = 0;
@@ -1526,6 +1630,18 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_serialize(
             if(!flipper_format_write_string_cstr(flipper_format, "Seed", seed_str)) {
                 ret = SubGhzProtocolStatusError;
                 break;
+            }
+
+            /* Mark the TEA key/layout variant so the encoder rolls with the matching
+             * derivation. Bf: 02 = BF2 (16-bit counter, button byte, SCHED^seed key);
+             * absent/01 = BF1 (28-bit counter, 4-bit button, scheduled key). */
+            if(instance->decrypted_type == 0x36) {
+                char bf_str[8];
+                snprintf(bf_str, sizeof(bf_str), "%02X", instance->decrypted_is_bf2 ? 2 : 1);
+                if(!flipper_format_write_string_cstr(flipper_format, "Bf", bf_str)) {
+                    ret = SubGhzProtocolStatusError;
+                    break;
+                }
             }
         }
 
