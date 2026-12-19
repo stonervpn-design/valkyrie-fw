@@ -1,0 +1,18 @@
+App(
+    appid="intertechno_remote",
+    name="Intertechno Remote",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="intertechno_remote_app",
+    requires=["gui", "notification"],
+    stack_size=4 * 1024,
+    fap_category="Sub-GHz",
+    fap_icon="intertechno_remote_10px.png",
+    fap_author="Valkyrie",
+    fap_version="1.0",
+    fap_description=(
+        "Intertechno V3 (new self-learning) remote for serial 0x26227A. "
+        "Full 16-channel On/Off control plus All-On/All-Off, and a Chaos "
+        "Mode that sweeps every channel On then Off in a loop until stopped. "
+        "Static code, exact-waveform TX (verified against captured frames)."
+    ),
+)
