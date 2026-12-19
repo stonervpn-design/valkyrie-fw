@@ -85,6 +85,12 @@ struct SubGhzProtocolDecoderFiatV2 {
     uint32_t hitag2_epoch;
     bool hitag2_key_valid;
     uint8_t hitag2_iv_combo;
+
+    /* Maserati keys' HiTag2-framed RKE variant (KAT fiat_v2.rs hitag2_fields): a
+     * longer frame carrying an XOR byte-check. KAT does not decode its hop or
+     * recover a key from it, so we only read button + 10-bit counter and flag it
+     * for display; replay works via the stored Raw bytes. */
+    bool hitag2_frame;
 };
 
 typedef struct SubGhzProtocolEncoderFiatV2 {
@@ -185,6 +191,43 @@ static uint32_t fiat_v2_counter(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
     return (~raw_cnt) & 0x7FFU;
 }
 
+/* Maserati keys' HiTag2 RKE frame (port of KAT fiat_v2.rs hitag2_fields). The wire
+ * bytes are stored inverted; re-invert, then verify the frame's check: bit 101 set,
+ * bits 110..111 == 0b10, and the XOR of bits 16..101 as bytes (bytes 2..11 plus
+ * byte 12's top six bits) == bits 102..109. The flag word (bits 48..58) must have
+ * exactly one button flag. On success writes the button (flag index 1..7:
+ * 1 Panic, 2 Lock, 3 Trunk, 4 Unlock) and the 10-bit counter. No hop/key is read:
+ * KAT does not decode the cipher output from this longer frame. */
+static bool fiat_v2_hitag2_fields(
+    const uint8_t raw[FIAT_V2_WIRE_BYTES],
+    uint8_t* out_button,
+    uint16_t* out_counter) {
+    uint8_t t[FIAT_V2_WIRE_BYTES];
+    for(uint8_t i = 0U; i < FIAT_V2_WIRE_BYTES; i++) {
+        t[i] = (uint8_t)(~raw[i]);
+    }
+    uint8_t xor_acc = (uint8_t)(t[12] & 0xFCU);
+    for(uint8_t i = 2U; i < 12U; i++) {
+        xor_acc ^= t[i];
+    }
+    const uint8_t check = (uint8_t)(((t[12] & 0x03U) << 6U) | (t[13] >> 2U));
+    if((t[12] & 0x04U) == 0U || (t[13] & 0x03U) != 0x02U || xor_acc != check) {
+        return false;
+    }
+    const uint16_t flags = (uint16_t)(((uint16_t)t[6] << 8U) | (uint16_t)t[7]);
+    const uint16_t buttons = (uint16_t)((flags >> 5U) & 0x7FU);
+    if(buttons == 0U || (buttons & (uint16_t)(buttons - 1U)) != 0U) {
+        return false; /* exactly one button flag */
+    }
+    uint8_t tz = 0U;
+    while(((buttons >> tz) & 1U) == 0U) {
+        tz++;
+    }
+    *out_button = (uint8_t)(tz + 1U);
+    *out_counter = (uint16_t)(((flags & 0x1FU) << 5U) | (uint16_t)(t[8] >> 3U));
+    return true;
+}
+
 static uint8_t fiat_v2_iv_button(const uint8_t raw[FIAT_V2_WIRE_BYTES], uint8_t combo) {
     const uint8_t sel = (uint8_t)((raw[7] >> FIAT_V2_BTN_SHIFT) & 0x0FU);
     if((combo & 0x01U) == 0U) {
@@ -233,7 +276,11 @@ static bool fiat_v2_frame_valid(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
     if(raw[0] != FIAT_V2_MARKER0 || raw[1] != FIAT_V2_MARKER1) {
         return false;
     }
-    if(!fiat_v2_button_valid(raw[7])) {
+    /* A Maserati HiTag2 frame carries its own XOR check; its selector need not be a
+     * standard Fiat V2 button, so accept it on the check instead. */
+    uint8_t mas_button = 0U;
+    uint16_t mas_counter = 0U;
+    if(!fiat_v2_button_valid(raw[7]) && !fiat_v2_hitag2_fields(raw, &mas_button, &mas_counter)) {
         return false;
     }
 
@@ -247,6 +294,30 @@ static void fiat_v2_clear_cells(SubGhzProtocolDecoderFiatV2* instance) {
 }
 
 static void fiat_v2_decode_fields(SubGhzProtocolDecoderFiatV2* instance) {
+    /* Maserati HiTag2-framed variant is read before the FCA/reference layout (KAT):
+     * its check decides, and when it holds the FCA reading of the same frame is wrong. */
+    uint8_t mas_button = 0U;
+    uint16_t mas_counter = 0U;
+    if(fiat_v2_hitag2_fields(instance->raw_data, &mas_button, &mas_counter)) {
+        instance->hitag2_frame = true;
+        instance->uid = fiat_v2_uid(instance->raw_data);
+        instance->button = mas_button;
+        instance->hop = 0U; /* KAT does not decode the hop from this longer frame */
+        instance->generic.serial = instance->uid;
+        instance->generic.btn = mas_button;
+        instance->generic.cnt = mas_counter;
+        instance->generic.data = ((uint64_t)instance->generic.serial << 32U);
+        instance->generic.data_count_bit = FIAT_V2_LOGICAL_BITS;
+        instance->decoder.decode_data = instance->generic.data;
+        instance->decoder.decode_count_bit = instance->generic.data_count_bit;
+        instance->hitag2_key_valid = false; /* no key recovery from this frame */
+        instance->hitag2_epoch = 0U;
+        instance->hitag2_iv_combo = 0U;
+        memset(instance->hitag2_key, 0, sizeof(instance->hitag2_key));
+        return;
+    }
+    instance->hitag2_frame = false;
+
     instance->uid = fiat_v2_uid(instance->raw_data);
     instance->button = instance->raw_data[7];
     instance->hop = fiat_v2_hop(instance->raw_data);
@@ -412,6 +483,7 @@ void subghz_protocol_decoder_fiat_v2_reset(void* context) {
     instance->hitag2_key_valid = false;
     instance->hitag2_epoch = 0U;
     instance->hitag2_iv_combo = 0U;
+    instance->hitag2_frame = false;
     memset(instance->hitag2_key, 0, sizeof(instance->hitag2_key));
     fiat_v2_clear_cells(instance);
 }

@@ -41,6 +41,8 @@ struct SubGhzProtocolDecoderFiatV2 {
     uint32_t hitag2_epoch;
     bool hitag2_key_valid;
     uint8_t hitag2_iv_combo;
+
+    bool hitag2_frame;
 };
 
 static const char* fiat_v2_button_name(uint8_t button);
@@ -74,10 +76,40 @@ static uint8_t fiat_v2_ui_selector(uint8_t custom_btn_id, uint8_t original_selec
     }
 }
 
+static const char* fiat_v2_hitag2_button_name(uint8_t flag) {
+    switch(flag) {
+    case 1:
+        return "Panic";
+    case 2:
+        return "Lock";
+    case 3:
+        return "Trunk";
+    case 4:
+        return "Unlock";
+    default:
+        return "Unknown";
+    }
+}
+
 static void fiat_v2_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderFiatV2* instance = input->decoder;
 
+    if(instance->hitag2_frame) {
+        /* Maserati keys' HiTag2 frame: XOR-checked, hop not decoded (KAT). Replay only. */
+        furi_string_cat_printf(
+            output,
+            "%s %ubit\r\n"
+            "HiTag2 frame (Maserati)\r\n"
+            "SN:0x%lX Btn:[%s]\r\n"
+            "Cnt:%03lX CRC:OK (replay)\r\n",
+            instance->generic.protocol_name,
+            FIAT_V2_LOGICAL_BITS,
+            (unsigned long)instance->uid,
+            fiat_v2_hitag2_button_name(instance->button),
+            (unsigned long)instance->generic.cnt);
+        return;
+    }
 
     if(instance->hitag2_key_valid) {
         subghz_custom_btn_set_max(3);
