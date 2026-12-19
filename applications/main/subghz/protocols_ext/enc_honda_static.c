@@ -17,13 +17,22 @@
 #include <string.h>
 #include <lib/toolbox/level_duration.h>
 #include <lib/subghz/protocols/common.h>
+#include <furi_hal.h>
 
 #define HONDA_STATIC_BIT_COUNT       64
 #define HONDA_STATIC_SYNC_TIME_US    700
 #define HONDA_STATIC_ELEMENT_TIME_US 63
+/* Real fob preamble is ~28 alternating half-bits. The decoder locks the data
+ * start on the first same-symbol run after the preamble; that run only lands on
+ * the true data boundary when the preamble length parity matches the leading
+ * data bit (= button bit3 / MSB). So the preamble is BASE + button MSB:
+ *   buttons with MSB=0 (Lock/Unlock/Trunk/RemoteStart) -> even (28)
+ *   buttons with MSB=1 (Panic/Lock x2)                  -> odd  (29)
+ * Verified counter- and serial-independent in the host harness. */
+#define HONDA_STATIC_PREAMBLE_BASE   28U
+#define HONDA_STATIC_PREAMBLE_MAX    (HONDA_STATIC_PREAMBLE_BASE + 1U)
 #define HONDA_STATIC_UPLOAD_CAPACITY \
-    (1U + HONDA_STATIC_PREAMBLE_ALTERNATING_COUNT + (2U * HONDA_STATIC_BIT_COUNT) + 1U)
-#define HONDA_STATIC_PREAMBLE_ALTERNATING_COUNT 160
+    (1U + HONDA_STATIC_PREAMBLE_MAX + (2U * HONDA_STATIC_BIT_COUNT) + 1U)
 
 typedef struct {
     uint8_t button;
@@ -155,33 +164,43 @@ static void honda_static_build_upload(SubGhzProtocolEncoderHondaStatic* instance
     uint8_t packet[8];
     honda_static_build_packet_bytes(&instance->decoded, packet);
 
+    /* Preamble length parity must match the leading data bit (button MSB). */
+    const uint8_t button_msb = (uint8_t)((instance->decoded.button >> 3U) & 1U);
+    const size_t preamble_len = (size_t)HONDA_STATIC_PREAMBLE_BASE + button_msb;
+
     size_t index = 0U;
     LevelDuration* up = instance->encoder.upload;
     const size_t cap = HONDA_STATIC_UPLOAD_CAPACITY;
 
+    /* Lead-in: a single long HIGH acts as the inter-frame separator. */
     if(index < cap) {
         up[index++] = level_duration_make(true, HONDA_STATIC_SYNC_TIME_US);
     }
 
-    for(size_t i = 0; i < HONDA_STATIC_PREAMBLE_ALTERNATING_COUNT; i++) {
+    /* Preamble: alternating half-bits starting HIGH (matches the real fob). */
+    for(size_t i = 0; i < preamble_len; i++) {
         if(index < cap) {
-            up[index++] = level_duration_make((i & 1U) != 0U, HONDA_STATIC_ELEMENT_TIME_US);
+            up[index++] = level_duration_make((i & 1U) == 0U, HONDA_STATIC_ELEMENT_TIME_US);
         }
     }
 
+    /* Data: forward Manchester -> bit 1 = HIGH,LOW ; bit 0 = LOW,HIGH.
+     * Adjacent equal half-bits coalesce in the radio into the long pulses the
+     * real fob emits; the decoder re-expands them, so the symbol stream is
+     * identical either way. */
     for(uint8_t bit = 0U; bit < HONDA_STATIC_BIT_COUNT; bit++) {
         const bool value = ((packet[bit >> 3U] >> (((uint8_t)~bit) & 0x07U)) & 1U) != 0U;
         if(index < cap) {
-            up[index++] = level_duration_make(!value, HONDA_STATIC_ELEMENT_TIME_US);
+            up[index++] = level_duration_make(value, HONDA_STATIC_ELEMENT_TIME_US);
         }
         if(index < cap) {
-            up[index++] = level_duration_make(value, HONDA_STATIC_ELEMENT_TIME_US);
+            up[index++] = level_duration_make(!value, HONDA_STATIC_ELEMENT_TIME_US);
         }
     }
 
-    const bool last_bit = (packet[7] & 1U) != 0U;
+    /* Trailing gap closes the frame. */
     if(index < cap) {
-        up[index++] = level_duration_make(!last_bit, HONDA_STATIC_SYNC_TIME_US);
+        up[index++] = level_duration_make(false, HONDA_STATIC_SYNC_TIME_US);
     }
 
     instance->encoder.front = 0U;
@@ -279,6 +298,23 @@ SubGhzProtocolStatus
         instance->decoded.button = honda_static_encoder_remap_button(b);
     }
     instance->decoded.counter = cnt & 0x00FFFFFFU;
+
+    // --- Rolling counter emulation (24-bit), same semantics as CAME Atomo /
+    //     Alutech: each transmit advances the counter by the user's rolling
+    //     step (default +1) so repeated presses send fresh, increasing codes
+    //     like a real Honda fob. A UI counter override pins the value; the
+    //     step sentinel (-0x7FFFFFFF, e.g. TxRaw / "increment off") freezes it
+    //     for verbatim replay. ---
+    {
+        uint32_t roll = instance->decoded.counter & 0x00FFFFFFU;
+        if(!subghz_block_generic_global_counter_override_get(&roll)) {
+            const int32_t mult = furi_hal_subghz_get_rolling_counter_mult();
+            if(mult != -0x7FFFFFFF) {
+                roll = (uint32_t)(roll + (uint32_t)mult);
+            }
+        }
+        instance->decoded.counter = roll & 0x00FFFFFFU;
+    }
 
     // D-pad custom buttons: Up/Down/Left/Right select the Honda button on the TX
     // screen, OK = exact replay of the captured button. Mapping matches
