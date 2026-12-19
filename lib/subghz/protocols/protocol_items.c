@@ -91,6 +91,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_subaru_v1,
     &subghz_protocol_belkorn,
     &subghz_protocol_opel_rolling,
+    &subghz_protocol_opel_mokka,
     // 2026-12-15 KAT 2nd-wave (decoder+encoder): vehicle
     &subghz_protocol_isuzu_static,
     &subghz_protocol_renault_one_button,
@@ -103,6 +104,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_psa2,
     &subghz_protocol_opel_v1,
     &subghz_protocol_bmw_cas3,
+    &subghz_protocol_bmw_v4,
 #endif /* VALKYRIE_INCLUDE_AUTO */
 
 #ifdef VALKYRIE_INCLUDE_GATES
