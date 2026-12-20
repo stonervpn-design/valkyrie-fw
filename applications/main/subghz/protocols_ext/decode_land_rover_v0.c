@@ -33,6 +33,7 @@ typedef struct SubGhzProtocolDecoderLandRoverV0 {
 } SubGhzProtocolDecoderLandRoverV0;
 
 static const char* land_rover_v0_button_name(uint8_t button);
+static uint8_t land_rover_v0_ui_button(uint8_t custom, uint8_t original_btn);
 
 static const char* land_rover_v0_button_name(uint8_t button) {
     switch(button) {
@@ -42,10 +43,28 @@ static const char* land_rover_v0_button_name(uint8_t button) {
     }
 }
 
+/* Map a pressed D-pad direction to the Land Rover V0 button code for the
+ * on-screen preview. Mirrors the enc_land_rover_v0 encoder switch: UP=Lock,
+ * OK=Unlock (OK is a dedicated button here, not a replay of the original). */
+static uint8_t land_rover_v0_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return LAND_ROVER_V0_BTN_LOCK;
+    case SUBGHZ_CUSTOM_BTN_OK:
+        return LAND_ROVER_V0_BTN_UNLOCK;
+    default:
+        return original_btn;
+    }
+}
+
 static void land_rover_v0_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderLandRoverV0* instance = input->decoder;
 
+    /* Preview the pressed D-pad button on screen: read the active custom button
+     * and remap the displayed button so the info line tracks Lock/Unlock. */
+    subghz_custom_btn_set_max(2);
+    uint8_t display_btn = land_rover_v0_ui_button(subghz_custom_btn_get(), instance->button);
 
     furi_string_cat_printf(
         output,
@@ -58,8 +77,8 @@ static void land_rover_v0_decode(const SubGhzDecodeInput* input, FuriString* out
         instance->generic.data_count_bit,
         (unsigned long long)instance->key,
         (unsigned long)instance->serial,
-        instance->button,
-        land_rover_v0_button_name(instance->button),
+        display_btn,
+        land_rover_v0_button_name(display_btn),
         (unsigned long)instance->command_signature,
         (unsigned long)instance->count,
         instance->check,

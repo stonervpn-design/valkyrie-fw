@@ -11,6 +11,7 @@
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/math.h>
+#include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/toolbox/manchester_decoder.h>
 #include <flipper_format/flipper_format.h>
 #include <lib/subghz/protocols/pp_auto_common.h>
@@ -28,6 +29,7 @@ struct SubGhzProtocolDecoderSantaFe {
 };
 
 static const char* sf_button_name(uint8_t b);
+static uint8_t sf_ui_button(uint8_t custom, uint8_t original_btn);
 
 static const char* sf_button_name(uint8_t b) {
     switch(b) {
@@ -44,9 +46,37 @@ static const char* sf_button_name(uint8_t b) {
     }
 }
 
+/* Map a pressed D-pad direction to the Santa Fe button code for the on-screen
+ * preview. Must match the enc_santa_fe encoder switch and the custom_btn_labels
+ * row { "SantaFe 13-16", up=Lock, down=Unlock, left=Trunk, right=Panic }. */
+static uint8_t sf_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return 0x01; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x02; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return 0x04; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0x08; /* Panic */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static void santa_fe_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderSantaFe* instance = input->decoder;
+
+    /* Preview the pressed D-pad button on screen: read the active custom button
+     * and remap the displayed button so the info line tracks the selection. */
+    subghz_custom_btn_set_max(4);
+    uint8_t display_btn = (uint8_t)instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = sf_ui_button(custom_btn_id, display_btn);
+    }
 
     furi_string_cat_printf(
         output,
@@ -59,7 +89,7 @@ static void santa_fe_decode(const SubGhzDecodeInput* input, FuriString* output) 
         (unsigned long)instance->rolling,
         (unsigned long)(instance->generic.serial & 0xFFFFFF),
         (unsigned int)(instance->generic.cnt & 0xFF),
-        sf_button_name(instance->generic.btn));
+        sf_button_name(display_btn));
 }
 
 static const SubGhzDecodeEntry santa_fe_items[] = {{.name = "SantaFe 13-16", .get_string = santa_fe_decode}};

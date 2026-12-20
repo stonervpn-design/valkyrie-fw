@@ -13,6 +13,7 @@
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <string.h>
 #include <lib/subghz/protocols/common.h>
+#include <furi_hal_subghz.h>
 
 #define FORD_V1_DATA_BYTES   17
 #define ford_v1_crc16(data, len) subghz_protocol_blocks_crc16((data), (len), 0x1021, 0x0000)
@@ -72,7 +73,6 @@ static void
     ford_v1_plain_apply_fields(uint8_t* plain9, uint32_t serial, uint8_t btn, uint32_t cnt);
 static void ford_v1_encoder_rebuild_raw_from_plain(uint8_t* raw17, const uint8_t* plain9);
 static void ford_v1_encoder_keys_from_raw(SubGhzProtocolEncoderFordV1* instance);
-static uint32_t ford_v1_encoder_preset_hop_read_stub(void);
 static void ford_v1_encoder_apply_counter_cap(uint32_t* cnt_p, uint32_t cap);
 static void ford_v1_encoder_patch_key1_low_bits(SubGhzProtocolEncoderFordV1* instance);
 static void ford_v1_encoder_build_burst(SubGhzProtocolEncoderFordV1* instance, uint8_t burst_idx);
@@ -295,40 +295,23 @@ static void ford_v1_encoder_keys_from_raw(SubGhzProtocolEncoderFordV1* instance)
     instance->crc_calc = (uint16_t)(((uint16_t)raw[15] << 8) | raw[16]);
 }
 
-static uint32_t ford_v1_encoder_preset_hop_read_stub(void) {
-    return 0;
-}
-
 static void ford_v1_encoder_apply_counter_cap(uint32_t* cnt_p, uint32_t cap) {
-    uint32_t ee = ford_v1_encoder_preset_hop_read_stub();
-    if(ee == 0x80000001u) {
-        uint32_t u3 = *cnt_p;
-        uint32_t r2 = u3 + 1u;
-        if(r2 > cap) {
-            *cnt_p = 0;
-            return;
-        }
-        if(u3 == 0u) {
-            *cnt_p = r2;
-            return;
-        }
-        uint32_t capm1 = cap - 1u;
-        if(u3 == capm1) {
-            *cnt_p = capm1;
-            return;
-        }
-        *cnt_p = r2;
+    // Real Ford V1 fobs roll their counter on every press. Ford V1 is a reversible scramble
+    // + CRC16 with NO secret key (that is why the decoder recovers serial/btn/cnt in the clear),
+    // so the Flipper can legitimately emit fresh, valid rolling frames: advance the counter here
+    // and let the caller persist the new value (written back to the file as "Cnt"). Each press
+    // therefore transmits a counter past the one before it, exactly like the original fob.
+    uint32_t override_cnt = 0U;
+    if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+        // User pinned an absolute counter via the Set Counter screen — honour it verbatim.
+        *cnt_p = override_cnt & cap;
         return;
     }
-    if(subghz_block_generic_global_counter_override_get(cnt_p)) {
-        return;
-    }
-    uint32_t sum = ee + *cnt_p;
-    if(sum <= cap) {
-        *cnt_p = sum;
-        return;
-    }
-    *cnt_p = 0;
+    // Advance by the global "Counter increment" (rolling_counter_mult); an authenticated RKE
+    // fob must present a fresh counter every press, so step by at least 1 even when it is 0.
+    uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+    if(step == 0U) step = 1U;
+    *cnt_p = (*cnt_p + step) & cap; // 20-bit wrap (cap = 0xFFFFF)
 }
 
 static void ford_v1_encoder_patch_key1_low_bits(SubGhzProtocolEncoderFordV1* instance) {

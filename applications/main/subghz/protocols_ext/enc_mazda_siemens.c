@@ -15,7 +15,9 @@
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/math.h>
+#include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/subghz/protocols/common.h>
+#include <furi_hal_subghz.h>
 
 #define TAG "SubGhzProtocolMazdaSiemens"
 #define MAZDA_TX_REPEATS 4
@@ -96,11 +98,39 @@ static bool
         data[i] = (instance->generic.data >> (56 - 8 * i)) & 0xFF;
     }
 
-    uint8_t cnt_lo = data[6];
-    cnt_lo++;
-    data[6] = cnt_lo;
-    if(cnt_lo == 0) {
-        data[5]++;
+    /* D-pad custom-button select: pick which button this frame transmits before
+       the counter rolls + the additive checksum is recomputed. Button is data[4];
+       codes (Lock/Unlock/Trunk) from decode_mazda_siemens.c mazda_get_btn_name. */
+    {
+        const uint8_t original_btn = data[4];
+        if(subghz_custom_btn_get_original() == 0) {
+            subghz_custom_btn_set_original(original_btn);
+        }
+        subghz_custom_btn_set_max(3);
+        switch(subghz_custom_btn_get()) {
+        case SUBGHZ_CUSTOM_BTN_UP:   data[4] = 0x10; break;
+        case SUBGHZ_CUSTOM_BTN_DOWN: data[4] = 0x20; break;
+        case SUBGHZ_CUSTOM_BTN_LEFT: data[4] = 0x40; break;
+        case SUBGHZ_CUSTOM_BTN_OK:
+        default:                     data[4] = original_btn; break;
+        }
+    }
+
+    /* Roll the 16-bit counter (data[5]:data[6]) so each press sends a fresh code, like the real
+       fob. Respect the user's rolling-step / override setting instead of a hardcoded +1; the
+       additive checksum below is recomputed, so the frame stays valid (keyless, no secret). */
+    {
+        uint16_t cnt16 = ((uint16_t)data[5] << 8) | data[6];
+        uint32_t override_cnt = 0U;
+        if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+            cnt16 = (uint16_t)(override_cnt & 0xFFFFU);
+        } else {
+            uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+            if(step == 0U) step = 1U;
+            cnt16 = (uint16_t)(cnt16 + step);
+        }
+        data[5] = (uint8_t)(cnt16 >> 8);
+        data[6] = (uint8_t)(cnt16 & 0xFF);
     }
 
     uint8_t checksum = 0;
@@ -227,6 +257,15 @@ SubGhzProtocolStatus
         if(!subghz_protocol_encoder_mazda_siemens_get_upload(instance)) {
             res = SubGhzProtocolStatusErrorEncoderGetUpload;
             break;
+        }
+        /* Persist the advanced counter (get_upload repacked it into generic.data) so each press
+           continues rolling forward across sends instead of always re-sending stored+1. */
+        {
+            uint8_t key_be[8];
+            for(int i = 0; i < 8; i++) {
+                key_be[i] = (uint8_t)(instance->generic.data >> (56 - 8 * i));
+            }
+            flipper_format_insert_or_update_hex(flipper_format, "Key", key_be, 8);
         }
         instance->encoder.is_running = true;
     } while(false);

@@ -29,6 +29,27 @@ typedef struct SubGhzProtocolDecoderFordV2 {
 } SubGhzProtocolDecoderFordV2;
 
 static const char* ford_v2_button_name(uint8_t btn);
+static uint8_t ford_v2_ui_button(uint8_t custom, uint8_t original_btn);
+
+/* Map a pressed D-pad direction to the Ford V2 button code for the on-screen
+ * preview. Must match the enc_ford_v2 encoder switch and the custom_btn_labels
+ * row { "Ford V2", up=Unlock, down=Trunk, left=Panic, right=Start } so the
+ * displayed name tracks what will actually transmit. */
+static uint8_t ford_v2_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return 0x11U; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x13U; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return 0x14U; /* Panic */
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0x15U; /* Start */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
 
 static const char* ford_v2_button_name(uint8_t btn) {
     switch(btn) {
@@ -53,6 +74,15 @@ static void ford_v2_decode(const SubGhzDecodeInput* input, FuriString* output) {
 
     const uint8_t* k = instance->raw_bytes;
 
+    /* Preview the pressed D-pad button on screen: remap the displayed button so
+     * the info line changes as the user presses Unlock/Trunk/Panic/Start. */
+    subghz_custom_btn_set_max(5);
+    uint8_t display_btn = (uint8_t)instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = ford_v2_ui_button(custom_btn_id, (uint8_t)instance->generic.btn);
+    }
+
     furi_string_cat_printf(
         output,
         "%s %dbit\r\n"
@@ -75,8 +105,8 @@ static void ford_v2_decode(const SubGhzDecodeInput* input, FuriString* output) {
         k[11],
         k[12],
         (unsigned long)instance->generic.serial,
-        instance->generic.btn,
-        ford_v2_button_name(instance->generic.btn),
+        display_btn,
+        ford_v2_button_name(display_btn),
         (unsigned)instance->counter16,
         instance->structure_ok ? "OK" : "BAD",
         (unsigned long)instance->tail31,

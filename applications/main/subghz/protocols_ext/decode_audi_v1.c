@@ -30,7 +30,24 @@ struct SubGhzProtocolDecoderAudiV1 {
 
 static uint8_t audi_v1_extract_counter(uint64_t hop, uint8_t btn_byte);
 static const char* audi_v1_get_button_name(uint8_t btn_id);
+static uint8_t audi_v1_ui_button(uint8_t custom, uint8_t original_btn);
 static void audi_v1_extract_fields(SubGhzBlockGeneric* generic, uint64_t hop, uint8_t btn_byte);
+
+/* Map a pressed D-pad direction to the Audi V1 button id for the on-screen
+ * preview. Must match the enc_audi_v1 encoder switch and the custom_btn_labels
+ * row { "Audi V1", up=Unlock, down=Lock } so the displayed name tracks what
+ * will actually transmit. The encoder has no left/right direction (set_max 2). */
+static uint8_t audi_v1_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return AUDI_V1_BTN_UNLOCK; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return AUDI_V1_BTN_LOCK; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
 
 static uint8_t audi_v1_extract_counter(uint64_t hop, uint8_t btn_byte) {
     uint8_t hop_bits = (hop >> 42) & 0x3F;
@@ -63,7 +80,16 @@ static void audi_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
     audi_v1_extract_fields(&instance->generic, instance->hop, instance->btn_byte);
 
     uint8_t btn_id = (instance->btn_byte >> 4) & 0x0F;
-    const char* btn_name = audi_v1_get_button_name(btn_id);
+
+    /* Preview the pressed D-pad button on screen: remap the displayed button so
+     * the info line changes as the user presses Unlock/Lock. */
+    subghz_custom_btn_set_max(2);
+    uint8_t display_btn = btn_id;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = audi_v1_ui_button(custom_btn_id, btn_id);
+    }
+    const char* btn_name = audi_v1_get_button_name(display_btn);
 
     uint32_t key_hi = (uint32_t)(instance->generic.data >> 32);
     uint32_t key_lo = (uint32_t)(instance->generic.data & 0xFFFFFFFF);

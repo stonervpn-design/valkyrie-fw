@@ -168,6 +168,15 @@ App(
 )
 
 App(
+    appid="decode_bmw_v4",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_bmw_v4_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_bmw_v4.c"],
+)
+
+App(
     appid="decode_chevrolet_v0",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],
@@ -2487,6 +2496,15 @@ App(
 )
 
 App(
+    appid="decode_mitsubishi_v3",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="decode_mitsubishi_v3_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/decode_mitsubishi_v3.c"],
+)
+
+App(
     appid="decode_toyota_pwm",
     apptype=FlipperAppType.PLUGIN,
     targets=["f7"],
@@ -2587,6 +2605,15 @@ App(
     entry_point="enc_bmw_v3_ep",
     requires=["subghz"],
     sources=["protocols_ext/enc_bmw_v3.c"],
+)
+
+App(
+    appid="enc_bmw_v4",
+    apptype=FlipperAppType.PLUGIN,
+    targets=["f7"],
+    entry_point="enc_bmw_v4_ep",
+    requires=["subghz"],
+    sources=["protocols_ext/enc_bmw_v4.c"],
 )
 
 App(

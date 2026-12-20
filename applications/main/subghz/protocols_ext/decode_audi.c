@@ -39,6 +39,26 @@ struct SubGhzProtocolDecoderAudi {
 
 static uint8_t audi_checksum(const uint8_t raw[AUDI_WIRE_BYTES]);
 static const char* audi_button_name(uint8_t btn);
+static uint8_t audi_ui_button(uint8_t custom, uint8_t original_btn);
+
+/* Map a pressed D-pad direction to the Audi button code for the on-screen
+ * preview. Must match the enc_audi encoder switch and the custom_btn_labels
+ * row { "Audi", up=Lock, down=Unlock, left=Trunk } so the displayed name
+ * tracks what will actually transmit. The encoder has no right direction
+ * (set_max 3), so RIGHT is not mapped. */
+static uint8_t audi_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return AUDI_BTN_0; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return AUDI_BTN_1; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return AUDI_BTN_2; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
 
 static uint8_t audi_checksum(const uint8_t raw[AUDI_WIRE_BYTES]) {
     uint32_t sum = 0U;
@@ -67,6 +87,15 @@ static void audi_decode(const SubGhzDecodeInput* input, FuriString* output) {
     const uint8_t cs = instance->raw_data[7];
     const uint8_t cs_calc = audi_checksum(instance->raw_data);
 
+    /* Preview the pressed D-pad button on screen: remap the displayed button so
+     * the info line changes as the user presses Lock/Unlock/Trunk. */
+    subghz_custom_btn_set_max(3);
+    uint8_t display_btn = (uint8_t)instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = audi_ui_button(custom_btn_id, (uint8_t)instance->generic.btn);
+    }
+
     furi_string_cat_printf(
         output,
         "%s %ubit\r\n"
@@ -76,7 +105,7 @@ static void audi_decode(const SubGhzDecodeInput* input, FuriString* output) {
         instance->generic.protocol_name,
         AUDI_WIRE_BITS,
         (unsigned long)instance->generic.serial,
-        audi_button_name((uint8_t)instance->generic.btn),
+        audi_button_name(display_btn),
         (unsigned long)instance->generic.cnt,
         cs,
         (cs == cs_calc) ? "OK" : "opaque",

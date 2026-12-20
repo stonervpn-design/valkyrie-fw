@@ -34,6 +34,26 @@ static const char* ford_v1_get_button_name(uint8_t btn);
 static void
     ford_v1_raw14_from_internal_keys(uint64_t key1, uint64_t data2, uint8_t raw14_out[14]);
 
+/* Map a pressed D-pad direction to the Ford V1 button code for the on-screen
+ * preview. Must match the enc_ford_v1 encoder switch and the custom_btn_labels
+ * row { "Ford V1", up=Unlock, down=Panic, left=Lock, right=Trunk } so the
+ * displayed name tracks what will actually transmit. */
+static uint8_t ford_v1_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return 0x02U; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x08U; /* Panic */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return 0x01U; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0x04U; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static const char* ford_v1_get_button_name(uint8_t btn) {
     switch(btn) {
     case 0:
@@ -72,7 +92,17 @@ static void ford_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
     uint16_t crc16 = crc & 0xFFFF;
 
     if(instance->encryption_supported) {
-        const char* btn_name = ford_v1_get_button_name(instance->generic.btn);
+        /* Preview the pressed D-pad button on screen, exactly like decode_kia_v1:
+         * read the active custom button and remap the displayed button so the
+         * info line changes as the user presses Lock/Unlock/Trunk/Panic. */
+        subghz_custom_btn_set_max(4);
+        uint8_t display_btn = (uint8_t)instance->generic.btn;
+        uint8_t custom_btn_id = subghz_custom_btn_get();
+        if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+            display_btn =
+                ford_v1_ui_button(custom_btn_id, (uint8_t)(instance->generic.btn & 0x0FU));
+        }
+        const char* btn_name = ford_v1_get_button_name(display_btn);
 
         uint16_t calc_crc = crc16;
 
@@ -90,7 +120,7 @@ static void ford_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
             "%s %dbit\r\n"
             "%014llX%06llX\r\n"
             "%010llX%04lX\r\n"
-            "Sn:%08lX Bt:%01X [%s]\r\n"
+            "Sn:%08lX Btn:%01X [%s]\r\n"
             "Cnt:%05lX CRC:%04lX [%s]\r\n",
             instance->generic.protocol_name,
             instance->generic.data_count_bit,
@@ -99,7 +129,7 @@ static void ford_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
             (unsigned long long)(key2 & 0xFFFFFFFFFFULL),
             (unsigned long)crc16,
             (unsigned long)instance->generic.serial,
-            instance->generic.btn,
+            display_btn,
             btn_name,
             (unsigned long)instance->generic.cnt,
             (unsigned long)crc16,

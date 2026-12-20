@@ -85,12 +85,24 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_fiat_marelli,
     &subghz_protocol_hundai,
     &subghz_protocol_land_rover_v0,
+    &subghz_protocol_land_rover_rke,
+    &subghz_protocol_vw_1,
+    &subghz_protocol_subaru_v1,
+    &subghz_protocol_belkorn,
+    &subghz_protocol_opel_rolling,
+    // 2026-12-15 KAT 2nd-wave (decoder+encoder): vehicle
+    &subghz_protocol_isuzu_static,
+    &subghz_protocol_renault_one_button,
+    &subghz_protocol_jlr_v2,
+    &subghz_protocol_microchip_hcs361,
+    &subghz_protocol_microchip_hcs362,
     &subghz_protocol_mazda_infinity,
     &subghz_protocol_mercedes,
     &subghz_protocol_mic6sc2, // Microchip 6SC2 car remote
     &subghz_protocol_psa2,
     &subghz_protocol_opel_v1,
     &subghz_protocol_bmw_cas3,
+    &subghz_protocol_bmw_v4,
 #endif /* VALKYRIE_INCLUDE_AUTO */
 
 #ifdef VALKYRIE_INCLUDE_GATES
@@ -159,6 +171,13 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_prastel,
     &subghz_protocol_hormann_bisecur,
     &subghz_protocol_superrollo, // 2026-11-27 ported from Mayhem (HCS361 roller shutter)
+    // 2026-12-15 KAT 2nd-wave (decoder+encoder): gate / garage / shutter
+    &subghz_protocol_cardin_s466,
+    &subghz_protocol_ht680,
+    &subghz_protocol_proteco,
+    &subghz_protocol_ppa,
+    &subghz_protocol_markisol,
+    &subghz_protocol_rojaflex,
 #endif /* VALKYRIE_INCLUDE_GATES */
 
 };
