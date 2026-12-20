@@ -73,7 +73,12 @@ if not os.environ.get("DIST_SUFFIX"):
 # in-app update checker and dist/output file naming.
 
 # Coprocessor firmware
-COPRO_OB_DATA = "scripts/ob.data"
+# Valkyrie: FULL BLE stack uses the custom-radio OB reference. ob_custradio.data
+# comments out the FUS-managed secure-boundary bytes (SFSA/SNBRSA/SBRSA/SBRV/
+# C2OPT/NBRSD/BRSD) so updater OB validation does not abort with "value mismatch"
+# — FUS legitimately sets those differently for the full stack vs the stock light
+# one. Do NOT point this back at scripts/ob.data (that is the strict light-only ref).
+COPRO_OB_DATA = "scripts/ob_custradio.data"
 
 # Must match lib/stm32wb_copro version
 COPRO_CUBE_VERSION = "1.20.0"
@@ -81,9 +86,10 @@ COPRO_CUBE_VERSION = "1.20.0"
 COPRO_CUBE_DIR = "lib/stm32wb_copro"
 
 # Default radio stack
-COPRO_STACK_BIN = "stm32wb5x_BLE_Stack_light_fw.bin"
-# Firmware also supports "ble_full", but it might not fit into debug builds
-COPRO_STACK_TYPE = "ble_light"
+# Valkyrie: ALWAYS build the FULL BLE stack (never light). Single-domain
+# firmware variants free enough flash for it. Do not revert to light.
+COPRO_STACK_BIN = "stm32wb5x_BLE_Stack_full_fw.bin"
+COPRO_STACK_TYPE = "ble_full"
 
 # Leave 0 to let scripts automatically calculate it
 COPRO_STACK_ADDR = "0x0"
