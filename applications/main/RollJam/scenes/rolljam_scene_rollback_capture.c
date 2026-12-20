@@ -1,5 +1,6 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 #include <stdio.h>
 
 // RollBack capture: record N consecutive rolling codes from the owner's fob
@@ -62,7 +63,7 @@ void rolljam_scene_rollback_capture_on_enter(void* context) {
 
     FuriTimer* timer =
         furi_timer_alloc(rollback_capture_timer_callback, FuriTimerTypePeriodic, app);
-    furi_timer_start(timer, 30); // fast enough to sample a fob's RSSI burst
+    furi_timer_start(timer, 10); // fast enough to catch a brief fob RSSI burst
     scene_manager_set_scene_state(app->scene_manager, RollJamSceneRollBackCapture, (uint32_t)timer);
 
     FURI_LOG_I(TAG, "RollBack: capturing %d consecutive codes", (int)app->pwn_target);
@@ -85,12 +86,20 @@ bool rolljam_scene_rollback_capture_on_event(void* context, SceneManagerEvent ev
                 return true;
             }
 
+            // Decode-verify BEFORE cleanup quantises the timing.
+            rolljam_decode_describe(
+                &app->pwn_seq[slot], app->decode_info[slot], sizeof(app->decode_info[slot]),
+                &app->decode_cnt[slot], &app->decode_has_cnt[slot]);
+            if(app->decode_info[slot][0] == '\0')
+                snprintf(app->decode_info[slot], sizeof(app->decode_info[slot]), "raw/undecoded");
+
             rolljam_signal_cleanup(&app->pwn_seq[slot]);
             app->pwn_seq[slot].valid = true;
             app->pwn_captured++;
             notification_message(app->notification, &sequence_success);
-            FURI_LOG_I(TAG, "RollBack: code %d/%d captured (size=%d)",
-                       (int)app->pwn_captured, (int)app->pwn_target, (int)app->pwn_seq[slot].size);
+            FURI_LOG_I(TAG, "RollBack: code %d/%d captured (size=%d) [%s]",
+                       (int)app->pwn_captured, (int)app->pwn_target,
+                       (int)app->pwn_seq[slot].size, app->decode_info[slot]);
 
             if(app->pwn_captured >= app->pwn_target) {
                 // Hold the last captured frame as the re-usable unlock.

@@ -7,6 +7,7 @@
 
 static bool otg_was_enabled   = false;
 static bool use_flux_capacitor = false;
+static bool amp_pin_inited    = false;
 
 void rolljam_ext_set_flux_capacitor(bool enabled) {
     use_flux_capacitor = enabled;
@@ -320,6 +321,7 @@ void rolljam_ext_gpio_init(void) {
     if(use_flux_capacitor) {
         furi_hal_gpio_init_simple(pin_amp, GpioModeOutputPushPull);
         furi_hal_gpio_write(pin_amp, false);
+        amp_pin_inited = true;
     }
 }
 
@@ -327,9 +329,23 @@ void rolljam_ext_gpio_deinit(void) {
     if(use_flux_capacitor) {
         furi_hal_gpio_write(pin_amp, false);
         furi_hal_gpio_init_simple(pin_amp, GpioModeAnalog);
+        amp_pin_inited = false;
     }
 
     FURI_LOG_I(TAG, "EXT GPIO deinit");
+}
+
+// Gate the module PA (TX_EN/PC3) around a replay TX burst. The jam thread drives
+// PC3 itself; this is the path for replay on an external amp-capable module, where
+// TX goes through the subghz_devices API (which knows nothing about PC3). Assert
+// high only for the actual transmit so the PA is off during RX/capture.
+void rolljam_ext_amp_tx(bool on) {
+    if(!use_flux_capacitor) return;
+    if(!amp_pin_inited) {
+        furi_hal_gpio_init_simple(pin_amp, GpioModeOutputPushPull);
+        amp_pin_inited = true;
+    }
+    furi_hal_gpio_write(pin_amp, on);
 }
 
 static void jam_start_tx(const uint8_t* pattern, uint8_t len) {

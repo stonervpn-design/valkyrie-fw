@@ -65,6 +65,7 @@ const char* hw_names[] = {
     "Pingequa",
     "AIO v1.4",
     "Flux Cap",
+    "Horizon",
 };
 
 const char* attack_mode_names[] = {

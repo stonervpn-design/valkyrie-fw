@@ -78,7 +78,11 @@ typedef enum {
                            // the SPI bus; firmware drives the CC1101 CS. Bare chip.
     HwIndex_AIO,           // 3-in-1 AIO v1.4 (ESP32 + CC1101 + nRF24) — CC1101 on the
                            // standard Flipper ext pinout. Bare chip.
-    HwIndex_FluxCapacitor, // external CC1101 + PA/LNA, amplifier enable on PC3
+    HwIndex_FluxCapacitor, // Rabbit-Labs Flux Capacitor: E07-433M20S (CC1101 + PA/LNA),
+                           // module TX_EN brought out to PC3 (asserted high for TX)
+    HwIndex_Horizon,       // Pingequa Horizon 433 Pro: same E07-433M20S PA/LNA. Uses the
+                           // same PC3 = TX_EN amp model as the Flux Cap (both are E07).
+                           // If this unit auto-switches its PA, driving PC3 is harmless.
     HwIndex_COUNT,
 } HwIndex;
 
@@ -213,6 +217,13 @@ typedef struct {
     RawSignal* pwn_seq;
     uint8_t pwn_target; // how many consecutive codes to capture
     uint8_t pwn_captured; // how many captured so far
+
+    // Decode-verify: each captured code run through the subghz protocol
+    // decoders so the operator can confirm protocol + counter continuity
+    // before replaying. Slot-indexed; RollJam uses 0 = first, 1 = second.
+    char     decode_info[ROLLJAM_PWN_MAX][40];
+    uint32_t decode_cnt[ROLLJAM_PWN_MAX];
+    bool     decode_has_cnt[ROLLJAM_PWN_MAX];
 
     // Selected RX/TX radio for capture + replay (resolved on attack start).
     const SubGhzDevice* radio_device;

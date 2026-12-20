@@ -1,5 +1,6 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 #include <stdio.h>
 
 // RollingPWN / RollBack capture: record N consecutive rolling codes from the
@@ -60,7 +61,7 @@ void rolljam_scene_rollingpwn_capture_on_enter(void* context) {
 
     FuriTimer* timer =
         furi_timer_alloc(rollingpwn_capture_timer_callback, FuriTimerTypePeriodic, app);
-    furi_timer_start(timer, 30); // fast enough to sample a fob's RSSI burst
+    furi_timer_start(timer, 10); // fast enough to catch a brief fob RSSI burst
     scene_manager_set_scene_state(app->scene_manager, RollJamSceneRollingPwnCapture, (uint32_t)timer);
 
     FURI_LOG_I(TAG, "RollingPWN: capturing %d consecutive codes", (int)app->pwn_target);
@@ -83,12 +84,20 @@ bool rolljam_scene_rollingpwn_capture_on_event(void* context, SceneManagerEvent 
                 return true;
             }
 
+            // Decode-verify BEFORE cleanup quantises the timing.
+            rolljam_decode_describe(
+                &app->pwn_seq[slot], app->decode_info[slot], sizeof(app->decode_info[slot]),
+                &app->decode_cnt[slot], &app->decode_has_cnt[slot]);
+            if(app->decode_info[slot][0] == '\0')
+                snprintf(app->decode_info[slot], sizeof(app->decode_info[slot]), "raw/undecoded");
+
             rolljam_signal_cleanup(&app->pwn_seq[slot]);
             app->pwn_seq[slot].valid = true;
             app->pwn_captured++;
             notification_message(app->notification, &sequence_success);
-            FURI_LOG_I(TAG, "RollingPWN: code %d/%d captured (size=%d)",
-                       (int)app->pwn_captured, (int)app->pwn_target, (int)app->pwn_seq[slot].size);
+            FURI_LOG_I(TAG, "RollingPWN: code %d/%d captured (size=%d) [%s]",
+                       (int)app->pwn_captured, (int)app->pwn_target,
+                       (int)app->pwn_seq[slot].size, app->decode_info[slot]);
 
             if(app->pwn_captured >= app->pwn_target) {
                 scene_manager_next_scene(app->scene_manager, RollJamSceneRollingPwnReplay);

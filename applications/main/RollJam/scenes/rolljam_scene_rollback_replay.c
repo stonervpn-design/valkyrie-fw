@@ -1,5 +1,6 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 #include <dialogs/dialogs.h>
 #include <stdio.h>
 
@@ -43,6 +44,12 @@ static void rb_replay_build_list(RollJamApp* app) {
     char val[24];
     variable_item_list_reset(app->var_item_list);
 
+    // Decode-verify: decode any slot not already decoded (e.g. a loaded
+    // sequence) so the "Decoded" row reflects what is actually loaded.
+    for(uint8_t i = 0; i < app->pwn_captured && i < ROLLJAM_PWN_MAX; i++) {
+        if(app->decode_info[i][0] == '\0') rolljam_decode_slot(app, i);
+    }
+
     VariableItem* it;
     it = variable_item_list_add(app->var_item_list, "Replay seq", 1, NULL, app);
     snprintf(val, sizeof(val), "%dx %s",
@@ -59,6 +66,12 @@ static void rb_replay_build_list(RollJamApp* app) {
     variable_item_set_current_value_text(it, val);
 
     variable_item_list_add(app->var_item_list, "Load seq", 0, NULL, app);
+
+    // Continuity verdict over the loaded/captured sequence.
+    char summary[32];
+    rolljam_decode_sequence_summary(app, summary, sizeof(summary));
+    it = variable_item_list_add(app->var_item_list, "Decoded", 1, NULL, app);
+    variable_item_set_current_value_text(it, summary);
 
     variable_item_list_set_enter_callback(app->var_item_list, rb_replay_enter_cb, app);
     view_dispatcher_switch_to_view(app->view_dispatcher, RollJamViewVarItemList);

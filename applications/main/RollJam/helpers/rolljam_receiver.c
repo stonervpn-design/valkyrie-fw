@@ -1,5 +1,6 @@
 #include "rolljam_receiver.h"
 #include "rolljam_radio_loader.h"
+#include "rolljam_cc1101_ext.h"
 #include <furi_hal_subghz.h>
 #include <furi_hal_rtc.h>
 #include <lib/subghz/devices/devices.h>
@@ -406,10 +407,17 @@ void rolljam_capture_sample_rssi(RollJamApp* app) {
         return;
     }
 
-    // A frame is "strong" only if, DURING recording, RSSI beats the fixed
-    // jammer-peak threshold. Noise / jammer leakage (<= its own measured peak)
-    // can't reach it; a fob pressed close, on-frequency, does.
-    if(g_cap.state == CapRecording && r > g_rssi_threshold) g_frame_strong = true;
+    // A frame is "strong" if RSSI beats the fixed jammer-peak threshold while a
+    // frame is being recorded OR has just completed. Noise / jammer leakage
+    // (<= its own measured peak) can't reach it; a fob pressed close, on-freq,
+    // does. CapDone is included because a fob frame can be shorter than this
+    // ~10ms sampler's interval: the sampler could tick only AFTER the frame
+    // closed, and the fob keeps transmitting into that window, so restricting
+    // to CapRecording alone false-rejected genuinely strong brief captures.
+    // g_frame_strong is reset at each new frame start (RX ISR), so a strong
+    // reading can never authorise a LATER frame.
+    if((g_cap.state == CapRecording || g_cap.state == CapDone) && r > g_rssi_threshold)
+        g_frame_strong = true;
 }
 
 float rolljam_capture_get_rssi(void) {
@@ -515,6 +523,12 @@ void rolljam_radio_open(RollJamApp* app) {
                                 RollJamRadioInternal;
     app->radio_device = rolljam_radio_loader_set(NULL, type);
     app->radio_is_external = rolljam_radio_loader_is_external(app->radio_device);
+    // Mark whether the attached external module has an MCU-controlled PA (TX_EN on
+    // PC3). Flux Capacitor and Horizon 433 Pro both expose the E07-433M20S TX_EN
+    // line. This gates the replay-TX amp in rolljam_tx_one for ALL modes (RollJam,
+    // RollingPWN, RollBack) — not just the RollJam attack scene, which sets it too.
+    rolljam_ext_set_flux_capacitor(
+        app->hw_index == HwIndex_FluxCapacitor || app->hw_index == HwIndex_Horizon);
     subghz_devices_reset(app->radio_device);
     subghz_devices_idle(app->radio_device);
     FURI_LOG_I(TAG, "Radio open: %s", app->radio_is_external ? "EXTERNAL" : "INTERNAL");
@@ -752,8 +766,14 @@ static bool rolljam_tx_one(RollJamApp* app, RawSignal* signal) {
     g_tx.size  = signal->size;
     g_tx.index = 0;
 
+    // Assert the module PA (TX_EN/PC3) only for the external-radio transmit, so an
+    // amp-capable module (Flux Cap / Horizon) replays at full power. No-op on the
+    // internal radio or a non-amp module.
+    if(app->radio_is_external) rolljam_ext_amp_tx(true);
+
     if(!subghz_devices_start_async_tx(app->radio_device, tx_feed, NULL)) {
         FURI_LOG_E(TAG, "TX: start failed");
+        if(app->radio_is_external) rolljam_ext_amp_tx(false);
         subghz_devices_idle(app->radio_device);
         return false;
     }
@@ -766,6 +786,7 @@ static bool rolljam_tx_one(RollJamApp* app, RawSignal* signal) {
         }
     }
     subghz_devices_stop_async_tx(app->radio_device);
+    if(app->radio_is_external) rolljam_ext_amp_tx(false);
     return true;
 }
 
