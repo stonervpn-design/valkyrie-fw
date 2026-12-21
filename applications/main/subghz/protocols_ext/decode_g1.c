@@ -10,8 +10,60 @@
 #include <lib/subghz/blocks/generic.h>
 #include <furi.h>
 
+// CRC-8 poly 0x7F over the top 6 bytes — the 61-bit Kia/Mitsubishi V0 authenticator.
+static uint8_t dg1_kia_crc8(uint64_t data) {
+    uint8_t crc = 0;
+    for(int i = 0; i < 6; i++) {
+        crc ^= (uint8_t)((data >> (48 - i * 8)) & 0xFF);
+        for(int b = 0; b < 8; b++)
+            crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x7F) : (uint8_t)(crc << 1);
+    }
+    return crc;
+}
+
+static const char* dg1_kia_btn_name(uint8_t btn) {
+    switch(btn) {
+    case 1:
+        return "Lock";
+    case 2:
+        return "Unlock";
+    case 3:
+        return "Lock"; // Mitsubishi (Pajero/Outlander): 3=Lock
+    case 4:
+        return "Unlock"; // 4=Unlock
+    case 6:
+        return "Trunk";
+    default:
+        return "?";
+    }
+}
+
 static void dg1_mitsubishi_v0(const SubGhzDecodeInput* input, FuriString* output) {
     const SubGhzBlockGeneric* generic = input->generic;
+    if(generic->data_count_bit == 61) {
+        // 61-bit variant: a Kia-V0 frame relabelled "Mitsubishi V0" by kia_v0.c on the
+        // double-send repeat. Fields are Kia-V0: serial>>12, btn>>8, cnt>>40, crc=low byte.
+        uint8_t crc = (uint8_t)(generic->data & 0xFF);
+        bool crc_ok = (crc == dg1_kia_crc8(generic->data));
+        furi_string_cat_printf(
+            output,
+            "%s %dbit\r\n"
+            "Key:%08lX%08lX\r\n"
+            "Sn:%07lX  Cnt:%04lX\r\n"
+            "Btn:%02X:[%s]\r\n"
+            "CRC:%02X %s",
+            generic->protocol_name,
+            generic->data_count_bit,
+            (unsigned long)(generic->data >> 32),
+            (unsigned long)(generic->data & 0xFFFFFFFF),
+            generic->serial,
+            generic->cnt,
+            generic->btn,
+            dg1_kia_btn_name(generic->btn),
+            crc,
+            crc_ok ? "(OK)" : "(FAIL)");
+        return;
+    }
     furi_string_cat_printf(
         output,
         "%s %dbit\r\n"

@@ -71,7 +71,14 @@ bool subghz_scene_transmitter_update_data_show(void* context) {
                 FuriString* proto_str = furi_string_alloc();
                 flipper_format_rewind(fff);
                 flipper_format_read_string(fff, "Protocol", proto_str);
-                const char* pname = furi_string_get_cstr(proto_str);
+                // The 2-button Mitsubishi double-send fob is stored as "KIA/HYU V0" (for encoder
+                // routing) but carries a "Mitsu" marker — show its 2-button Lock/Unlock labels
+                // instead of the Kia 4-button (Lock/Unlock/Trunk/Panic) set.
+                uint32_t mitsu_flag = 0;
+                flipper_format_rewind(fff);
+                flipper_format_read_uint32(fff, "Mitsu", &mitsu_flag, 1);
+                const char* pname =
+                    mitsu_flag ? "Mitsubishi V0" : furi_string_get_cstr(proto_str);
 
                 const char* ul = subghz_custom_btn_get_label_for_proto(pname, SUBGHZ_CUSTOM_BTN_UP);
                 const char* dl = subghz_custom_btn_get_label_for_proto(pname, SUBGHZ_CUSTOM_BTN_DOWN);

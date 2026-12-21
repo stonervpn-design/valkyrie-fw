@@ -19,13 +19,15 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "KIA/HYU V6",   "Lock",  "Unlock", "Trunk",  "Panic"  },
     { "Kia V7",       "Lock",  "Unlock", "Trunk",  "Panic"  },
 
-    { "VAG GROUP",    "Lock",  "Unlock", "Trunk",  "Panic"  },
+    { "VAG GROUP",    "Lock",  "Unlock", "Trunk",  NULL     }, // enc maps left+right both to Boot
     { "Porsche AG",   "Lock",  "Unlock", "Trunk",  "Panic"  },
 
     { "PSA GROUP",    "Lock",  "Unlock", "Trunk",  "Trunk"  },
     { "PSA OLD",      "Lock",  "Unlock", "Trunk",  "Trunk"  },
 
     { "FORD V0",      "Lock",  "Unlock", "Trunk",  NULL     },
+    { "Ford V1",      "Unlock", "Panic",  "Lock",   "Trunk"  },
+    { "Ford V2",      "Unlock", "Trunk",  "Panic",  "Start"  },
 
     { "MARELLI",      "Lock",  "Unlock", "Trunk",  NULL     },
     { "FIAT SPA",     "Lock",  "Unlock", "Trunk",  "Panic"  },
@@ -36,15 +38,39 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "SUBARU",       "Lock",  "Unlock", "Trunk",  "Panic"  },
     { "SUZUKI",       "Panic", "Trunk",  "Lock",   "Unlock" },
     { "Mazda V0",     "Lock",  "Unlock", "Trunk",  "Panic"  },
-    { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  "Panic"  },
+    { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  NULL     }, // enc set_max(3): no 4th button
     { "Mitsubishi V0","Lock",  "Unlock", NULL,     NULL     },
-    { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Panic"  },
+    { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Horn"   }, // decoder names btn 4 = Horn
+    { "Mitsubishi V3","Lock",  "Unlock", NULL,     NULL     }, // 2-button CRC fob; enc set_max(2)
+
+    { "Audi",         "Lock",   "Unlock", "Trunk",  NULL     },
+    { "Audi V1",      "Unlock", "Lock",   NULL,     NULL     },
+    { "Hundai",       "Lock",   "Unlock", "Trunk",  NULL     },
+    { "Mercedes",     "Lock",   "Unlock", "Trunk",  "Aux"    },
+    { "Mazda Infinity","Lock",  "Unlock", "Trunk",  NULL     },
+    { "HondaV2&V3",   "Unlock", "Lock",   "Trunk",  NULL     },
+    { "Honda Static", "Lock",   "Btn4",   "Btn8",   "Btn5"   },
+    { "Renault V0",   "Lock",   "Unlock", NULL,     NULL     },
+    { "Fiat V2",      "Unlock", "Lock",   "Trunk",  NULL     },
+    { "Land Rover V0","Lock",   NULL,     NULL,     NULL     },
+    { "VW-1",         "Unlock", "Lock",   NULL,     NULL     },
+    { "Opel Rolling", "Unlock", "Lock",   NULL,     NULL     },
+    { "Subaru V1",    "Lock",   "Unlock", "Trunk",  "Panic"  },
+    { "BelKorn",      "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    // 2026-12-15 KAT 2nd-wave multi-button ports (up/down/left/right)
+    { "Land Rover V2","Lock",   "Unlock", "Trunk",  NULL     },
+    { "HCS361",       "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    { "HCS362",       "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
+    { "PPA",          "Btn1",   "Btn2",   "Btn3",   "Btn4"   },
 
     { "Scher-Khan",   "Lock",  "Unlock", "Trunk",  "Start"  },
     { "Star Line",    "Lock",  "Unlock", "Trunk",  "Start"  },
     { "Sheriff CFM",  "Lock",  "Unlock", "Trunk",  "Panic"  },
 
     { "Hitag-2",      "Lock",  "Unlock", NULL,     NULL     },
+
+    // 2026-12-15 D-pad custom-button TX wired into rolling encoders
+    { "SantaFe 13-16","Lock",  "Unlock", "Trunk",  "Panic"  },
 
     { NULL, NULL, NULL, NULL, NULL }
 };

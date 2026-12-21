@@ -15,6 +15,27 @@ typedef struct {
 } SubGhzProtocolDecoderPorscheCayenne;
 
 static uint8_t porsche_cayenne_btn_to_custom(uint8_t btn);
+static uint8_t porsche_cayenne_ui_button(uint8_t custom, uint8_t original_btn);
+
+/* Map a pressed D-pad direction to the Porsche AG button code for the on-screen
+ * preview. Must match the enc_porsche_cayenne encoder switch and the
+ * custom_btn_labels row { "Porsche AG", up=Lock, down=Unlock, left=Trunk,
+ * right=Panic } so the displayed button tracks what will actually transmit. */
+static uint8_t porsche_cayenne_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return 0x01U; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x02U; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return 0x04U; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        return 0x08U; /* Panic */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
 
 static uint8_t porsche_cayenne_btn_to_custom(uint8_t btn) {
     switch(btn) {
@@ -36,6 +57,14 @@ static void porsche_cayenne_decode(const SubGhzDecodeInput* input, FuriString* o
     }
     subghz_custom_btn_set_max(4);
 
+    /* Preview the pressed D-pad button on screen: remap the displayed button so
+     * the info line changes as the user presses Lock/Unlock/Trunk/Panic. */
+    uint8_t display_btn = (uint8_t)instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = porsche_cayenne_ui_button(custom_btn_id, (uint8_t)instance->generic.btn);
+    }
+
     uint8_t frame_type = (uint8_t)(instance->generic.data >> 56) & 0x07;
     const char* ft_name = "??";
     if(frame_type == 0b010) ft_name = "First";
@@ -50,7 +79,7 @@ static void porsche_cayenne_decode(const SubGhzDecodeInput* input, FuriString* o
         "Raw:%08lX%08lX\r\n",
         instance->generic.protocol_name,
         (unsigned long)(instance->generic.serial & 0xFFFFFF),
-        (unsigned int)instance->generic.btn,
+        (unsigned int)display_btn,
         (unsigned long)instance->generic.cnt,
         ft_name,
         (unsigned long)(instance->generic.data >> 32),

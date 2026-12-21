@@ -26,7 +26,22 @@ struct SubGhzProtocolDecoderKIA {
     SubGhzBlockGeneric generic;
 
     uint16_t header_count;
+    uint64_t last_data; // previous CRC-valid frame, for Mitsubishi double-send detection
+    uint32_t mitsu_serial; // serial of a fob seen doing the Mitsubishi double-send
+    bool mitsu_known; // true once mitsu_serial is valid
 };
+
+/* Mitsubishi V0 (61-bit) vs Kia V0 discrimination — ported from the bundled ProtoPirate
+ * app (applications/valkyrie/ProtoPirate/protocols/kia_v0.c). The Mitsubishi fob (e.g.
+ * 2011 Pajero) sends each Kia-V0 frame TWICE: the first copy behind the normal long
+ * preamble (~320 short pairs), the second copy behind a short ~80-pair preamble. So a
+ * frame whose data is identical to the immediately-preceding one AND whose preamble is
+ * in [72,88] pairs is the Mitsubishi repeat -> label "Mitsubishi V0"; anything else is a
+ * genuine "KIA/HYU V0". Verified against the real Pajero/Outlander captures (header_count
+ * = 316-319 first copy, exactly 80 on the repeat). */
+#define KIA_MITSU_PREAMBLE_MIN 72
+#define KIA_MITSU_PREAMBLE_MAX 88
+#define KIA_MITSU_DISPLAY_NAME "Mitsubishi V0"
 
 struct SubGhzProtocolEncoderKIA {
     SubGhzProtocolEncoderBase base;
@@ -53,7 +68,7 @@ const SubGhzProtocolDecoder subghz_protocol_kia_decoder = {
     .reset = subghz_protocol_decoder_common_reset,
 
     .get_hash_data = subghz_protocol_decoder_common_get_hash_data,
-    .serialize = subghz_protocol_decoder_common_serialize,
+    .serialize = subghz_protocol_decoder_kia_serialize,
     .deserialize = subghz_protocol_decoder_kia_deserialize,
     .get_string = subghz_protocol_decoder_common_get_string,
 };
@@ -138,8 +153,15 @@ uint8_t subghz_protocol_encoder_kia_get_button(void* context) {
 
 void* subghz_protocol_decoder_kia_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    return subghz_protocol_decoder_common_alloc(
+    SubGhzProtocolDecoderKIA* instance = subghz_protocol_decoder_common_alloc(
         sizeof(SubGhzProtocolDecoderKIA), &subghz_protocol_kia_v0);
+    // common_alloc does not zero the struct — initialise the Mitsubishi double-send state
+    // once here (NOT in reset, which fires between the two copies of a single press).
+    instance->header_count = 0;
+    instance->last_data = 0;
+    instance->mitsu_serial = 0;
+    instance->mitsu_known = false;
+    return instance;
 }
 
 void subghz_protocol_decoder_kia_feed(void* context, bool level, uint32_t duration) {
@@ -205,6 +227,43 @@ void subghz_protocol_decoder_kia_feed(void* context, bool level, uint32_t durati
                     instance->generic.data_count_bit = instance->decoder.decode_count_bit;
 
                     if(kia_verify_crc(instance->generic.data)) {
+                        // Populate the semantic fields BEFORE firing the callback. The instance is
+                        // malloc'd (not zeroed), so leaving these unset surfaces uninitialised
+                        // garbage to RPC/history/dedup consumers — only the SD get_string plugin
+                        // re-derived them. Layout matches decode_kia_v0.c (the .fal display path).
+                        instance->generic.serial =
+                            (uint32_t)((instance->generic.data >> 12) & 0x0FFFFFFFUL);
+                        instance->generic.btn = (uint8_t)((instance->generic.data >> 8) & 0x0F);
+                        instance->generic.cnt =
+                            (uint32_t)((instance->generic.data >> 40) & 0xFFFFUL);
+                        // Mitsubishi double-send detection. The fob sends each frame twice:
+                        // the first copy behind a ~316-pair preamble, the second (identical)
+                        // copy behind a ~80-pair preamble. Spot the repeat by (same data) +
+                        // (preamble in the Mitsubishi window), then LEARN the serial: once a
+                        // serial has done the double-send, label every frame from that serial
+                        // "Mitsubishi V0" — including the long-preamble first copies. This
+                        // matters because the history view dedups identical frames within
+                        // 500ms, so without learning the serial the Mitsubishi repeat would be
+                        // dropped as a duplicate of the Kia-labelled first copy. Genuine Kia
+                        // fobs (different serial, no 80-pair repeat) are never learned and stay
+                        // "KIA/HYU V0". (The first copy of a serial's very first press still
+                        // shows as Kia — the repeat has not been seen yet — which is correct:
+                        // a lone frame is indistinguishable from a genuine Kia frame.)
+                        bool repeat_mitsu =
+                            (instance->generic.data == instance->last_data) &&
+                            (instance->header_count >= KIA_MITSU_PREAMBLE_MIN) &&
+                            (instance->header_count <= KIA_MITSU_PREAMBLE_MAX);
+                        if(repeat_mitsu) {
+                            instance->mitsu_serial = instance->generic.serial;
+                            instance->mitsu_known = true;
+                        }
+                        bool is_mitsu =
+                            repeat_mitsu ||
+                            (instance->mitsu_known &&
+                             (instance->generic.serial == instance->mitsu_serial));
+                        instance->last_data = instance->generic.data;
+                        instance->generic.protocol_name =
+                            is_mitsu ? KIA_MITSU_DISPLAY_NAME : SUBGHZ_PROTOCOL_KIA_V0_NAME;
                         if(instance->base.callback)
                             instance->base.callback(&instance->base, instance->base.context);
                     } else {
@@ -249,6 +308,32 @@ void subghz_protocol_decoder_kia_feed(void* context, bool level, uint32_t durati
     }
 }
 
+SubGhzProtocolStatus subghz_protocol_decoder_kia_serialize(
+    void* context,
+    FlipperFormat* flipper_format,
+    SubGhzRadioPreset* preset) {
+    furi_assert(context);
+    SubGhzProtocolDecoderKIA* instance = context;
+    // The display name may currently be "Mitsubishi V0" (a decoded Mitsubishi repeat), but
+    // the frame IS a Kia V0 frame — always SAVE it under the real protocol name so it
+    // reloads via this decoder and never collides with the separate 96-bit "Mitsubishi V0".
+    const char* display_name = instance->generic.protocol_name;
+    bool is_mitsu = (strcmp(display_name, KIA_MITSU_DISPLAY_NAME) == 0);
+    instance->generic.protocol_name = SUBGHZ_PROTOCOL_KIA_V0_NAME;
+    SubGhzProtocolStatus ret =
+        subghz_block_generic_serialize(&instance->generic, flipper_format, preset);
+    instance->generic.protocol_name = display_name;
+    // Carry a lightweight marker so the TX screen and the Kia encoder know this is the
+    // 2-button Mitsubishi double-send fob, WITHOUT changing the saved "Protocol" (which keeps
+    // encoder routing, the encoder's mismatch guard, and 96-bit-"Mitsubishi V0" separation
+    // intact). Genuine Kia frames never get the marker.
+    if(ret == SubGhzProtocolStatusOk && is_mitsu) {
+        uint32_t mitsu = 1;
+        flipper_format_write_uint32(flipper_format, "Mitsu", &mitsu, 1);
+    }
+    return ret;
+}
+
 SubGhzProtocolStatus
     subghz_protocol_decoder_kia_deserialize(void* context, FlipperFormat* flipper_format) {
     furi_assert(context);
@@ -259,6 +344,23 @@ SubGhzProtocolStatus
     if(ret == SubGhzProtocolStatusOk) {
         if(instance->generic.data_count_bit < subghz_protocol_kia_const.min_count_bit_for_found) {
             ret = SubGhzProtocolStatusErrorParserBitCount;
+        } else {
+            // subghz_block_generic_deserialize only restores data/bit — re-derive the semantic
+            // fields from the loaded (or encoder-advanced) frame so the TX screen's Sn/Cnt/Btn
+            // always match the frame actually being sent. Without this the counter display
+            // stayed frozen at the originally-decoded value while the CRC tracked the advancing
+            // frame, so the number on screen did not match what went out.
+            instance->generic.serial =
+                (uint32_t)((instance->generic.data >> 12) & 0x0FFFFFFFUL);
+            instance->generic.btn = (uint8_t)((instance->generic.data >> 8) & 0x0F);
+            instance->generic.cnt = (uint32_t)((instance->generic.data >> 40) & 0xFFFFUL);
+            // Restore the Mitsubishi display name from the marker (set it explicitly either way
+            // so a reused decoder instance never keeps a stale name from a previous frame).
+            uint32_t mitsu = 0;
+            flipper_format_rewind(flipper_format);
+            flipper_format_read_uint32(flipper_format, "Mitsu", &mitsu, 1);
+            instance->generic.protocol_name =
+                mitsu ? KIA_MITSU_DISPLAY_NAME : SUBGHZ_PROTOCOL_KIA_V0_NAME;
         }
     }
 

@@ -8,6 +8,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/santa_fe.h>
 #include <furi.h>
+#include <furi_hal_subghz.h>
 #include <string.h>
 #include <lib/subghz/types.h>
 #include <lib/subghz/protocols/base.h>
@@ -16,6 +17,7 @@
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/math.h>
+#include <lib/subghz/blocks/custom_btn_i.h>
 #include <lib/toolbox/manchester_decoder.h>
 #include <flipper_format/flipper_format.h>
 #include <lib/subghz/protocols/pp_auto_common.h>
@@ -77,6 +79,26 @@ static uint8_t sf_crc8(const uint8_t* data, size_t len) {
 }
 
 static bool sf_build_upload(SubGhzProtocolEncoderSantaFe* instance, uint8_t button) {
+    /* D-pad custom-button select: pick which button this frame transmits. The
+       rolling code was already advanced by the caller and the CRC-8 is rebuilt
+       below, so the chosen button rides a fresh valid frame. Codes
+       (Lock/Unlock/Trunk/Panic) from ProtoPirate santa_fe.c sf_button_name. */
+    {
+        const uint8_t original_btn = button;
+        if(subghz_custom_btn_get_original() == 0) {
+            subghz_custom_btn_set_original(original_btn);
+        }
+        subghz_custom_btn_set_max(4);
+        switch(subghz_custom_btn_get()) {
+        case SUBGHZ_CUSTOM_BTN_UP:    button = 0x01; break;
+        case SUBGHZ_CUSTOM_BTN_DOWN:  button = 0x02; break;
+        case SUBGHZ_CUSTOM_BTN_LEFT:  button = 0x04; break;
+        case SUBGHZ_CUSTOM_BTN_RIGHT: button = 0x08; break;
+        case SUBGHZ_CUSTOM_BTN_OK:
+        default:                      button = original_btn; break;
+        }
+    }
+
     uint8_t pkt[SF_BYTES];
     pkt[0] = (uint8_t)(instance->rolling >> 24);
     pkt[1] = (uint8_t)(instance->rolling >> 16);
@@ -154,6 +176,21 @@ SubGhzProtocolStatus
     instance->generic.serial = serial;
     instance->generic.btn = (uint8_t)btn;
     instance->generic.cnt = (uint16_t)(cnt & 0xFF);
+
+    /* Roll the 32-bit rolling code so each press sends a fresh frame, like the real fob.
+       sf_build_upload() rebuilds the whole packet and recomputes the CRC-8, so a bumped
+       rolling value yields a valid new frame (keyless protocol, no manufacturer secret). */
+    {
+        uint32_t override_cnt = 0U;
+        if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+            instance->rolling = override_cnt;
+        } else {
+            uint32_t step = (uint32_t)furi_hal_subghz_get_rolling_counter_mult();
+            if(step == 0U) step = 1U;
+            instance->rolling += step;
+        }
+        flipper_format_insert_or_update_uint32(flipper_format, "Rolling", &instance->rolling, 1);
+    }
 
     instance->encoder.repeat = ppa_encoder_read_repeat(flipper_format, 3);
     if(!sf_build_upload(instance, (uint8_t)btn)) {

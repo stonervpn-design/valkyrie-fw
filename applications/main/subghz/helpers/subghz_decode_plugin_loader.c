@@ -35,6 +35,7 @@ static const SubGhzDecodeMap subghz_decode_map[] = {
     {.name = "Audiovox PRO", .fal = "decode_audiovox"},
     {.name = "BMW V2", .fal = "decode_bmw_v2"},
     {.name = "BMW/Mini V3", .fal = "decode_bmw_v3"},
+    {.name = "BMW V4", .fal = "decode_bmw_v4"},
     {.name = "Chevrolet V0", .fal = "decode_chevrolet_v0"},
     {.name = "Chrysler", .fal = "decode_chrysler"},
     {.name = "Compustar", .fal = "decode_compustar"},

@@ -35,6 +35,7 @@ struct SubGhzProtocolDecoderMazdaInfinity {
 };
 
 static const char* mazda_inf_button_name(uint8_t btn);
+static uint8_t mazda_inf_ui_button(uint8_t custom, uint8_t original_btn);
 
 static const char* mazda_inf_button_name(uint8_t btn) {
     switch(btn) {
@@ -49,10 +50,36 @@ static const char* mazda_inf_button_name(uint8_t btn) {
     }
 }
 
+/* Map a pressed D-pad direction to the Mazda Infinity button code for the
+ * on-screen preview. Must match the enc_mazda_infinity encoder switch and the
+ * custom_btn_labels row { "Mazda Infinity", up=Lock, down=Unlock, left=Trunk,
+ * right=NULL }. */
+static uint8_t mazda_inf_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return MAZDA_INF_BTN_LOCK;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return MAZDA_INF_BTN_UNLOCK;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return MAZDA_INF_BTN_TRUNK;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static void mazda_infinity_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderMazdaInfinity* instance = input->decoder;
 
+    /* Preview the pressed D-pad button on screen: read the active custom button
+     * and remap the displayed button so the info line tracks Lock/Unlock/Trunk. */
+    subghz_custom_btn_set_max(3);
+    uint8_t display_btn = (uint8_t)instance->generic.btn;
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = mazda_inf_ui_button(custom_btn_id, display_btn);
+    }
 
     furi_string_cat_printf(
         output,
@@ -63,7 +90,7 @@ static void mazda_infinity_decode(const SubGhzDecodeInput* input, FuriString* ou
         instance->generic.protocol_name,
         MAZDA_INF_PAYLOAD_BITS,
         (unsigned long)instance->generic.serial,
-        mazda_inf_button_name((uint8_t)instance->generic.btn),
+        mazda_inf_button_name(display_btn),
         (unsigned long)instance->generic.cnt,
         instance->logical[7],
         instance->checksum_ok ? "OK" : "BAD",

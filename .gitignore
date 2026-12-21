@@ -123,3 +123,6 @@ clean_build_output.tmp.log
 /dfu-util.tar.xz
 /dfu-util-0.11-binaries/
 **/_orig_backup/
+
+# superpowers SDD ledgers/scratch
+.superpowers/

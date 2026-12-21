@@ -280,6 +280,34 @@ SubGhzProtocolStatus
     }
     instance->decoded.counter = cnt & 0x00FFFFFFU;
 
+    // D-pad custom buttons: Up/Down/Left/Right select the Honda button on the TX
+    // screen, OK = exact replay of the captured button. Mapping matches
+    // decode_honda_static's on-screen display (Up=Lock 0x1, Down=0x4, Left=0x8,
+    // Right=0x5). build_packet recomputes the XOR checksum, so each is a valid frame.
+    const uint8_t honda_static_original_btn = instance->decoded.button;
+    if(subghz_custom_btn_get_original() == 0) {
+        subghz_custom_btn_set_original(honda_static_original_btn);
+    }
+    subghz_custom_btn_set_max(4);
+    switch(subghz_custom_btn_get()) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        instance->decoded.button = 0x1U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        instance->decoded.button = 0x4U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        instance->decoded.button = 0x8U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_RIGHT:
+        instance->decoded.button = 0x5U;
+        break;
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        instance->decoded.button = honda_static_original_btn;
+        break;
+    }
+
     instance->generic.serial = instance->decoded.serial;
     instance->generic.cnt = instance->decoded.counter;
     instance->generic.btn = instance->decoded.button;

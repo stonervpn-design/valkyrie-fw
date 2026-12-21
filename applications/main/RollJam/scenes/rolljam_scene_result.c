@@ -1,5 +1,10 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
+#include <stdio.h>
+
+// Persists while the DialogEx shows it (DialogEx keeps the pointer, not a copy).
+static char s_result_text[128];
 
 static void result_dialog_callback(DialogExResult result, void* context) {
     RollJamApp* app = context;
@@ -22,12 +27,28 @@ void rolljam_scene_result_on_enter(void* context) {
         app->dialog_ex, "Attack Complete!",
         64, 2, AlignCenter, AlignTop);
 
-    dialog_ex_set_text(
-        app->dialog_ex,
-        "1st code: SENT to target\n"
-        "2nd code: IN MEMORY\n\n"
-        "What to do with 2nd?",
-        64, 18, AlignCenter, AlignTop);
+    // Decode-verify: show what the two captured codes actually are and whether
+    // their rolling counters are consecutive (the 2nd being 1st+1 is the sign
+    // the held 2nd code is a fresh, unused unlock).
+    const char* d0 = app->decode_info[0][0] ? app->decode_info[0] : "1st: raw";
+    const char* d1 = app->decode_info[1][0] ? app->decode_info[1] : "2nd: raw";
+    const char* verdict;
+    if(app->decode_has_cnt[0] && app->decode_has_cnt[1]) {
+        if(app->decode_cnt[1] == app->decode_cnt[0] + 1)
+            verdict = "consecutive OK";
+        else if(app->decode_cnt[1] == app->decode_cnt[0])
+            verdict = "SAME cnt?!";
+        else
+            verdict = "not consecutive";
+    } else {
+        verdict = "cnt n/a";
+    }
+    snprintf(
+        s_result_text, sizeof(s_result_text),
+        "1>%s\n2>%s\n%s. Keep 2nd?",
+        d0, d1, verdict);
+
+    dialog_ex_set_text(app->dialog_ex, s_result_text, 64, 18, AlignCenter, AlignTop);
 
     dialog_ex_set_left_button_text(app->dialog_ex, "Save");
     dialog_ex_set_right_button_text(app->dialog_ex, "Send");

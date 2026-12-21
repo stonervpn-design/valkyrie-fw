@@ -1,6 +1,7 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_cc1101_ext.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 
 // Gates the "PRESS KEYFOB AGAIN" prompt on seed completion so a fast second
 // press can't land in the jammer-peak seed window and poison the threshold.
@@ -58,7 +59,7 @@ void rolljam_scene_attack_phase2_on_enter(void* context) {
 
     FuriTimer* timer = furi_timer_alloc(
         phase2_timer_callback, FuriTimerTypePeriodic, app);
-    furi_timer_start(timer, 30); // fast enough to seed + sample the fob's RSSI burst
+    furi_timer_start(timer, 10); // fast enough to seed + catch a brief fob RSSI burst
 
     scene_manager_set_scene_state(
         app->scene_manager, RollJamSceneAttackPhase2, (uint32_t)timer);
@@ -84,12 +85,18 @@ bool rolljam_scene_attack_phase2_on_event(void* context, SceneManagerEvent event
                 return true;
             }
 
+            // Decode-verify BEFORE cleanup quantises the timing (slot 1).
+            rolljam_decode_describe(
+                &app->signal_second, app->decode_info[1], sizeof(app->decode_info[1]),
+                &app->decode_cnt[1], &app->decode_has_cnt[1]);
+
             rolljam_signal_cleanup(&app->signal_second);
             app->signal_second.valid = true;
 
             notification_message(app->notification, &sequence_success);
-            FURI_LOG_I(TAG, "Phase2: 2nd signal captured! size=%d",
-                       (int)app->signal_second.size);
+            FURI_LOG_I(TAG, "Phase2: 2nd signal captured! size=%d decode=%s",
+                       (int)app->signal_second.size,
+                       app->decode_info[1][0] ? app->decode_info[1] : "raw");
 
             rolljam_capture_stop(app);
             scene_manager_next_scene(app->scene_manager, RollJamSceneAttackPhase3);

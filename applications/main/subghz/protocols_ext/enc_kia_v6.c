@@ -640,6 +640,27 @@ SubGhzProtocolStatus
         instance->generic.data_count_bit = subghz_protocol_kia_v6_const.min_count_bit_for_found;
         instance->fx_field = dec.fx_field;
 
+        /* D-pad custom-button select: pick which button this frame transmits
+           before the counter advances + the payload is re-encrypted (AES).
+           KIA nibble codes (Lock/Unlock/Trunk/Panic) from decode_kia_v6. */
+        {
+            const uint8_t original_btn = instance->generic.btn;
+            if(subghz_custom_btn_get_original() == 0) {
+                subghz_custom_btn_set_original(original_btn);
+            }
+            subghz_custom_btn_set_max(4);
+            uint8_t new_btn;
+            switch(subghz_custom_btn_get()) {
+            case SUBGHZ_CUSTOM_BTN_UP:    new_btn = 0x1; break;
+            case SUBGHZ_CUSTOM_BTN_DOWN:  new_btn = 0x2; break;
+            case SUBGHZ_CUSTOM_BTN_LEFT:  new_btn = 0x3; break;
+            case SUBGHZ_CUSTOM_BTN_RIGHT: new_btn = 0x4; break;
+            case SUBGHZ_CUSTOM_BTN_OK:
+            default:                      new_btn = original_btn; break;
+            }
+            instance->generic.btn = new_btn;
+        }
+
         uint32_t kia_v6_txraw = 0;
         flipper_format_rewind(flipper_format);
         flipper_format_read_uint32(flipper_format, "TxRaw", &kia_v6_txraw, 1);

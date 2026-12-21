@@ -49,6 +49,7 @@ static uint8_t hundai_button(const uint8_t raw[HUNDAI_WIRE_BYTES]);
 static uint8_t hundai_key_index(const uint8_t raw[HUNDAI_WIRE_BYTES]);
 static uint8_t hundai_channel(const uint8_t raw[HUNDAI_WIRE_BYTES]);
 static const char* hundai_button_name(uint8_t btn_nibble);
+static uint8_t hundai_ui_button(uint8_t custom, uint8_t original_btn);
 
 static uint8_t hundai_button(const uint8_t raw[HUNDAI_WIRE_BYTES]) {
     return (uint8_t)(raw[5] & 0x0FU);
@@ -75,10 +76,35 @@ static const char* hundai_button_name(uint8_t btn_nibble) {
     }
 }
 
+/* Map a pressed D-pad direction to the Hundai button nibble for the on-screen
+ * preview. Must match the enc_hundai encoder switch and the custom_btn_labels
+ * row { "Hundai", up=Lock, down=Unlock, left=Trunk, right=NULL }. */
+static uint8_t hundai_ui_button(uint8_t custom, uint8_t original_btn) {
+    switch(custom) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return HUNDAI_BTN_0; /* Lock */
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return HUNDAI_BTN_1; /* Unlock */
+    case SUBGHZ_CUSTOM_BTN_LEFT:
+        return HUNDAI_BTN_2; /* Trunk */
+    case SUBGHZ_CUSTOM_BTN_OK:
+    default:
+        return original_btn;
+    }
+}
+
 static void hundai_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderHundai* instance = input->decoder;
 
+    /* Preview the pressed D-pad button on screen: read the active custom button
+     * and remap the displayed button so the info line tracks Lock/Unlock/Trunk. */
+    subghz_custom_btn_set_max(3);
+    uint8_t display_btn = hundai_button(instance->raw_data);
+    uint8_t custom_btn_id = subghz_custom_btn_get();
+    if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {
+        display_btn = hundai_ui_button(custom_btn_id, display_btn);
+    }
 
     furi_string_cat_printf(
         output,
@@ -89,7 +115,7 @@ static void hundai_decode(const SubGhzDecodeInput* input, FuriString* output) {
         instance->generic.protocol_name,
         HUNDAI_WIRE_BITS,
         (unsigned long)instance->generic.serial,
-        hundai_button_name(hundai_button(instance->raw_data)),
+        hundai_button_name(display_btn),
         instance->raw_data[6],
         hundai_key_index(instance->raw_data),
         hundai_channel(instance->raw_data),
