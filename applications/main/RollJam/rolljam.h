@@ -120,6 +120,47 @@ typedef enum {
 extern const uint8_t pwn_count_values[];
 extern const char* pwn_count_names[];
 
+// Per-code TX redundancy. Each captured code is re-transmitted this many times
+// back-to-back on replay (a real fob press sends 4-8 identical frames, which the
+// receiver dedups on counter), so a single missed/collided frame no longer
+// breaks a RollingPWN / RollBack sequence. Default 3.
+typedef enum {
+    BurstIndex_1 = 0,
+    BurstIndex_2,
+    BurstIndex_3,
+    BurstIndex_4,
+    BurstIndex_5,
+    BurstIndex_COUNT,
+} BurstIndex;
+
+extern const uint8_t burst_values[];
+extern const char* burst_names[];
+
+// Inter-code replay gap (ms) between consecutive codes of a sequence. Lets the
+// operator match a specific receiver's resync timing window. Default 40 ms.
+typedef enum {
+    GapIndex_10 = 0,
+    GapIndex_20,
+    GapIndex_40,
+    GapIndex_60,
+    GapIndex_100,
+    GapIndex_150,
+    GapIndex_COUNT,
+} GapIndex;
+
+extern const uint32_t gap_values[];
+extern const char* gap_names[];
+
+// Continuous RollJam: after the first replay, keep jamming and roll the held
+// code forward on every further press, for repeated entry. Default Off.
+typedef enum {
+    ContIndex_Off = 0,
+    ContIndex_On,
+    ContIndex_COUNT,
+} ContIndex;
+
+extern const char* cont_names[];
+
 // RollBack replay order: forward (capture order) or reversed. Different
 // receivers resync on one or the other.
 typedef enum {
@@ -153,6 +194,7 @@ typedef enum {
     RollJamSceneRollingPwnReplay,
     RollJamSceneRollBackCapture,
     RollJamSceneRollBackReplay,
+    RollJamSceneContinuous,
     RollJamSceneCount,
 } RollJamScene;
 
@@ -176,6 +218,7 @@ typedef enum {
     RollJamEventRollBackReplayDone,
     RollJamEventReFire,
     RollJamEventLoad,
+    RollJamEventContinuousCaptured,
 } RollJamEvent;
 
 typedef struct {
@@ -205,6 +248,11 @@ typedef struct {
     PwnCountIndex pwn_count_index;
     RollBackOrderIndex rb_order_index;
     RollBackRepeatIndex rb_repeat_index;
+    BurstIndex burst_index;
+    GapIndex gap_index;
+    ContIndex cont_index;
+    uint8_t  tx_burst;   // resolved per-code TX repeats (burst_values[burst_index])
+    uint32_t tx_gap_ms;  // resolved inter-code replay gap  (gap_values[gap_index])
     uint8_t rb_hold_slot; // which captured frame is the re-usable "held" unlock
     uint32_t frequency;
     uint32_t jam_frequency;

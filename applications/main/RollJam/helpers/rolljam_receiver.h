@@ -31,6 +31,18 @@ float rolljam_capture_get_rssi(void);
 // True once the jammer-peak seed window has completed for the current capture.
 bool rolljam_capture_seed_ready(void);
 
+// Continuous-capture support (RollingPWN / RollBack multi-slot). The RX stays
+// running across the whole N-code sequence; between slots the capture is DISARMED
+// so a fob's own multi-frame burst (or the tail of the press being released)
+// cannot be recorded into the next slot. set_armed(false) makes the RX ISR ignore
+// every edge without touching the current target buffer (safe to decode/clean it);
+// retarget points the next edges at a new slot and resets the frame state;
+// signal_present reports whether RSSI is currently above the seeded squelch (i.e.
+// the fob is actively transmitting) so the scene can wait for release.
+void rolljam_capture_set_armed(bool armed);
+void rolljam_capture_retarget(RawSignal* target);
+bool rolljam_capture_signal_present(void);
+
 void rolljam_signal_cleanup(RawSignal* signal);
 void rolljam_transmit_signal(RollJamApp* app, RawSignal* signal);
 void rolljam_save_signal(RollJamApp* app, RawSignal* signal);

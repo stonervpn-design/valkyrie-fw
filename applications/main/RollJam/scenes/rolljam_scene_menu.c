@@ -2,8 +2,8 @@
 #include "../helpers/rolljam_receiver.h"
 #include <dialogs/dialogs.h>
 
-#define ROLLJAM_MENU_START_INDEX 9
-#define ROLLJAM_MENU_LOAD_INDEX  10
+#define ROLLJAM_MENU_START_INDEX 12
+#define ROLLJAM_MENU_LOAD_INDEX  13
 
 // Browse /ext/subghz for a .sub and load it as a RollBack sequence.
 static bool rolljam_rb_browse_and_load(RollJamApp* app) {
@@ -130,6 +130,29 @@ static void menu_pwn_count_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, pwn_count_names[index]);
 }
 
+static void menu_burst_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->burst_index = index;
+    app->tx_burst = burst_values[index];
+    variable_item_set_current_value_text(item, burst_names[index]);
+}
+
+static void menu_gap_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->gap_index = index;
+    app->tx_gap_ms = gap_values[index];
+    variable_item_set_current_value_text(item, gap_names[index]);
+}
+
+static void menu_cont_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->cont_index = index;
+    variable_item_set_current_value_text(item, cont_names[index]);
+}
+
 static void menu_enter_callback(void* context, uint32_t index) {
     RollJamApp* app = context;
     if(index == ROLLJAM_MENU_START_INDEX) {
@@ -225,6 +248,36 @@ void rolljam_scene_menu_on_enter(void* context) {
         app);
     variable_item_set_current_value_index(repeat_item, app->rb_repeat_index);
     variable_item_set_current_value_text(repeat_item, rb_repeat_names[app->rb_repeat_index]);
+
+    // Per-code TX burst (all modes): how many times each code is re-sent.
+    VariableItem* burst_item = variable_item_list_add(
+        app->var_item_list,
+        "Burst",
+        BurstIndex_COUNT,
+        menu_burst_changed,
+        app);
+    variable_item_set_current_value_index(burst_item, app->burst_index);
+    variable_item_set_current_value_text(burst_item, burst_names[app->burst_index]);
+
+    // Inter-code replay gap (RollingPWN / RollBack sequence spacing).
+    VariableItem* gap_item = variable_item_list_add(
+        app->var_item_list,
+        "Gap",
+        GapIndex_COUNT,
+        menu_gap_changed,
+        app);
+    variable_item_set_current_value_index(gap_item, app->gap_index);
+    variable_item_set_current_value_text(gap_item, gap_names[app->gap_index]);
+
+    // Continuous RollJam (classic mode only; ignored by RollingPWN / RollBack).
+    VariableItem* cont_item = variable_item_list_add(
+        app->var_item_list,
+        "Continuous",
+        ContIndex_COUNT,
+        menu_cont_changed,
+        app);
+    variable_item_set_current_value_index(cont_item, app->cont_index);
+    variable_item_set_current_value_text(cont_item, cont_names[app->cont_index]);
 
     VariableItem* hw_item = variable_item_list_add(
         app->var_item_list,
