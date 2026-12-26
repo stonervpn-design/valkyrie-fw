@@ -60,9 +60,9 @@ static bool kia_v5_reencrypt_and_upload(SubGhzProtocolEncoderKiaV5* instance);
 static uint8_t kia_v5_custom_to_btn(uint8_t custom_btn_id, uint8_t original_btn) {
     switch(custom_btn_id) {
     case SUBGHZ_CUSTOM_BTN_UP:
-        return 0x02U;
-    case SUBGHZ_CUSTOM_BTN_DOWN:
         return 0x01U;
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return 0x02U;
     case SUBGHZ_CUSTOM_BTN_LEFT:
         return 0x04U;
     case SUBGHZ_CUSTOM_BTN_RIGHT:
