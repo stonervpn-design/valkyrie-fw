@@ -403,7 +403,7 @@ SubGhzProtocolStatus
 
 #endif
 void* subghz_protocol_decoder_star_line_alloc(SubGhzEnvironment* environment) {
-    SubGhzProtocolDecoderStarLine* instance = malloc(sizeof(SubGhzProtocolDecoderStarLine));
+    SubGhzProtocolDecoderStarLine* instance = calloc(1, sizeof(SubGhzProtocolDecoderStarLine));
     furi_check(instance);
     instance->base.protocol = &subghz_protocol_star_line;
     instance->generic.protocol_name = instance->base.protocol->name;
@@ -427,7 +427,7 @@ void subghz_protocol_decoder_star_line_reset(void* context) {
     furi_check(context);
     SubGhzProtocolDecoderStarLine* instance = context;
     instance->decoder.parser_step = StarLineDecoderStepReset;
-    // TODO
+    instance->header_count = 0;
     instance->keystore->mfname = "";
     instance->keystore->kl_type = 0;
 }

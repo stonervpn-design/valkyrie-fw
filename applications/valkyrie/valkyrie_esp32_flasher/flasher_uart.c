@@ -56,10 +56,13 @@ static void uart_irq_cb(
     if(event & FuriHalSerialRxEventNoiseError)   g_rx_noise_count++;
 
     if(event & FuriHalSerialRxEventData) {
-        uint8_t byte = furi_hal_serial_async_rx(handle);
-
-        if(app->uart_rx_stream) {
-            furi_stream_buffer_send(app->uart_rx_stream, &byte, 1, 0);
+        /* Drain the FIFO: one read per IRQ drops bytes on bursty ESP output
+         * (matches every other UART worker in-tree). */
+        while(furi_hal_serial_async_rx_available(handle)) {
+            uint8_t byte = furi_hal_serial_async_rx(handle);
+            if(app->uart_rx_stream) {
+                furi_stream_buffer_send(app->uart_rx_stream, &byte, 1, 0);
+            }
         }
         furi_thread_flags_set(furi_thread_get_id(app->uart_rx_thread), UartEvtRxDone);
     }

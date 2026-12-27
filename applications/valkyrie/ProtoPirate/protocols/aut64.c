@@ -283,7 +283,7 @@ static uint8_t substitute(const struct aut64_key* key, uint8_t byte) {
 // Apply the byte-level permutation (pbox) to the 8-byte state block.
 static void permute_bytes(const struct aut64_key* key, uint8_t* state) {
     // Key is validated up-front, so pbox[] is a correct permutation of 0..7.
-    uint8_t result[AUT64_PBOX_SIZE];
+    uint8_t result[AUT64_PBOX_SIZE] = {0}; /* zero-init: a non-bijective pbox would otherwise leave slots unwritten */
 
     for(int i = 0; i < AUT64_PBOX_SIZE; i++) {
         result[key->pbox[i]] = state[i];

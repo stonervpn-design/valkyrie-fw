@@ -800,16 +800,12 @@ static uint32_t subghz_protocol_keeloq_check_remote_controller_selector(
                     break;
                 case KEELOQ_LEARNING_AERF: {
                     // AERF (type 14): derive the device key (nl_extend), then try the
-                    // firmware's three candidates (nl_extend 0x240, 0x210, plain decrypt).
+                    // two candidates (528-round nl_extend, plain decrypt). KeeLoq is
+                    // canonically 528 rounds; the former 0x240 (576) candidate is
+                    // capped to 528 inside nl_extend, so it produced byte-identical
+                    // output to the 0x210 candidate and has been dropped.
                     uint64_t man_aerf =
                         subghz_protocol_keeloq_common_learning_aerf(fix, manufacture_code->key);
-                    decrypt = subghz_protocol_keeloq_common_decrypt_aerf(hop, man_aerf, 0x240u);
-                    if(subghz_protocol_keeloq_check_decrypt(instance, decrypt, btn, end_serial)) {
-                        *manufacture_name =
-                            subghz_keystore_keep_name(keystore, furi_string_get_cstr(manufacture_code->name));
-                        keystore->mfname = *manufacture_name;
-                        return decrypt;
-                    }
                     decrypt = subghz_protocol_keeloq_common_decrypt_aerf(hop, man_aerf, 0x210u);
                     if(subghz_protocol_keeloq_check_decrypt(instance, decrypt, btn, end_serial)) {
                         *manufacture_name =

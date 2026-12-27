@@ -152,10 +152,12 @@ bool tagtinker_find_latest_synced_image(
                                     *path++ = '\0';
                                     if(strcmp(current_barcode, barcode) == 0) {
                                         strncpy(image->barcode, current_barcode, TAGTINKER_BC_LEN);
+                                        image->barcode[TAGTINKER_BC_LEN] = '\0';
                                         image->width = (uint16_t)atoi(width);
                                         image->height = (uint16_t)atoi(height);
                                         image->page = (uint8_t)atoi(page);
                                         strncpy(image->image_path, path, TAGTINKER_IMAGE_PATH_LEN);
+                                        image->image_path[TAGTINKER_IMAGE_PATH_LEN] = '\0';
                                         found = true;
                                     }
                                 }

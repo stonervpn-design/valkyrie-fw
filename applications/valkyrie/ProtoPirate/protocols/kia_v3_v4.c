@@ -454,7 +454,9 @@ SubGhzProtocolStatus
         uint32_t version_temp;
         if(flipper_format_read_uint32(flipper_format, "KIAVersion", &version_temp, 1)) {
             if(!version_from_protocol_name) {
-                instance->version = (uint8_t)version_temp;
+                /* kia_version_names[] has 2 entries; a crafted .sub could carry
+                 * any KIAVersion, so clamp before it indexes the name table. */
+                instance->version = version_temp ? 1u : 0u;
             }
         } else if(!version_from_protocol_name) {
             instance->version = 0;

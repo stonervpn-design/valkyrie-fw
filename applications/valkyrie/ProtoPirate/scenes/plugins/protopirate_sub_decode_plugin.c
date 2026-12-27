@@ -658,9 +658,12 @@ bool plugin_scene_sub_decode_on_event(ProtoPirateApp* app, SceneManagerEvent eve
                     const char* dot = strrchr(name_start, '.');
                     if(dot) name_len = dot - name_start;
                     if(name_len > 64) name_len = 64;
+                    if(app->save_filename) free(app->save_filename);
                     app->save_filename = malloc(name_len + 1);
                     memcpy(app->save_filename, name_start, name_len);
+                    app->save_filename[name_len] = '\0';
                 } else {
+                    if(app->save_filename) free(app->save_filename);
                     uint8_t len = 8;
                     app->save_filename = malloc(len);
                     snprintf(app->save_filename, len, "capture");

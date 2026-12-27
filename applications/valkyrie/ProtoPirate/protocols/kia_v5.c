@@ -440,7 +440,7 @@ static void kia_v5_add_bit(SubGhzProtocolDecoderKiaV5* instance, bool bit) {
 }
 
 void* kia_protocol_decoder_v5_alloc(SubGhzEnvironment* environment) {
-    SubGhzProtocolDecoderKiaV5* instance = malloc(sizeof(SubGhzProtocolDecoderKiaV5));
+    SubGhzProtocolDecoderKiaV5* instance = calloc(1, sizeof(SubGhzProtocolDecoderKiaV5));
     furi_check(instance);
 
     if(environment) {

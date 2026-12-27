@@ -756,6 +756,9 @@ static bool
     if(end == p || *end != '@') return false;
     p = end + 1;
 
+    /* A line truncated right after '@' (e.g. "...0|8@") would otherwise let the
+     * two reads below run off the NUL into the uninitialized tail of buf[256]. */
+    if(p[0] == '\0' || p[1] == '\0') return false;
     char endian_char = *p++;
     char sign_char = *p++;
 

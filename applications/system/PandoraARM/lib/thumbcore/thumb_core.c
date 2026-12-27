@@ -90,13 +90,22 @@ static inline void wr_bytes(uint8_t* p, uint32_t addr, uint32_t val, int size) {
     p[0] = (uint8_t)val;
 }
 
+/* Overflow-safe region containment: true iff the access [addr, addr+access)
+ * lies fully within [base, base+region). Deliberately avoids computing
+ * (addr + access), which wraps when firmware-supplied bytecode puts an address
+ * near UINT32_MAX in a load/store register and would otherwise slip past the
+ * upper-bound check into a wild region-relative pointer. access is 1/2/4. */
+static inline int region_contains(uint32_t addr, uint32_t base, uint32_t region, uint32_t access) {
+    return addr >= base && access <= region && (addr - base) <= region - access;
+}
+
 static inline uint32_t mem_read(ThumbCore* c, uint32_t addr, int size) {
     /* Direct FLASH (keep original priority: FLASH before RAM). */
-    if(c->flash_ptr && addr >= c->flash_base && (addr + (uint32_t)size) <= c->flash_base + c->flash_size) {
+    if(c->flash_ptr && region_contains(addr, c->flash_base, c->flash_size, (uint32_t)size)) {
         return rd_bytes(c->flash_ptr + (addr - c->flash_base), addr, size);
     }
     /* Direct RAM */
-    if(c->ram_ptr && addr >= c->ram_base && (addr + (uint32_t)size) <= c->ram_base + c->ram_size) {
+    if(c->ram_ptr && region_contains(addr, c->ram_base, c->ram_size, (uint32_t)size)) {
         return rd_bytes(c->ram_ptr + (addr - c->ram_base), addr, size);
     }
     if(c->read_cb) return c->read_cb(c->mem_ctx, addr, size);
@@ -105,7 +114,7 @@ static inline uint32_t mem_read(ThumbCore* c, uint32_t addr, int size) {
 
 static inline void mem_write(ThumbCore* c, uint32_t addr, uint32_t val, int size) {
     /* Direct RAM (reflect writes). FLASH is typically not written. */
-    if(c->ram_ptr && addr >= c->ram_base && (addr + (uint32_t)size) <= c->ram_base + c->ram_size) {
+    if(c->ram_ptr && region_contains(addr, c->ram_base, c->ram_size, (uint32_t)size)) {
         wr_bytes(c->ram_ptr + (addr - c->ram_base), addr, val, size);
         return;
     }
@@ -299,8 +308,7 @@ static inline int is_32bit(uint16_t hw) {
  * is cleared and instructions are 2-byte aligned), so on a LE host/Cortex-M4 we
  * do a single 16-bit load. This is the hottest access in the core. */
 static inline uint16_t fetch_hw(ThumbCore* c, uint32_t addr) {
-    if(c->flash_ptr && addr >= c->flash_base &&
-       (addr + 2u) <= c->flash_base + c->flash_size) {
+    if(c->flash_ptr && region_contains(addr, c->flash_base, c->flash_size, 2u)) {
         const uint8_t* p = c->flash_ptr + (addr - c->flash_base);
 #if THUMB_LE
         uint16_t v; __builtin_memcpy(&v, p, 2); return v;
@@ -308,8 +316,7 @@ static inline uint16_t fetch_hw(ThumbCore* c, uint32_t addr) {
         return (uint16_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8));
 #endif
     }
-    if(c->ram_ptr && addr >= c->ram_base &&
-       (addr + 2u) <= c->ram_base + c->ram_size) {
+    if(c->ram_ptr && region_contains(addr, c->ram_base, c->ram_size, 2u)) {
         const uint8_t* p = c->ram_ptr + (addr - c->ram_base);
 #if THUMB_LE
         uint16_t v; __builtin_memcpy(&v, p, 2); return v;
@@ -664,20 +671,14 @@ static int exec_thumb16(ThumbCore* c, uint16_t op) {
             if(op & 0x80) SP = SP - imm7; else SP = SP + imm7;
             return THUMB_OK;
         }
-        /* CBZ/CBNZ : 1011 x0 i 1 imm5 Rn */
-        if(((op >> 12) == 0xB) && ((op >> 8) & 0x5) == 0x1 && ((op >> 11) & 1) == 0) {
-            /* match 1011 0i01 ... (CBZ) and 1011 1i01 ... (CBNZ) */
-        }
+        /* CBZ/CBNZ : 1011 x0 i 1 imm5 Rn ; offset = (i:imm5):0 */
         if((op & 0xF500) == 0xB100) {
             int nz = (op >> 11) & 1; /* 0 = CBZ, 1 = CBNZ */
             int rn = op & 7;
-            uint32_t imm = (((op >> 9) & 1) << 5) | (((op >> 3) & 0x1F) << 0);
-            uint32_t target = (PC) + (imm << 0); /* PC = instr+4; imm already *? */
-            /* imm5 field is bits 7:3, i bit is bit9. offset = (i:imm5):0 (times 2) */
             uint32_t imm5 = (op >> 3) & 0x1F;
             uint32_t i = (op >> 9) & 1;
             uint32_t off = ((i << 5) | imm5) << 1;
-            target = (PC) + off;
+            uint32_t target = (PC) + off; /* PC = instr+4 */
             int taken = nz ? (c->r[rn] != 0) : (c->r[rn] == 0);
             if(taken) branch_to(c, target);
             return THUMB_OK;
@@ -1307,7 +1308,11 @@ static int exec_thumb32(ThumbCore* c, uint16_t hw1, uint16_t hw2) {
                     return THUMB_OK; }
                 case 1: { /* SDIV */
                     int32_t dn = (int32_t)c->r[rn], dm = (int32_t)c->r[rm];
-                    c->r[rdhi] = dm ? (uint32_t)(dn / dm) : 0;
+                    /* Cortex-M SDIV returns INT_MIN for INT_MIN/-1; evaluating
+                     * that in C is signed-overflow UB, so special-case it. */
+                    c->r[rdhi] = !dm ? 0u :
+                        (dn == (int32_t)0x80000000 && dm == -1) ? 0x80000000u :
+                                                                  (uint32_t)(dn / dm);
                     return THUMB_OK; }
                 case 2: { /* UMULL */
                     uint64_t r = (uint64_t)c->r[rn] * (uint64_t)c->r[rm];

@@ -103,7 +103,7 @@ bool plugin_protopirate_scene_remote_analyzer_on_event(
                     subghz_setting_get_preset_name(app->setting, 1),
                     app->txrx->preset->frequency,
                     subghz_setting_get_preset_data(app->setting, 1),
-                    subghz_setting_get_preset_data_size(app->setting, 2));
+                    subghz_setting_get_preset_data_size(app->setting, 1));
             } else {
                 g_remote_analyzer_scene_host_api->preset_init(
                     app,

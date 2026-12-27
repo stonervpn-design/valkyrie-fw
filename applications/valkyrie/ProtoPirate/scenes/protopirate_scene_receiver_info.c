@@ -333,6 +333,7 @@ bool protopirate_scene_receiver_info_on_event(void* context, SceneManagerEvent e
                     if(app->save_filename) free(app->save_filename);
                     app->save_filename = malloc(name_len + 1);
                     memcpy(app->save_filename, name_start, name_len);
+                    app->save_filename[name_len] = '\0';
                 } else {
                     if(app->save_filename) free(app->save_filename);
                     uint8_t len = 8;

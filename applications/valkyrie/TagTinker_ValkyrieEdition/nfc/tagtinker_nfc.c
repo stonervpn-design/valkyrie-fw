@@ -38,7 +38,11 @@ static bool decode_tag(const char* tag, char barcode[18]) {
     uint32_t val1 = decode_b64(tag + 5, 5);
     uint32_t val2 = decode_b64(tag, 5);
 
-    char raw[20];
+    /* each field prints %09lu (fixed 9 columns); a value >= 1e9 becomes 10
+     * digits and shifts the fixed-position parse below, so reject out-of-range. */
+    if(val1 > 999999999UL || val2 > 999999999UL) return false;
+
+    char raw[21];
     snprintf(raw, sizeof(raw), "%09lu%09lu", (unsigned long)val1, (unsigned long)val2);
 
     int lc = (raw[0] - '0') * 10 + (raw[1] - '0');

@@ -564,7 +564,7 @@ bool tagtinker_scene_about_on_event(void* ctx, SceneManagerEvent event) {
     if(event.type == SceneManagerEventTypeCustom && event.event == AboutEventSendLatestPhone) {
         if(app->ble_sync_ready_target >= 0 && app->ble_sync_ready_target < app->target_count) {
             TagTinkerTarget* target = &app->targets[app->ble_sync_ready_target];
-            TagTinkerSyncedImage image;
+            TagTinkerSyncedImage image = {0};
             if(tagtinker_find_latest_synced_image(app, target->barcode, &image)) {
                 tagtinker_select_target(app, (uint8_t)app->ble_sync_ready_target);
                 app->img_page = image.page;

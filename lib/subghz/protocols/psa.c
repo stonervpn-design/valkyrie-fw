@@ -1803,6 +1803,15 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_deserialize(void* context, Flip
             instance->decrypted_seed = seed;
             instance->decrypted = 0x50;
 
+            /* Restore the BF1/BF2 variant (serialize wrote "Bf" for type 0x36).
+             * Without this a reloaded BF2 capture defaults to BF1 and the encoder
+             * rolls it with the wrong key/counter layout. */
+            instance->decrypted_is_bf2 = 0;
+            if(type == 0x36 && flipper_format_read_string(flipper_format, "Bf", temp_str)) {
+                instance->decrypted_is_bf2 =
+                    (strcmp(furi_string_get_cstr(temp_str), "02") == 0) ? 1 : 0;
+            }
+
             instance->generic.cnt = counter;
             instance->generic.serial = serial;
             instance->generic.btn = button;
