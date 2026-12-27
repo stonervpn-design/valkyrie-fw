@@ -62,8 +62,8 @@ Sub-GHz decoders it needs:
 
 | Variant   | Contains (Sub-GHz decoders)                              | firmware size | margin under Full stack |
 |-----------|----------------------------------------------------------|---------------|-------------------------|
-| **gates** | Gates / garage / shutter / blind / sensor protocols only | 761,524 B     | ~80 KB                  |
-| **auto**  | Automotive (car key / RKE / rolling-code) protocols only | 820,900 B     | ~22 KB                  |
+| **gates** | Gates / garage / shutter / blind / sensor protocols only | 773,500 B     | ~70 KB                  |
+| **auto**  | Automotive (car key / RKE / rolling-code) protocols only | 842,028 B     | ~1.7 KB                 |
 
 Shared base protocols (RAW, BinRAW, Princeton, KeeLoq) are in both. Apps and UI are identical; only
 the decoder registry differs.
