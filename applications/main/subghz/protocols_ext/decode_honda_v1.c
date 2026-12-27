@@ -155,6 +155,12 @@ static void honda_v1_decode(const SubGhzDecodeInput* input, FuriString* output) 
 
     honda_v1_decode_fields(&instance->generic);
 
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     subghz_custom_btn_set_max(4);
     uint8_t display_btn = (uint8_t)instance->generic.btn;
     switch(subghz_custom_btn_get()) {

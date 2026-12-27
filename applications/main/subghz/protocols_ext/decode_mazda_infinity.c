@@ -72,6 +72,11 @@ static void mazda_infinity_decode(const SubGhzDecodeInput* input, FuriString* ou
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderMazdaInfinity* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     /* Preview the pressed D-pad button on screen: read the active custom button
      * and remap the displayed button so the info line tracks Lock/Unlock/Trunk. */
     subghz_custom_btn_set_max(3);

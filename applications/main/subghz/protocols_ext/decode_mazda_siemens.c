@@ -69,6 +69,11 @@ static void mazda_siemens_decode(const SubGhzDecodeInput* input, FuriString* out
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderMazdaSiemens* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     mazda_parse_data(&instance->generic);
 
     /* Preview the pressed D-pad button on screen: remap the displayed button so

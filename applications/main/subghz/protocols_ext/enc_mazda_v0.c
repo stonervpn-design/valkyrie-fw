@@ -400,6 +400,14 @@ SubGhzProtocolStatus
         flipper_format_rewind(flipper_format);
         flipper_format_insert_or_update_uint32(flipper_format, "Checksum", &chk, 1);
 
+        /* Persist advanced counter so the next hold re-arm re-reads the climbed
+         * value instead of the stale base "Cnt" (hold-to-roll). */
+        {
+            uint32_t cnt_store = instance->generic.cnt & 0xFFFFFU;
+            flipper_format_rewind(flipper_format);
+            flipper_format_insert_or_update_uint32(flipper_format, "Cnt", &cnt_store, 1);
+        }
+
         instance->encoder.is_running = true;
 
         ret = SubGhzProtocolStatusOk;

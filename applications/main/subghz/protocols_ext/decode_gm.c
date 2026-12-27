@@ -62,6 +62,11 @@ static void gm_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderGM* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 24U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
 
     const uint8_t full_ck = instance->raw_data[13];
     const bool full_ck_ok = ((gm_add_bytes(&instance->raw_data[1], 13U) & 0xFFU) == 0U);

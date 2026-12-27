@@ -107,6 +107,15 @@ static void renault_v0_decode(const SubGhzDecodeInput* input, FuriString* output
         }
     }
 
+    /* Arm hold-to-roll ONLY for the Type13 rolling path with a matching internal
+     * check (ic_ok). Other Renault V0 types / unmatched frames are replay-only and
+     * must leave the hold loop un-armed (8-bit counter). */
+    if(instance->type_id == RenaultV0Type13 && !instance->check_ic) {
+        subghz_block_generic_global.cnt_is_available = true;
+        subghz_block_generic_global.cnt_length_bit = 8;
+        subghz_block_generic_global.current_cnt = instance->generic.cnt;
+    }
+
     furi_string_cat_printf(
         output,
         "%s %dbit\r\n"

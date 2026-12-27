@@ -45,6 +45,12 @@ bool subghz_scene_transmitter_update_data_show(void* context) {
 
     uint8_t active_btn = subghz_custom_btn_get();
 
+    /* Recompute per refresh: only the current protocol's get_string re-asserts
+     * cnt_is_available, so a static protocol can't inherit a stale "true" from a
+     * previously-emulated rolling protocol and wrongly enter the hold-to-roll
+     * re-arm loop. */
+    subghz_block_generic_global.cnt_is_available = false;
+
     subghz_custom_btn_set(SUBGHZ_CUSTOM_BTN_OK);
     if(subghz_protocol_decoder_base_deserialize(decoder, fff) == SubGhzProtocolStatusOk) {
         subghz_protocol_decoder_base_get_string(decoder, key_str);
@@ -71,7 +77,14 @@ bool subghz_scene_transmitter_update_data_show(void* context) {
                 FuriString* proto_str = furi_string_alloc();
                 flipper_format_rewind(fff);
                 flipper_format_read_string(fff, "Protocol", proto_str);
-                const char* pname = furi_string_get_cstr(proto_str);
+                // The 2-button Mitsubishi double-send fob is stored as "KIA/HYU V0" (for encoder
+                // routing) but carries a "Mitsu" marker — show its 2-button Lock/Unlock labels
+                // instead of the Kia 4-button (Lock/Unlock/Trunk/Panic) set.
+                uint32_t mitsu_flag = 0;
+                flipper_format_rewind(fff);
+                flipper_format_read_uint32(fff, "Mitsu", &mitsu_flag, 1);
+                const char* pname =
+                    mitsu_flag ? "Mitsubishi V0" : furi_string_get_cstr(proto_str);
 
                 const char* ul = subghz_custom_btn_get_label_for_proto(pname, SUBGHZ_CUSTOM_BTN_UP);
                 const char* dl = subghz_custom_btn_get_label_for_proto(pname, SUBGHZ_CUSTOM_BTN_DOWN);
@@ -119,6 +132,9 @@ bool subghz_scene_transmitter_update_data_show(void* context) {
 
 void subghz_scene_transmitter_on_enter(void* context) {
     SubGhz* subghz = context;
+
+    subghz->tx_hold_active = false;
+    subghz->tx_hold_btn = SUBGHZ_CUSTOM_BTN_OK;
 
     subghz_custom_btns_reset();
 
@@ -193,17 +209,31 @@ bool subghz_scene_transmitter_on_event(void* context, SceneManagerEvent event) {
         if(event.event == SubGhzCustomEventViewTransmitterSendStart) {
 
             subghz->state_notifications = SubGhzNotificationStateIDLE;
-            subghz_block_generic_global.endless_tx = true;
+            /* "Hold to roll" (fob comfort open/close): for rolling-counter
+             * protocols, run each transmit as a FINITE burst (endless_tx=false)
+             * and let the Tick handler re-arm it per cycle with an advancing
+             * counter while the button is held. For non-counter protocols keep
+             * the legacy frozen-buffer endless loop (static remotes, jammers,
+             * gate attacks are unaffected). */
+            const bool tx_rolling = subghz_block_generic_global.cnt_is_available;
+            subghz_block_generic_global.endless_tx = !tx_rolling;
+            subghz->tx_hold_active = tx_rolling;
+            /* Capture the held direction now: update_data_show (below) resets the
+             * live custom button to OK, so the re-arm loop restores this. */
+            subghz->tx_hold_btn = subghz_custom_btn_get();
             if(subghz_tx_start(subghz, subghz_txrx_get_fff_data(subghz->txrx))) {
                 subghz->state_notifications = SubGhzNotificationStateTx;
                 if(scene_manager_get_scene_state(
                        subghz->scene_manager, SubGhzSceneTransmitter) != 1) {
                     subghz_scene_transmitter_update_data_show(subghz);
                 }
+            } else {
+                subghz->tx_hold_active = false;
             }
             return true;
         } else if(event.event == SubGhzCustomEventViewTransmitterSendStop) {
 
+            subghz->tx_hold_active = false;
             subghz_block_generic_global.endless_tx = false;
             return true;
         } else if(event.event == SubGhzCustomEventViewTransmitterBack) {
@@ -235,9 +265,25 @@ bool subghz_scene_transmitter_on_event(void* context, SceneManagerEvent event) {
                 return true;
 
             } else {
+                subghz_txrx_stop(subghz->txrx);
+
+                if(subghz->tx_hold_active) {
+                    /* Button still held: re-arm immediately with the held
+                     * direction so the rolling counter advances each cycle,
+                     * producing the continuous fob-style stream the car's
+                     * comfort open/close logic needs. No display refresh here —
+                     * that would reset the live selection and cost latency. */
+                    subghz_custom_btn_set(subghz->tx_hold_btn);
+                    if(subghz_tx_start(subghz, subghz_txrx_get_fff_data(subghz->txrx))) {
+                        subghz->state_notifications = SubGhzNotificationStateTx;
+                        return true;
+                    }
+                    /* Start failed: fall out of hold and settle below. */
+                    subghz->tx_hold_active = false;
+                }
+
                 subghz->state_notifications = SubGhzNotificationStateIDLE;
                 subghz_view_transmitter_set_send_progress(subghz->subghz_transmitter, 255);
-                subghz_txrx_stop(subghz->txrx);
                 if(subghz_custom_btn_get() != SUBGHZ_CUSTOM_BTN_OK) {
                     subghz_custom_btn_set(SUBGHZ_CUSTOM_BTN_OK);
                     int32_t tmp_counter = furi_hal_subghz_get_rolling_counter_mult();
@@ -260,6 +306,7 @@ bool subghz_scene_transmitter_on_event(void* context, SceneManagerEvent event) {
 void subghz_scene_transmitter_on_exit(void* context) {
     SubGhz* subghz = context;
     subghz->state_notifications = SubGhzNotificationStateIDLE;
+    subghz->tx_hold_active = false;
     subghz_block_generic_global.endless_tx = false;
     subghz_txrx_stop(subghz->txrx);
 

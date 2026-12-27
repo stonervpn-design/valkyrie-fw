@@ -233,6 +233,14 @@ SubGhzProtocolStatus
     instance->generic.cnt = instance->cnt;
     instance->decoder.decode_data = data;
     instance->decoder.decode_count_bit = instance->generic.data_count_bit;
+
+    /* Arm hold-to-roll: this protocol shares subghz_protocol_decoder_common_get_string,
+     * which can't publish cnt_is_available, so assert it here in the decoder
+     * deserialize (runs after the transmitter scene's per-refresh reset, before
+     * get_string). */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 8U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
     return status;
 }
 

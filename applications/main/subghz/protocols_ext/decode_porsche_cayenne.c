@@ -71,6 +71,11 @@ static void porsche_cayenne_decode(const SubGhzDecodeInput* input, FuriString* o
     else if(frame_type == 0b001) ft_name = "Cont";
     else if(frame_type == 0b100) ft_name = "Final";
 
+    /* Arm hold-to-roll: Porsche AG cipher (rotate) is reversed, 16-bit counter. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     furi_string_cat_printf(
         output,
         "%s 64bit\r\n"

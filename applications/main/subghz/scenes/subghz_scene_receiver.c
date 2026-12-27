@@ -18,6 +18,14 @@ static uint32_t s_last_decode_tick = 0; /* tick of last decoder output */
 static bool s_burst_signal_seen = false;
 #endif
 
+/* Auto noise-floor calibration (long-press OK). Peak-hold ambient RSSI across
+ * SUBGHZ_NOISE_AUTOCAL_TICKS ticks (100ms each), then set the RSSI threshold to
+ * peak + margin so the receiver sits just above the local noise floor. */
+#define SUBGHZ_NOISE_AUTOCAL_TICKS  8U     /* ~800 ms of sampling */
+#define SUBGHZ_NOISE_AUTOCAL_MARGIN (3.0f) /* dB above measured ambient peak */
+#define SUBGHZ_NOISE_AUTOCAL_MIN    (-85.0f)
+#define SUBGHZ_NOISE_AUTOCAL_MAX    (-45.0f)
+
 const NotificationSequence subghz_sequence_rx = {
     &message_green_255,
 
@@ -566,6 +574,14 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             subghz_unlock(subghz);
             consumed = true;
             break;
+        case SubGhzCustomEventViewReceiverNoiseFloor:
+            /* Arm auto noise-floor calibration; the Tick handler samples ambient RSSI. */
+            subghz->noise_autocal = true;
+            subghz->noise_autocal_ticks = 0;
+            subghz->noise_autocal_peak = SUBGHZ_RAW_THRESHOLD_MIN;
+            notification_message(subghz->notifications, &sequence_blink_cyan_10);
+            consumed = true;
+            break;
         case SubGhzCustomEventViewReceiverNextFrequency:
             subghz_scene_receiver_cycle_frequency(subghz, true);
             consumed = true;
@@ -632,6 +648,21 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             subghz->threshold_rssi, subghz_txrx_radio_device_get_rssi(subghz->txrx));
 
         subghz_receiver_rssi(subghz->subghz_receiver, ret_rssi.rssi);
+
+        if(subghz->noise_autocal) {
+            if(ret_rssi.rssi > subghz->noise_autocal_peak) {
+                subghz->noise_autocal_peak = ret_rssi.rssi;
+            }
+            if(++subghz->noise_autocal_ticks >= SUBGHZ_NOISE_AUTOCAL_TICKS) {
+                float thr = subghz->noise_autocal_peak + SUBGHZ_NOISE_AUTOCAL_MARGIN;
+                if(thr < SUBGHZ_NOISE_AUTOCAL_MIN) thr = SUBGHZ_NOISE_AUTOCAL_MIN;
+                if(thr > SUBGHZ_NOISE_AUTOCAL_MAX) thr = SUBGHZ_NOISE_AUTOCAL_MAX;
+                subghz_threshold_rssi_set(subghz->threshold_rssi, thr);
+                subghz->last_settings->rssi = thr;
+                subghz->noise_autocal = false;
+                notification_message(subghz->notifications, &sequence_double_vibro);
+            }
+        }
 #if SUBGHZ_CAPTURE_UNKNOWN_RAW
         if(ret_rssi.is_above) s_burst_signal_seen = true;
 #endif

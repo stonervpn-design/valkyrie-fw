@@ -88,6 +88,11 @@ static void fiat_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
         }
     }
 
+    /* Arm hold-to-roll: fiat_v1 has a 10-bit authenticated counter. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 10;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     furi_string_cat_printf(
         output,
         "%s %ubit\r\n"

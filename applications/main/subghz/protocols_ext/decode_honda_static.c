@@ -89,15 +89,20 @@ static void honda_static_unpack_compact(uint64_t key, HondaStaticFields* fields)
 }
 
 static uint8_t honda_static_ui_button(uint8_t custom, uint8_t original_btn) {
+    // Mirrors enc_honda_static's 2-page D-pad mapping so the on-screen name
+    // matches the button that will be transmitted.
+    //   Page 0: Up=Lock(1) Down=Unlock(2) Left=Trunk(4) Right=Panic(8)
+    //   Page 1: Up=Remote Start(5) Down=Lock x2(9) Left/Right=replay
+    const uint8_t page = subghz_custom_btn_get_page();
     switch(custom) {
     case SUBGHZ_CUSTOM_BTN_UP:
-        return 0x1U;
+        return (page == 0U) ? 0x1U : 0x5U;
     case SUBGHZ_CUSTOM_BTN_DOWN:
-        return 0x4U;
+        return (page == 0U) ? 0x2U : 0x9U;
     case SUBGHZ_CUSTOM_BTN_LEFT:
-        return 0x8U;
+        return (page == 0U) ? 0x4U : original_btn;
     case SUBGHZ_CUSTOM_BTN_RIGHT:
-        return 0x5U;
+        return (page == 0U) ? 0x8U : original_btn;
     case SUBGHZ_CUSTOM_BTN_OK:
     default:
         return original_btn;
@@ -111,7 +116,23 @@ static void honda_static_decode(const SubGhzDecodeInput* input, FuriString* outp
     HondaStaticFields decoded;
     honda_static_unpack_compact(instance->generic.data, &decoded);
 
-    subghz_custom_btn_set_max(5);
+    /* Advertise the 24-bit rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages for Honda Static. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 24U;
+    subghz_block_generic_global.current_cnt = decoded.counter;
+
+    subghz_custom_btn_set_max(4);
+    subghz_custom_btn_set_pages(true);
+    subghz_custom_btn_set_max_pages(2);
+    /* Seed the "original" (captured) button so the D-pad is live on the TX
+     * screen: transmitter.c gates every direction press on get_original()!=0,
+     * and only the encoder (which runs on actual TX) would otherwise set it,
+     * so without this the first press is swallowed (no selection, no TX, no
+     * counter change). decoded.button is the captured frame's button (non-0). */
+    if(subghz_custom_btn_get_original() == 0) {
+        subghz_custom_btn_set_original(decoded.button);
+    }
     uint8_t display_btn = decoded.button;
     uint8_t custom_btn_id = subghz_custom_btn_get();
     if(custom_btn_id != SUBGHZ_CUSTOM_BTN_OK) {

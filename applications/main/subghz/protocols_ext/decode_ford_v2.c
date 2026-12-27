@@ -3,6 +3,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/ford_v2.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <furi.h>
 #include <string.h>
 
@@ -71,6 +72,11 @@ static const char* ford_v2_button_name(uint8_t btn) {
 static void ford_v2_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderFordV2* instance = input->decoder;
+
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     const uint8_t* k = instance->raw_bytes;
 

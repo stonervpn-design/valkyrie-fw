@@ -69,6 +69,12 @@ static void santa_fe_decode(const SubGhzDecodeInput* input, FuriString* output) 
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderSantaFe* instance = input->decoder;
 
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 32U;
+    subghz_block_generic_global.current_cnt = (uint32_t)(instance->generic.data >> 32);
+
     /* Preview the pressed D-pad button on screen: read the active custom button
      * and remap the displayed button so the info line tracks the selection. */
     subghz_custom_btn_set_max(4);

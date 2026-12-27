@@ -91,6 +91,11 @@ static void chrysler_decode(const SubGhzDecodeInput* input, FuriString* output) 
         break;
     }
 
+    /* Arm hold-to-roll: 6-bit counter (shown as Cnt, held in instance->seed). */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 6;
+    subghz_block_generic_global.current_cnt = instance->seed;
+
     furi_string_cat_printf(
         output,
         "Btn:%02X [%s] Cnt:%02X\r\nChk:%s",

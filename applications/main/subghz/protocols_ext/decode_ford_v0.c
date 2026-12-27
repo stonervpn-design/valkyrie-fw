@@ -46,6 +46,11 @@ static void ford_v0_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderFordV0* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 20U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     
     uint32_t code_found_hi = (uint32_t)(instance->key1 >> 32);
     uint32_t code_found_lo = (uint32_t)(instance->key1 & 0xFFFFFFFF);

@@ -73,6 +73,11 @@ static void suzuki_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderSuzuki* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 20U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     
     uint64_t data = instance->generic.data;
 

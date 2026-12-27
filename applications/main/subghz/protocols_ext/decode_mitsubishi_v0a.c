@@ -3,6 +3,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/mitsubishi_v0a.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 
 struct SubGhzProtocolDecoderMitsubishiV0a {
     SubGhzProtocolDecoderBase base;
@@ -68,6 +69,11 @@ static const char* subghz_protocol_mitsubishi_v0a_get_name_button(uint8_t btn) {
 static void mitsubishi_v0a_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderMitsubishiV0a* instance = input->decoder;
+
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
 
     subghz_protocol_mitsubishi_v0a_check_remote_controller(&instance->generic);

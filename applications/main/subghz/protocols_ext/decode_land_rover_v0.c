@@ -3,6 +3,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/land_rover_v0.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <string.h>
 
 #define LAND_ROVER_V0_BTN_LOCK    0x02U
@@ -60,6 +61,11 @@ static uint8_t land_rover_v0_ui_button(uint8_t custom, uint8_t original_btn) {
 static void land_rover_v0_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderLandRoverV0* instance = input->decoder;
+
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     /* Preview the pressed D-pad button on screen: read the active custom button
      * and remap the displayed button so the info line tracks Lock/Unlock. */

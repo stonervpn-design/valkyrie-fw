@@ -18,6 +18,11 @@ static void fiat_spa_decode(const SubGhzDecodeInput* input, FuriString* output) 
     if(!input || !input->decoder) return;
     SubGhzProtocolCommonFiatSpa* instance = input->decoder;
 
+    /* Arm hold-to-roll: fiat_spa is a cleartext rolling protocol (32-bit hop). */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 32;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     furi_string_cat_printf(
         output,
         "%s %dbit\r\n"

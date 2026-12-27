@@ -214,6 +214,19 @@ static void set_n_text(VariableItem* item, uint8_t n_idx) {
     variable_item_set_current_value_text(item, buf);
 }
 
+/* Tri-state (k=3) blows past GATE_DEBRUIJN_MAX_SYMBOLS beyond N=10
+ * (3^11 = 177k > 70k), so clamp the selected N when F-encoding is active. */
+#define DEBRUIJN_K3_N_MAX 10u
+static void clamp_n_for_enc(App* app) {
+    if(enc_k(app->enc_idx) == 3u && (uint8_t)(N_MIN + app->n_idx) > DEBRUIJN_K3_N_MAX) {
+        app->n_idx = (uint8_t)(DEBRUIJN_K3_N_MAX - N_MIN);
+        if(app->it_n) {
+            variable_item_set_current_value_index(app->it_n, app->n_idx);
+            set_n_text(app->it_n, app->n_idx);
+        }
+    }
+}
+
 static uint8_t nearest_idx(const uint32_t* arr, uint8_t count, uint32_t v) {
     uint8_t best = 0;
     uint32_t bestd = UINT32_MAX;
@@ -272,11 +285,13 @@ static void cfg_enc_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
     app->enc_idx = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, ENC_LABELS[app->enc_idx]);
+    clamp_n_for_enc(app);
 }
 static void cfg_n_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
     app->n_idx = variable_item_get_current_value_index(item);
     set_n_text(item, app->n_idx);
+    clamp_n_for_enc(app);
 }
 static void cfg_tes_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
@@ -649,10 +664,11 @@ static void an_draw_cb(Canvas* canvas, void* model) {
             "Listen %lu.%02lu MHz",
             (unsigned long)(m->freq / 1000000UL),
             (unsigned long)((m->freq % 1000000UL) / 10000UL));
-        canvas_draw_str(canvas, 2, 24, line);
-        canvas_draw_str(canvas, 2, 36, "Press remote 2-3x");
+        canvas_draw_str(canvas, 2, 22, line);
+        canvas_draw_str(canvas, 2, 32, "PWM/binary only");
+        canvas_draw_str(canvas, 2, 42, "Press remote 2-3x");
         snprintf(line, sizeof(line), "pulses: %lu", (unsigned long)m->pulses);
-        canvas_draw_str(canvas, 2, 48, line);
+        canvas_draw_str(canvas, 2, 52, line);
         canvas_draw_str(canvas, 2, 62, "Back to cancel");
         return;
     }

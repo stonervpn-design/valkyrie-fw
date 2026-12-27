@@ -820,6 +820,11 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
                 SubGhzCustomEventViewReceiverDeleteItem, subghz_receiver->context);
         }
         consumed = true;
+    } else if(event->key == InputKeyOk && event->type == InputTypeLong) {
+        /* Long-press OK: arm auto noise-floor calibration (scene samples ambient RSSI). */
+        subghz_receiver->callback(
+            SubGhzCustomEventViewReceiverNoiseFloor, subghz_receiver->context);
+        consumed = true;
     } else if(event->key == InputKeyOk && event->type == InputTypeShort) {
         bool empty_live = false;
         bool has_items = false;

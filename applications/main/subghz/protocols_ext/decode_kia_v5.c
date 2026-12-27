@@ -76,6 +76,11 @@ static void kia_v5_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderKiaV5* instance = input->decoder;
 
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     uint8_t calculated_crc = kia_v5_calculate_crc(instance->generic.data);
     bool crc_valid = (instance->crc == calculated_crc);

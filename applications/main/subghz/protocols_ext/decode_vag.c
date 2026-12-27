@@ -96,6 +96,10 @@ static void vag_decode(const SubGhzDecodeInput* input, FuriString* output) {
     }
 
     if(instance->decrypted) {
+        /* Arm hold-to-roll: VAG cipher (AUT64/TEA) is reversed, 24-bit counter. */
+        subghz_block_generic_global.cnt_is_available = true;
+        subghz_block_generic_global.cnt_length_bit = 24;
+        subghz_block_generic_global.current_cnt = instance->cnt;
         furi_string_cat_printf(
             output,
             "%s %db\r\n"

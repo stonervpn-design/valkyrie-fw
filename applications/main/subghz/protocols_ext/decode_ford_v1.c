@@ -3,6 +3,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/ford_v1.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <string.h>
 
 #define FORD_V1_DATA_BYTES   17
@@ -84,6 +85,11 @@ static void
 static void ford_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderFordV1* instance = input->decoder;
+
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 20U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
 
     uint64_t key1 = instance->generic.data;

@@ -330,18 +330,21 @@ SubGhzProtocolStatus subghz_protocol_encoder_mazda_infinity_deserialize(
     subghz_custom_btn_set_max(3);
     const uint8_t custom_btn_id = subghz_custom_btn_get();
     uint8_t new_btn = original_btn;
+    bool dpad_press = true;
     switch(custom_btn_id) {
     case SUBGHZ_CUSTOM_BTN_UP:    new_btn = MAZDA_INF_BTN_LOCK; break;
     case SUBGHZ_CUSTOM_BTN_DOWN:  new_btn = MAZDA_INF_BTN_UNLOCK; break;
     case SUBGHZ_CUSTOM_BTN_LEFT:  new_btn = MAZDA_INF_BTN_TRUNK; break;
     case SUBGHZ_CUSTOM_BTN_OK:
-    default:                      new_btn = original_btn; break; // exact replay
+    default:                      new_btn = original_btn; dpad_press = false; break; // exact replay
     }
 
-    if(new_btn != original_btn) {
+    if(dpad_press) {
         instance->logical[4] = new_btn;
         // Advance the rolling counter for a genuine (non-replay) press, honoring
-        // an explicit framework override if one is set.
+        // an explicit framework override if one is set. Advance on EVERY deserialize
+        // of a D-pad press (not only when the button changes) so a continuous hold
+        // rolls the counter each re-arm cycle.
         uint32_t new_counter = instance->generic.cnt;
         uint32_t override_cnt = 0U;
         if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
@@ -355,6 +358,12 @@ SubGhzProtocolStatus subghz_protocol_encoder_mazda_infinity_deserialize(
         instance->logical[7] = mazda_inf_checksum(instance->logical);
         instance->generic.btn = new_btn;
         instance->generic.cnt = (uint16_t)new_counter;
+
+        // Persist the advanced logical frame so the next hold re-arm re-reads the
+        // climbed value from the Data field instead of the stale base frame.
+        flipper_format_rewind(flipper_format);
+        flipper_format_insert_or_update_hex(
+            flipper_format, MAZDA_INF_DATA_FIELD, instance->logical, MAZDA_INF_PAYLOAD_BYTES);
     }
 
     mazda_inf_decode_fields(&instance->generic, instance->logical);

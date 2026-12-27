@@ -232,6 +232,18 @@ SubGhzProtocolStatus subghz_protocol_decoder_mitsubishi_v0_serialize(
 
 SubGhzProtocolStatus subghz_protocol_decoder_mitsubishi_v0_deserialize(void* context, FlipperFormat* ff) {
     SubGhzProtocolDecoderMitsubishiV0* instance = context;
-    return subghz_block_generic_deserialize_check_count_bit(&instance->generic, ff, 96); /* frames are always 96-bit; min_count (80, detection floor) rejected valid saves */
+    SubGhzProtocolStatus status =
+        subghz_block_generic_deserialize_check_count_bit(&instance->generic, ff, 96); /* frames are always 96-bit; min_count (80, detection floor) rejected valid saves */
+    if(status != SubGhzProtocolStatusOk) return status;
+
+    /* Recover the 16-bit counter from the packed Key (serial<<24 | cnt<<8 | btn)
+     * and arm hold-to-roll. This protocol shares common_get_string, which can't
+     * publish cnt_is_available, so assert it here in the decoder deserialize
+     * (runs after the transmitter scene's per-refresh reset, before get_string). */
+    instance->generic.cnt = (uint32_t)((instance->generic.data >> 8) & 0xFFFFU);
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+    return status;
 }
 

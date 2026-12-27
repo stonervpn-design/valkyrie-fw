@@ -76,6 +76,11 @@ static void audi_v1_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderAudiV1* instance = input->decoder;
 
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 8U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
 
     audi_v1_extract_fields(&instance->generic, instance->hop, instance->btn_byte);
 

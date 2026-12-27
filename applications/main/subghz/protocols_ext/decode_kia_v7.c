@@ -2,6 +2,7 @@
 #include "subghz_decode_plugin_desc.h"
 #include <string.h>
 #include <lib/subghz/protocols/kia_v7.h>
+#include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
 #include <string.h>
 
@@ -125,6 +126,12 @@ static void kia_v7_decode(const SubGhzDecodeInput* input, FuriString* output) {
     SubGhzProtocolDecoderKiaV7* instance = input->decoder;
 
     kia_v7_decode_key_decoder(instance);
+
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     subghz_custom_btn_set_max(4);
     uint8_t display_btn = (uint8_t)(instance->decoded_button & 0x0FU);

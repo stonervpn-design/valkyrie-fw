@@ -316,27 +316,32 @@ SubGhzProtocolStatus
         instance->decoded.counter = roll & 0x00FFFFFFU;
     }
 
-    // D-pad custom buttons: Up/Down/Left/Right select the Honda button on the TX
-    // screen, OK = exact replay of the captured button. Mapping matches
-    // decode_honda_static's on-screen display (Up=Lock 0x1, Down=0x4, Left=0x8,
-    // Right=0x5). build_packet recomputes the XOR checksum, so each is a valid frame.
+    // D-pad custom buttons across 2 pages (OK = exact replay of captured button).
+    // All 6 real Honda Static buttons are reachable; mapping mirrors
+    // decode_honda_static's on-screen labels. build_packet recomputes the XOR
+    // checksum, so each selection is a valid frame.
+    //   Page 0: Up=Lock(0x1)  Down=Unlock(0x2)  Left=Trunk(0x4)  Right=Panic(0x8)
+    //   Page 1: Up=Remote Start(0x5)  Down=Lock x2(0x9)  Left/Right=replay
     const uint8_t honda_static_original_btn = instance->decoded.button;
     if(subghz_custom_btn_get_original() == 0) {
         subghz_custom_btn_set_original(honda_static_original_btn);
     }
     subghz_custom_btn_set_max(4);
+    subghz_custom_btn_set_pages(true);
+    subghz_custom_btn_set_max_pages(2);
+    const uint8_t honda_static_page = subghz_custom_btn_get_page();
     switch(subghz_custom_btn_get()) {
     case SUBGHZ_CUSTOM_BTN_UP:
-        instance->decoded.button = 0x1U;
+        instance->decoded.button = (honda_static_page == 0U) ? 0x1U : 0x5U;
         break;
     case SUBGHZ_CUSTOM_BTN_DOWN:
-        instance->decoded.button = 0x4U;
+        instance->decoded.button = (honda_static_page == 0U) ? 0x2U : 0x9U;
         break;
     case SUBGHZ_CUSTOM_BTN_LEFT:
-        instance->decoded.button = 0x8U;
+        instance->decoded.button = (honda_static_page == 0U) ? 0x4U : honda_static_original_btn;
         break;
     case SUBGHZ_CUSTOM_BTN_RIGHT:
-        instance->decoded.button = 0x5U;
+        instance->decoded.button = (honda_static_page == 0U) ? 0x8U : honda_static_original_btn;
         break;
     case SUBGHZ_CUSTOM_BTN_OK:
     default:
@@ -354,6 +359,35 @@ SubGhzProtocolStatus
     flipper_format_rewind(flipper_format);
     if(!flipper_format_update_hex(flipper_format, "Key", key_bytes, sizeof(key_bytes))) {
         return SubGhzProtocolStatusErrorParserOthers;
+    }
+
+    /* Persist the incremented counter back to the discrete "Cnt" field. The
+     * decoder's deserialize reads "Cnt"/"Serial"/"Btn" and OVERRIDES the
+     * Key-derived values (honda_static.c), and this encoder likewise reads its
+     * base counter from "Cnt" above. Writing back only "Key" left "Cnt" stale,
+     * so the rolling counter snapped back every transmit (no on-screen counter
+     * change, no cross-press climb).
+     *
+     * Deliberately NOT persisting "Btn": the captured button is the replay base
+     * (OK and page-2 Left/Right = "exact replay of captured button", and
+     * honda_static_original_btn above derives from the stored Btn). Persisting
+     * the selected custom button would drift that base to the last direction
+     * pressed, breaking replay. "Serial" is written for parity with siblings but
+     * is a constant, so it is effectively a no-op. */
+    {
+        uint32_t tmp;
+        flipper_format_rewind(flipper_format);
+        tmp = instance->generic.serial;
+        if(!flipper_format_update_uint32(flipper_format, "Serial", &tmp, 1)) {
+            flipper_format_rewind(flipper_format);
+            flipper_format_insert_or_update_uint32(flipper_format, "Serial", &tmp, 1);
+        }
+        flipper_format_rewind(flipper_format);
+        tmp = instance->generic.cnt;
+        if(!flipper_format_update_uint32(flipper_format, "Cnt", &tmp, 1)) {
+            flipper_format_rewind(flipper_format);
+            flipper_format_insert_or_update_uint32(flipper_format, "Cnt", &tmp, 1);
+        }
     }
 
     flipper_format_rewind(flipper_format);

@@ -25,6 +25,7 @@ struct SubGhzProtocolEncoderKIA {
 
     SubGhzProtocolBlockEncoder encoder;
     SubGhzBlockGeneric generic;
+    uint8_t mitsu; // 1 = 2-button Mitsubishi double-send fob (marker from the saved frame)
 };
 
 static const SubGhzBlockConst subghz_protocol_kia_const = {
@@ -78,7 +79,8 @@ static bool subghz_protocol_encoder_kia_get_upload(SubGhzProtocolEncoderKIA* ins
     if(subghz_custom_btn_get_original() == 0) {
         subghz_custom_btn_set_original(instance->generic.btn);
     }
-    subghz_custom_btn_set_max(4);
+    // Mitsubishi is a 2-button (Lock/Unlock) fob; genuine Kia V0 is 4-button.
+    subghz_custom_btn_set_max(instance->mitsu ? 2 : 4);
 
     size_t index = 0;
     size_t size_upload = (instance->generic.data_count_bit * 2 + 32) * 2 + 540;
@@ -102,9 +104,20 @@ static bool subghz_protocol_encoder_kia_get_upload(SubGhzProtocolEncoderKIA* ins
         instance->generic.cnt = 0;
     }
 
-    uint8_t btn = subghz_custom_btn_get() == SUBGHZ_CUSTOM_BTN_OK ?
-                      subghz_custom_btn_get_original() :
-                      subghz_custom_btn_get();
+    uint8_t cb = subghz_custom_btn_get();
+    uint8_t btn;
+    if(instance->mitsu) {
+        // Mitsubishi button nibbles differ from Kia's: Lock=3, Unlock=4 (Kia uses 1/2).
+        // OK replays the captured button; Up=Lock, Down=Unlock.
+        if(cb == SUBGHZ_CUSTOM_BTN_UP)
+            btn = 3; // Lock
+        else if(cb == SUBGHZ_CUSTOM_BTN_DOWN)
+            btn = 4; // Unlock
+        else
+            btn = subghz_custom_btn_get_original();
+    } else {
+        btn = (cb == SUBGHZ_CUSTOM_BTN_OK) ? subghz_custom_btn_get_original() : cb;
+    }
 
     instance->generic.btn = btn;
 
@@ -238,6 +251,13 @@ SubGhzProtocolStatus subghz_protocol_encoder_kia_deserialize(void* context, Flip
     furi_assert(context);
     SubGhzProtocolEncoderKIA* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
+
+    instance->mitsu = 0;
+    {
+        uint32_t m = 0;
+        flipper_format_rewind(flipper_format);
+        if(flipper_format_read_uint32(flipper_format, "Mitsu", &m, 1) && m) instance->mitsu = 1;
+    }
 
     do {
         ret = subghz_block_generic_deserialize_check_count_bit(

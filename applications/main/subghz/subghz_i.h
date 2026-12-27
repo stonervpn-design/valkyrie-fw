@@ -109,6 +109,17 @@ struct SubGhz {
     SubGhzViewFiatV1Recover* subghz_fiat_v1_recover;
     bool raw_send_only;
 
+    /* Transmitter "hold to roll" state: true while a rolling-counter protocol's
+     * button is held on the emulation screen. Drives the scene-level re-arm loop
+     * that re-transmits with an advancing counter each cycle (fob comfort
+     * open/close), instead of looping one frozen-counter frame. */
+    bool tx_hold_active;
+    /* Custom button (D-pad direction) selected when the hold began. Re-applied
+     * before each re-arm because update_data_show resets the live selection to
+     * OK, which would otherwise make the hold stream the captured button instead
+     * of the held one. */
+    uint8_t tx_hold_btn;
+
     bool save_datetime_set;
     DateTime save_datetime;
 
@@ -124,6 +135,11 @@ struct SubGhz {
     SubGhzFileEncoderWorker* decode_raw_file_worker_encoder;
 
     SubGhzThresholdRssi* threshold_rssi;
+    /* Auto noise-floor calibration (long-press OK in the receiver): peak-hold the
+     * ambient RSSI for a short window, then set the RSSI threshold just above it. */
+    bool noise_autocal;
+    uint8_t noise_autocal_ticks;
+    float noise_autocal_peak;
     uint16_t predefined_count;
     SubGhzRxKeyState rx_key_state;
     SubGhzHistory* history;

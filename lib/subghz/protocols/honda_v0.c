@@ -50,6 +50,31 @@ static uint8_t hv0_gfmul(uint8_t a, uint16_t b) {
 #define HV0_FRAME_BITS   60  // 4-bit header + 56-bit payload
 #define HV0_PAYLOAD_BITS 56
 #define HV0_HEADER       0xF
+// Disambiguation vs Mitsubishi V3 (mitsubishi_v3.c): that fob shares this exact PWM
+// framing (so Honda V0, which does not check byte6, otherwise claims it too and — being
+// registered first — clobbers Mitsubishi V3 on the shared reset). It is distinguished by
+// a keyless CRC-8 (poly 0x7F) in byte6. A 56-bit payload whose byte6 equals that CRC is
+// the Mitsubishi fob with 255/256 confidence, so Honda V0 declines it and lets
+// Mitsubishi V3 claim it. (We do NOT gate on preamble length: the fob sends ~320 pairs
+// but the decoder's contiguous short-run counter reads far fewer under field noise, so a
+// preamble threshold is unreliable.) Cost: a genuine Honda frame whose gfmul byte6
+// coincidentally equals the CRC (1/256 of presses) is skipped — self-correcting on the
+// next press (new counter -> new byte6).
+
+// CRC-8, poly 0x7F, init 0, MSB-first, no reflection — the Mitsubishi V3 authenticator.
+static uint8_t hv0_mitsu_crc8(uint64_t val) {
+    const uint8_t bytes[6] = {
+        (uint8_t)((val >> 48) & 0xFF), (uint8_t)((val >> 40) & 0xFF),
+        (uint8_t)((val >> 32) & 0xFF), (uint8_t)((val >> 24) & 0xFF),
+        (uint8_t)((val >> 16) & 0xFF), (uint8_t)((val >> 8) & 0xFF)};
+    uint8_t crc = 0;
+    for(int i = 0; i < 6; i++) {
+        crc ^= bytes[i];
+        for(int b = 0; b < 8; b++)
+            crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0x7F) : (uint8_t)(crc << 1);
+    }
+    return crc;
+}
 
 typedef enum {
     HV0StepReset = 0,
@@ -118,6 +143,9 @@ static void hv0_finish(SubGhzProtocolDecoderHondaV0* instance) {
 
     if(id == 0 || id == 0xFFFFFF) return;
     if(seq == 0 || seq == 0xFFFF) return;
+
+    // Decline frames that carry a valid Mitsubishi V3 CRC-8; mitsubishi_v3.c claims those.
+    if(byte6 == hv0_mitsu_crc8(val)) return;
 
     instance->decoder.decode_data = val;
     instance->decoder.decode_count_bit = HV0_PAYLOAD_BITS;

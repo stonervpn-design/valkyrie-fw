@@ -123,6 +123,10 @@ static void psa_decode(const SubGhzDecodeInput* input, FuriString* output) {
         subghz_custom_btn_set_original(psa_btn_to_custom(instance->generic.btn));
         subghz_custom_btn_set_max(4);
         uint8_t display_btn = psa_get_btn_code();
+        /* Arm hold-to-roll: PSA cipher (TEA) is reversed, so re-encrypt rolls. */
+        subghz_block_generic_global.cnt_is_available = true;
+        subghz_block_generic_global.cnt_length_bit = 28;
+        subghz_block_generic_global.current_cnt = instance->generic.cnt;
         if(instance->decrypted_type == 0x23) {
             furi_string_printf(
                 output,

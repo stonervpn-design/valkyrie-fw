@@ -30,8 +30,7 @@ struct GateDebruijnTx {
     volatile uint16_t pass; /* 1..passes; > passes means finished */
     size_t sym_idx; /* symbol within current pass */
     uint8_t sub; /* element within the current symbol */
-    bool in_sync; /* emitting the inter-pass sync gap */
-    uint8_t sync_sub; /* 0 = high tick, 1 = long low */
+    bool in_sync; /* emitting the inter-pass sync gap (H tick already sent) */
     volatile uint32_t emitted; /* completed symbols across all passes */
 
     const SubGhzDevice* device; /* selected radio (external if present) */
@@ -106,24 +105,19 @@ static LevelDuration gate_debruijn_tx_yield(void* context) {
         return level_duration_reset();
     }
 
-    /* Inter-pass sync gap. */
+    /* Inter-pass sync gap: the H tick was emitted on entry (below); now emit the
+     * long L and advance to the next pass. */
     if(tx->in_sync) {
-        if(tx->sync_sub == 0) {
-            tx->sync_sub = 1;
-            return level_duration_make(true, tx->cfg.te_short_us);
-        }
         tx->in_sync = false;
-        tx->sync_sub = 0;
         tx->pass++;
         tx->sym_idx = 0;
         tx->sub = 0;
         return level_duration_make(false, tx->cfg.te_short_us * SYNC_LOW_TE);
     }
 
-    /* End of this pass -> begin sync gap (emit its first element now). */
+    /* End of this pass -> begin sync gap (emit its first element, the H tick). */
     if(tx->sym_idx >= tx->sym_per_pass) {
         tx->in_sync = true;
-        tx->sync_sub = 1;
         return level_duration_make(true, tx->cfg.te_short_us);
     }
 
@@ -182,7 +176,6 @@ bool gate_debruijn_tx_start(GateDebruijnTx* tx) {
     tx->sym_idx = 0;
     tx->sub = 0;
     tx->in_sync = false;
-    tx->sync_sub = 0;
     tx->emitted = 0;
 
     bool ok = subghz_devices_set_tx(tx->device) &&

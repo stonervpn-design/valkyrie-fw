@@ -306,6 +306,12 @@ static void kia_v6_decode(const SubGhzDecodeInput* input, FuriString* output) {
 
     kia_v6_decrypt(instance);
 
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 32U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
+
     uint32_t key1_hi = instance->stored_part1_high;
     uint32_t key1_lo = instance->stored_part1_low;
     uint32_t key2_hi = instance->stored_part2_high;

@@ -77,6 +77,11 @@ static void kia_v3_v4_decode(const SubGhzDecodeInput* input, FuriString* output)
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderKiaV3V4* instance = input->decoder;
 
+    /* Advertise the rolling counter so the transmitter "hold to roll"
+     * (fob comfort open/close) re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 16U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     uint64_t yek = compute_yek(instance->generic.data);
     uint32_t key_hi = (uint32_t)(instance->generic.data >> 32);

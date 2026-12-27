@@ -41,6 +41,7 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "MazdaSiemens", "Lock",  "Unlock", "Trunk",  NULL     }, // enc set_max(3): no 4th button
     { "Mitsubishi V0","Lock",  "Unlock", NULL,     NULL     },
     { "Mitsubishi V0-a","Lock","Unlock", "Trunk",  "Horn"   }, // decoder names btn 4 = Horn
+    { "Mitsubishi V3","Lock",  "Unlock", NULL,     NULL     }, // 2-button CRC fob; enc set_max(2)
 
     { "Audi",         "Lock",   "Unlock", "Trunk",  NULL     },
     { "Audi V1",      "Unlock", "Lock",   NULL,     NULL     },
@@ -48,7 +49,7 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { "Mercedes",     "Lock",   "Unlock", "Trunk",  "Aux"    },
     { "Mazda Infinity","Lock",  "Unlock", "Trunk",  NULL     },
     { "HondaV2&V3",   "Unlock", "Lock",   "Trunk",  NULL     },
-    { "Honda Static", "Lock",   "Btn4",   "Btn8",   "Btn5"   },
+    { "Honda Static", "Lock",   "Unlock", "Trunk",  "Panic"  }, // page 2: see page2_table
     { "Renault V0",   "Lock",   "Unlock", NULL,     NULL     },
     { "Fiat V2",      "Unlock", "Lock",   "Trunk",  NULL     },
     { "Land Rover V0","Lock",   NULL,     NULL,     NULL     },
@@ -74,10 +75,33 @@ static const SubGhzBtnLabelEntry label_table[] = {
     { NULL, NULL, NULL, NULL, NULL }
 };
 
+/* Page-2 labels, only for the few protocols that expose a 2nd page of custom
+ * buttons. A NULL direction here = inactive (replay) on page 2. Kept as a
+ * separate small table so the main table stays single-page (no per-row bloat). */
+static const SubGhzBtnLabelEntry page2_table[] = {
+    { "Honda Static", "Remote Start", "Lock x2", NULL, NULL },
+    { NULL, NULL, NULL, NULL, NULL }
+};
+
 const char* subghz_custom_btn_get_label_for_proto(
     const char* proto_name, uint8_t btn_dir) {
 
     if(!proto_name || btn_dir == 0 || btn_dir > 4) return NULL;
+
+    if(subghz_custom_btn_get_page() > 0) {
+        for(const SubGhzBtnLabelEntry* e = page2_table; e->proto; e++) {
+            if(strcmp(e->proto, proto_name) == 0) {
+                switch(btn_dir) {
+                case 1: return e->up;
+                case 2: return e->down;
+                case 3: return e->left;
+                case 4: return e->right;
+                }
+            }
+        }
+        /* proto not page-2-aware: fall through to its page-1 labels (legacy
+         * behaviour for star_line / scher_khan). */
+    }
 
     for(const SubGhzBtnLabelEntry* e = label_table; e->proto; e++) {
         if(strcmp(e->proto, proto_name) == 0) {

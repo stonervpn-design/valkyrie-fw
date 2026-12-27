@@ -3,6 +3,7 @@
 #include <string.h>
 #include <lib/subghz/protocols/mazda_v0.h>
 #include <lib/subghz/blocks/custom_btn_i.h>
+#include <lib/subghz/blocks/generic.h>
 #include <string.h>
 
 typedef struct SubGhzProtocolDecoderMazdaV0 {
@@ -100,6 +101,11 @@ static void mazda_v0_decode_key(SubGhzBlockGeneric* generic) {
 static void mazda_v0_decode(const SubGhzDecodeInput* input, FuriString* output) {
     if(!input || !input->decoder) return;
     SubGhzProtocolDecoderMazdaV0* instance = input->decoder;
+
+    /* Hold-to-roll: advertise rolling counter so the TX re-arm loop engages. */
+    subghz_block_generic_global.cnt_is_available = true;
+    subghz_block_generic_global.cnt_length_bit = 20U;
+    subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
 
     mazda_v0_decode_key(&instance->generic);

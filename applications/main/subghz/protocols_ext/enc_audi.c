@@ -375,16 +375,19 @@ SubGhzProtocolStatus
     subghz_custom_btn_set_max(3);
     const uint8_t custom_btn_id = subghz_custom_btn_get();
     uint8_t new_btn = original_btn;
+    bool dpad_press = true;
     switch(custom_btn_id) {
     case SUBGHZ_CUSTOM_BTN_UP:   new_btn = AUDI_BTN_0; break;
     case SUBGHZ_CUSTOM_BTN_DOWN: new_btn = AUDI_BTN_1; break;
     case SUBGHZ_CUSTOM_BTN_LEFT: new_btn = AUDI_BTN_2; break;
     case SUBGHZ_CUSTOM_BTN_OK:
-    default:                     new_btn = original_btn; break; // exact replay
+    default:                     new_btn = original_btn; dpad_press = false; break; // exact replay
     }
 
-    if(new_btn != original_btn) {
+    if(dpad_press) {
         // Advance the plaintext rolling counter for a genuine (non-replay) press.
+        // Do this on EVERY deserialize of a D-pad press (not only when the button
+        // changes) so a continuous hold rolls the counter each re-arm cycle.
         uint32_t new_counter = instance->generic.cnt;
         uint32_t override_cnt = 0U;
         if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
@@ -397,6 +400,12 @@ SubGhzProtocolStatus
         instance->generic.serial = audi_uid(instance->raw_data);
         instance->generic.btn = new_btn;
         instance->generic.cnt = (uint16_t)new_counter;
+
+        // Persist the advanced frame so the next hold re-arm re-reads the climbed
+        // value from the Data field instead of the stale base frame.
+        flipper_format_rewind(flipper_format);
+        flipper_format_insert_or_update_hex(
+            flipper_format, AUDI_DATA_FIELD, instance->raw_data, AUDI_WIRE_BYTES);
     }
 
     audi_decode_fields(&instance->generic, instance->raw_data);

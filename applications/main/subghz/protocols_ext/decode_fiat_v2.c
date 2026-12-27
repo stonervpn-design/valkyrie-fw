@@ -119,6 +119,11 @@ static void fiat_v2_decode(const SubGhzDecodeInput* input, FuriString* output) {
             fiat_v2_ui_selector(subghz_custom_btn_get(), original_selector);
         uint8_t display_btn =
             (uint8_t)((instance->button & 0x3FU) | ((display_selector & 0x03U) << FIAT_V2_BTN_SHIFT));
+        /* Arm hold-to-roll: only when a HiTag2 key matches so the hop can be
+         * recomputed per press (11-bit counter). Replay-only frames stay un-armed. */
+        subghz_block_generic_global.cnt_is_available = true;
+        subghz_block_generic_global.cnt_length_bit = 11;
+        subghz_block_generic_global.current_cnt = instance->generic.cnt;
         furi_string_cat_printf(
             output,
             "%s %ubit\r\n"
