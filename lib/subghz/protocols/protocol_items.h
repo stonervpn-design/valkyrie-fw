@@ -138,11 +138,9 @@
 #include "mazda_v2.h"
 #include "bmw_v2.h"
 #include "bmw_v3.h"
-#include "bmw_v4.h"
 #include "lexus_v0.h"
 #include "mitsubishi_v1.h"
 #include "mitsubishi_v2.h"
-#include "mitsubishi_v3.h"
 #include "keyfob1.h"
 #include "honda_v0.h"
 #include "honda_v4.h"
@@ -174,7 +172,6 @@
 #include "opel_v0.h"
 #include "continental_rke.h"
 #include "nidec_rke.h"
-#include "siemens_vdo.h"
 #include "hitag2.h"
 #include "alps_rke.h"
 #include "mic6sc2.h"
@@ -202,6 +199,5 @@
 /* ported from doctor-firmware (matched decoder+encoder pairs) */
 #include "datsun_lada.h"
 #include "mercedes_v1.h"
-#include "bmw.h"
 /* 2026-11-25 KAT port (Group B): gate remotes */
 #include "freezer.h"

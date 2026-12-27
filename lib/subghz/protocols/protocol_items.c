@@ -35,7 +35,6 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_fiat_spa,
     &subghz_protocol_subaru,
     &subghz_protocol_mazda_siemens,
-    &subghz_protocol_siemens_vdo,
     &subghz_protocol_kia_v0,
     &subghz_protocol_kia_v1,
     &subghz_protocol_kia_v2,
@@ -54,7 +53,6 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_mazda_v2,
     &subghz_protocol_datsun_lada,
     &subghz_protocol_mercedes_v1,
-    &subghz_protocol_bmw,
     &subghz_protocol_honda_v0,
     &honda_static_protocol,
     &honda_v1_protocol,
@@ -104,7 +102,6 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_psa2,
     &subghz_protocol_opel_v1,
     &subghz_protocol_bmw_cas3,
-    &subghz_protocol_bmw_v4,
 #endif /* VALKYRIE_INCLUDE_AUTO */
 
 #ifdef VALKYRIE_INCLUDE_GATES
