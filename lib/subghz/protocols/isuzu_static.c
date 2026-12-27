@@ -38,6 +38,11 @@
 #define ISUZU_REPEAT_COUNT 10u
 #define ISUZU_HALF_CAP   168u
 #define ISUZU_UPLOAD_CAPACITY 160u
+// KAT false-positive gate: a frame is only reported when the *previous* burst held the
+// identical 64-bit frame less than this long ago. A real fob repeats the same frame every
+// ~70 ms while held; noise, a carrier or a jammer tone decodes once (if at all) and never
+// repeats identically, so it is rejected. (KAT isuzu_static.rs COPY_WITHIN_US.)
+#define ISUZU_COPY_WITHIN_US 200000u
 
 struct SubGhzProtocolDecoderIsuzuStatic {
     SubGhzProtocolDecoderBase base;
@@ -46,6 +51,12 @@ struct SubGhzProtocolDecoderIsuzuStatic {
 
     bool halves[ISUZU_HALF_CAP];
     uint16_t nhalves;
+
+    // Duplicate-frame gate state (microsecond clock + last frame seen).
+    uint64_t clock;
+    uint64_t last_time;
+    uint64_t last_data;
+    bool have_last;
 };
 
 struct SubGhzProtocolEncoderIsuzuStatic {
@@ -267,7 +278,12 @@ static void isuzu_reset_soft(SubGhzProtocolDecoderIsuzuStatic* instance) {
 
 void subghz_protocol_decoder_isuzu_static_reset(void* context) {
     furi_check(context);
-    isuzu_reset_soft(context);
+    SubGhzProtocolDecoderIsuzuStatic* instance = context;
+    isuzu_reset_soft(instance);
+    instance->clock = 0;
+    instance->last_time = 0;
+    instance->last_data = 0;
+    instance->have_last = false;
 }
 
 static void isuzu_push_halves(SubGhzProtocolDecoderIsuzuStatic* instance, bool level, int n) {
@@ -282,13 +298,22 @@ static void isuzu_finalize(SubGhzProtocolDecoderIsuzuStatic* instance) {
     uint64_t data = 0;
     if(instance->nhalves >= (int)ISUZU_FRAME_BITS * 2 - 2 &&
        isuzu_try_all(instance->halves, instance->nhalves, &data)) {
-        instance->generic.data = data;
-        instance->generic.data_count_bit = ISUZU_DATA_BITS;
-        isuzu_parse_fields(&instance->generic);
-        instance->decoder.decode_data = data;
-        instance->decoder.decode_count_bit = ISUZU_DATA_BITS;
-        if(instance->base.callback) {
-            instance->base.callback(&instance->base, instance->base.context);
+        // Only report when the previous burst held the identical frame < 200 ms ago.
+        bool is_copy = instance->have_last && instance->last_data == data &&
+                       (instance->clock - instance->last_time) < ISUZU_COPY_WITHIN_US;
+        instance->last_data = data;
+        instance->last_time = instance->clock;
+        instance->have_last = true;
+
+        if(is_copy) {
+            instance->generic.data = data;
+            instance->generic.data_count_bit = ISUZU_DATA_BITS;
+            isuzu_parse_fields(&instance->generic);
+            instance->decoder.decode_data = data;
+            instance->decoder.decode_count_bit = ISUZU_DATA_BITS;
+            if(instance->base.callback) {
+                instance->base.callback(&instance->base, instance->base.context);
+            }
         }
     }
     instance->nhalves = 0;
@@ -316,6 +341,7 @@ void subghz_protocol_decoder_isuzu_static_feed(void* context, bool level, uint32
     }
 
     instance->decoder.te_last = duration;
+    instance->clock += (uint64_t)duration;
 }
 
 uint8_t subghz_protocol_decoder_isuzu_static_get_hash_data(void* context) {
