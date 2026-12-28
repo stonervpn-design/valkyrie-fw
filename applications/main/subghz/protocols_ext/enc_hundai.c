@@ -274,10 +274,10 @@ SubGhzProtocolStatus
     instance->generic.cnt = instance->raw_data[6];
 
     // [PROTOPIRATE_PORT] custom_btn support. Hundai exposes 3 buttons via the b5
-    // low nibble: Lock=0x01, Unlock=0x02, Trunk=0x09. OK replays the captured
-    // frame byte-identically. A D-pad change re-stamps b5's button nibble (high
-    // nibble preserved) and advances the session counter b6 (with b7 key-index
-    // rollover on wrap) so the emitted frame is a valid fresh press.
+    // low nibble: Lock=0x01, Unlock=0x02, Trunk=0x09. Full rolling emulation: the
+    // session counter b6 advances on EVERY send (with b7 key-index rollover on wrap),
+    // so each emitted frame is the fob's next valid press. A D-pad direction re-stamps
+    // b5's button nibble (high nibble preserved); OK keeps the captured button.
     const uint8_t original_btn = hundai_button(instance->raw_data);
     if(subghz_custom_btn_get_original() == 0) {
         subghz_custom_btn_set_original(original_btn);
@@ -290,24 +290,30 @@ SubGhzProtocolStatus
     case SUBGHZ_CUSTOM_BTN_DOWN: new_btn = HUNDAI_BTN_1; break;
     case SUBGHZ_CUSTOM_BTN_LEFT: new_btn = HUNDAI_BTN_2; break;
     case SUBGHZ_CUSTOM_BTN_OK:
-    default:                     new_btn = original_btn; break; // exact replay
+    default:                     new_btn = original_btn; break;
     }
 
     if(new_btn != original_btn) {
         // Re-stamp the button nibble (preserve b5 high nibble).
         instance->raw_data[5] = (uint8_t)((instance->raw_data[5] & 0xF0U) | (new_btn & 0x0FU));
-        // Advance the session counter (honoring an explicit override if set).
-        uint32_t override_cnt = 0U;
-        if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
-            instance->raw_data[6] = (uint8_t)(override_cnt & 0xFFU);
-        } else {
-            hundai_advance_counter(instance->raw_data);
-        }
-        instance->generic.btn = hundai_button(instance->raw_data);
-        instance->generic.cnt = instance->raw_data[6];
     }
+    // Advance the session counter on every send (honoring an explicit override if set).
+    uint32_t override_cnt = 0U;
+    if(subghz_block_generic_global_counter_override_get(&override_cnt)) {
+        instance->raw_data[6] = (uint8_t)(override_cnt & 0xFFU);
+    } else {
+        hundai_advance_counter(instance->raw_data);
+    }
+    instance->generic.btn = hundai_button(instance->raw_data);
+    instance->generic.cnt = instance->raw_data[6];
 
     hundai_decode_fields(&instance->generic, instance->raw_data);
+
+    // Persist the advanced frame back to Data so the next send (hold re-arm) continues
+    // from the climbed counter instead of re-reading the stale captured frame.
+    flipper_format_rewind(flipper_format);
+    flipper_format_update_hex(
+        flipper_format, HUNDAI_DATA_FIELD, instance->raw_data, HUNDAI_WIRE_BYTES);
 
     uint32_t repeat = HUNDAI_DEFAULT_REPEAT;
     flipper_format_rewind(flipper_format);

@@ -8,7 +8,7 @@ typedef struct SubGhzProtocolDecoderHitag2 SubGhzProtocolDecoderHitag2;
 typedef struct SubGhzProtocolEncoderHitag2 SubGhzProtocolEncoderHitag2;
 
 extern const SubGhzProtocolDecoder subghz_protocol_hitag2_decoder;
-extern const SubGhzProtocolEncoder subghz_protocol_hitag2_encoder;
+/* Encoder is externalized to the SD plugin enc_hitag2.fal (SUBGHZ_ENCODER_EXTERNAL). */
 extern const SubGhzProtocol subghz_protocol_hitag2;
 
 void* subghz_protocol_decoder_hitag2_alloc(SubGhzEnvironment* environment);

@@ -261,12 +261,17 @@ SubGhzProtocolStatus subghz_protocol_encoder_porsche_touareg_deserialize(
         // replay of the loaded frame.
         if(instance->cnt >= 1) {
             uint8_t pkt[8];
+            /* Full rolling emulation: emit the frame for the NEXT counter value, then
+             * keep the climbed counter. compute_frame() applies the protocol's internal
+             * +1, so compute_frame(cnt) yields on-air counter cnt+1 (one press forward). */
             porsche_touareg_compute_frame(
                 instance->serial,
                 instance->btn,
-                (uint16_t)(instance->cnt - 1),
+                instance->cnt,
                 instance->frame_type,
                 pkt);
+            instance->cnt = (uint16_t)(instance->cnt + 1);
+            instance->generic.cnt = instance->cnt;
             instance->generic.data = ppa_bytes_to_u64_be(pkt);
         }
         instance->generic.data_count_bit = PORSCHE_TOUAREG_BIT_COUNT;
@@ -283,6 +288,13 @@ SubGhzProtocolStatus subghz_protocol_encoder_porsche_touareg_deserialize(
         ppa_u64_to_bytes_be(instance->generic.data, key_data);
         if(!flipper_format_update_hex(flipper_format, FF_KEY, key_data, sizeof(key_data))) {
             break;
+        }
+
+        /* Persist the climbed counter so the next send (hold re-arm) continues forward
+         * instead of regenerating this same frame. */
+        {
+            uint32_t cnt_store = instance->generic.cnt;
+            flipper_format_insert_or_update_uint32(flipper_format, "Cnt", &cnt_store, 1);
         }
 
         instance->encoder.is_running = true;

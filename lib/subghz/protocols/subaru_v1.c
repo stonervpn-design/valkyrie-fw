@@ -518,8 +518,14 @@ static bool subaru_v1_get_upload(SubGhzProtocolEncoderSubaruV1* instance) {
     }
     if(subghz_block_generic_global_counter_override_get(&instance->generic.cnt)) {
         instance->generic.cnt &= SUBARU_V1_CNT_MASK;
-        rebuild = true;
+    } else {
+        /* Full rolling emulation: advance the plaintext counter every send so each
+         * emitted frame is the fob's next valid code. subaru_v1_rebuild_payload()
+         * recomputes the check byte; the advanced counter lives in the instance
+         * struct across the hold (cnt_is_available re-arm). */
+        instance->generic.cnt = (instance->generic.cnt + 1U) & SUBARU_V1_CNT_MASK;
     }
+    rebuild = true;
     if(rebuild) subaru_v1_rebuild_payload(&instance->generic);
 
     size_t index = subaru_v1_build_upload(up, cap, &instance->generic);

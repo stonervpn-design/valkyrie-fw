@@ -37,6 +37,7 @@
 #include <lib/subghz/blocks/encoder.h>
 #include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/blocks/math.h>
+#include <lib/subghz/encode_plugin.h>
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -312,22 +313,22 @@ const SubGhzProtocolDecoder subghz_protocol_hitag2_decoder = {
     .get_string = subghz_protocol_decoder_common_get_string,
 };
 
-const SubGhzProtocolEncoder subghz_protocol_hitag2_encoder = {
-    .alloc = NULL,
-    .free = NULL,
-    .deserialize = NULL,
-    .stop = NULL,
-    .yield = NULL,
-};
+/* Rolling encoder lives in the SD plugin enc_hitag2.fal (externalized, like
+ * fiat_v1). It advances the 28-bit counter, recomputes the Hitag2 keystream with
+ * the recovered 48-bit key (valkyrie_hitag2_hell → "Hitag2 Key"/"Hitag2 Epoch",
+ * or hitag2_key_db by UID) and rebuilds the 103-bit frame + checksum. With no key
+ * it replays the stored keystream. */
+static const SubGhzEncoderExternal subghz_protocol_hitag2_encoder_ext =
+    SUBGHZ_ENCODER_EXTERNAL("enc_hitag2");
 
 const SubGhzProtocol subghz_protocol_hitag2 = {
     .name = SUBGHZ_PROTOCOL_HITAG2_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
             SubGhzProtocolFlag_Decodable |
-            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save,
+            SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
     .decoder = &subghz_protocol_hitag2_decoder,
-    .encoder = &subghz_protocol_hitag2_encoder,
+    .encoder = &subghz_protocol_hitag2_encoder_ext.vtable,
 };
 
 // ============================================================================

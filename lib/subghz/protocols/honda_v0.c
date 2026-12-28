@@ -410,6 +410,18 @@ SubGhzProtocolStatus
     flipper_format_rewind(flipper_format);
     flipper_format_read_uint32(flipper_format, "Repeat", (uint32_t*)&instance->encoder.repeat, 1);
     hv0_build_upload(instance);
+    /* Full rolling emulation: persist the rolled payload back to Key so the next send
+     * (hold re-arm) continues from the advanced counter instead of re-reading the base
+     * frame and emitting base+1 forever. */
+    {
+        uint8_t key_data[sizeof(uint64_t)];
+        for(size_t i = 0; i < sizeof(uint64_t); i++) {
+            key_data[sizeof(uint64_t) - 1 - i] =
+                (uint8_t)((instance->generic.data >> (i * 8)) & 0xFF);
+        }
+        flipper_format_rewind(flipper_format);
+        flipper_format_update_hex(flipper_format, "Key", key_data, sizeof(uint64_t));
+    }
     instance->encoder.front = 0;
     instance->encoder.is_running = true;
     return SubGhzProtocolStatusOk;
