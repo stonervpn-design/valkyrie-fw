@@ -115,6 +115,13 @@ static const Preset PRESETS[] = {
     {"Chamberln 8 390", 390000000, 0, 8, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
     {"Chamberln 7 390", 390000000, 0, 7, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
     {"Chamberln 9 315", 315000000, 0, 9, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
+    /* --- DIP-switch brute (framed + repeated; defeats real PT2262/HT12
+     *     receivers the frame-less sweep cannot latch). enc 2 = tri-state
+     *     (3^N), enc 0 = binary (2^N). N = DIP positions. --- */
+    {"PT2262 DIP 8 /F", 433920000, 2, 8, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"PT2262 DIP 10 /F", 433920000, 2, 10, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"PT2262 DIP 8 /F 390", 390000000, 2, 8, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"HT12 DIP 8 bin", 433920000, 0, 8, 320, 640, PMODE_DIAL, GateFrameDip},
 };
 #define PRESET_COUNT (sizeof(PRESETS) / sizeof(PRESETS[0]))
 
@@ -157,6 +164,8 @@ typedef struct {
     uint8_t n;
     AnStatus status;
     char code[20];
+    bool tristate; /* looks like PT2262 tri-state -> offer DIP brute */
+    uint8_t npos; /* DIP positions when tri-state */
 } AnModel;
 
 typedef struct {
@@ -185,6 +194,8 @@ typedef struct {
     uint32_t found_te_long;
     uint8_t found_n;
     bool found_valid;
+    bool found_tristate; /* decoded frame looks like PT2262 tri-state */
+    uint8_t found_npos; /* DIP positions when tri-state */
 
     /* item handles, for preset application */
     VariableItem* it_freq;
@@ -498,6 +509,13 @@ static void start_dialer(App* app) {
         .nbits = app->dial_nbits,
         .repeats = 3, /* real remotes burst each frame ~3x */
         .passes = PASSES[app->passes_idx],
+        /* DIP dialer reads the live encoding / N / te selectors */
+        .enc = enc_encoding(app->enc_idx),
+        .k = enc_k(app->enc_idx),
+        .npos = (uint8_t)(N_MIN + app->n_idx),
+        .te_short = TES_SHORT[app->tes_idx],
+        .te_long = TES_LONG[app->tel_idx],
+        .sync_mult = 0, /* default PT2262 word gap */
     };
 
     app->dialer = gate_dialer_tx_alloc(&cfg);
@@ -507,7 +525,15 @@ static void start_dialer(App* app) {
     uint32_t codes = 0, airtime = 0;
     if(!app->dialer) {
         error = true;
-        snprintf(err, sizeof(err), "Bad dial params\n(nbits=%u)", (unsigned)cfg.nbits);
+        if(cfg.kind == GateFrameDip) {
+            snprintf(
+                err,
+                sizeof(err),
+                "DIP N=%u too big\nor bad params",
+                (unsigned)cfg.npos);
+        } else {
+            snprintf(err, sizeof(err), "Bad dial params\n(nbits=%u)", (unsigned)cfg.nbits);
+        }
     } else {
         codes = gate_dialer_tx_codes(app->dialer);
         airtime = gate_dialer_tx_airtime_ms(app->dialer);
@@ -522,8 +548,8 @@ static void start_dialer(App* app) {
             m->passes = cfg.passes;
             m->codes = codes;
             m->freq = cfg.frequency;
-            m->k = 2;
-            m->n = cfg.nbits;
+            m->k = (cfg.kind == GateFrameDip) ? cfg.k : 2;
+            m->n = (cfg.kind == GateFrameDip) ? cfg.npos : cfg.nbits;
             m->airtime_ms = airtime;
             m->done = false;
             m->error = error;
@@ -616,10 +642,16 @@ static void an_finish(App* app) {
     }
     code[pos] = '\0';
 
+    /* Tri-state classify: if the decoded highs pair into valid PT2262 trits
+     * with at least one 'open' (F), recommend the DIP brute (k=3). */
+    GateDipClassify dc = gate_frame_dip_classify(fr[0].symbols, fr[0].n);
+
     app->found_valid = (status != AnRolling);
     app->found_te_short = fr[0].te_short;
     app->found_te_long = fr[0].te_long;
     app->found_n = fr[0].n;
+    app->found_tristate = dc.is_tristate;
+    app->found_npos = dc.npos;
 
     with_view_model(
         app->an_view,
@@ -630,6 +662,8 @@ static void an_finish(App* app) {
             m->te_long = fr[0].te_long;
             m->n = fr[0].n;
             m->status = status;
+            m->tristate = dc.is_tristate;
+            m->npos = dc.npos;
             strncpy(m->code, code, sizeof(m->code) - 1);
             m->code[sizeof(m->code) - 1] = '\0';
         },
@@ -665,7 +699,7 @@ static void an_draw_cb(Canvas* canvas, void* model) {
             (unsigned long)(m->freq / 1000000UL),
             (unsigned long)((m->freq % 1000000UL) / 10000UL));
         canvas_draw_str(canvas, 2, 22, line);
-        canvas_draw_str(canvas, 2, 32, "PWM/binary only");
+        canvas_draw_str(canvas, 2, 32, "PWM + PT2262 tri");
         canvas_draw_str(canvas, 2, 42, "Press remote 2-3x");
         snprintf(line, sizeof(line), "pulses: %lu", (unsigned long)m->pulses);
         canvas_draw_str(canvas, 2, 52, line);
@@ -685,10 +719,17 @@ static void an_draw_cb(Canvas* canvas, void* model) {
                      (m->status == AnRolling) ? "ROLLING (no brute)" :
                                                 "FIXED? (1 frame)";
     canvas_draw_str(canvas, 2, 36, st);
-    snprintf(line, sizeof(line), "code: %s", m->code);
-    canvas_draw_str(canvas, 2, 48, line);
-    canvas_draw_str(
-        canvas, 2, 62, (m->status == AnRolling) ? "Back to return" : "OK=load  Back=exit");
+    if(m->tristate) {
+        snprintf(line, sizeof(line), "PT2262 tri %u DIP", (unsigned)m->npos);
+        canvas_draw_str(canvas, 2, 48, line);
+    } else {
+        snprintf(line, sizeof(line), "code: %s", m->code);
+        canvas_draw_str(canvas, 2, 48, line);
+    }
+    const char* hint = (m->status == AnRolling) ? "Back to return" :
+                       m->tristate               ? "OK=DIP brute  Back" :
+                                                    "OK=load  Back=exit";
+    canvas_draw_str(canvas, 2, 62, hint);
 }
 
 static bool an_input_cb(InputEvent* event, void* ctx) {
@@ -702,14 +743,27 @@ static bool an_input_cb(InputEvent* event, void* ctx) {
         return true;
     }
     if(event->key == InputKeyOk && app->found_valid) {
-        /* load inferred params into the sweeper config (PWM binary) */
-        app->enc_idx = 0;
-        uint8_t n = app->found_n;
-        if(n < N_MIN) n = N_MIN;
-        if(n > N_MAX) n = N_MAX;
-        app->n_idx = (uint8_t)(n - N_MIN);
         app->tes_idx = nearest_idx(TES_SHORT, TES_SHORT_COUNT, app->found_te_short);
         app->tel_idx = nearest_idx(TES_LONG, TES_LONG_COUNT, app->found_te_long);
+        if(app->found_tristate) {
+            /* recommend the tri-state DIP brute (k=3) for the detected N */
+            uint8_t n = app->found_npos;
+            if(n < N_MIN) n = N_MIN;
+            if(n > N_MAX) n = N_MAX;
+            app->enc_idx = 2; /* PT 0/1/F */
+            app->n_idx = (uint8_t)(n - N_MIN);
+            app->is_dialer = true;
+            app->dial_kind = GateFrameDip;
+            app->dial_nbits = n;
+        } else {
+            /* binary fixed code: load into the PWM sweeper as before */
+            uint8_t n = app->found_n;
+            if(n < N_MIN) n = N_MIN;
+            if(n > N_MAX) n = N_MAX;
+            app->enc_idx = 0;
+            app->n_idx = (uint8_t)(n - N_MIN);
+            app->is_dialer = false;
+        }
         refresh_config_items(app);
         view_dispatcher_switch_to_view(app->vd, ViewConfig);
         return true;

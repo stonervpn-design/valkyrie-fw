@@ -6,7 +6,7 @@ App(
     requires=["gui"],
     stack_size=4 * 1024,
     fap_category="Sub-GHz",
-    fap_version="1.1",
+    fap_version="1.2",
     fap_author="Valkyrie",
-    fap_description="Fixed-code OOK gate brute-forcer. Two engines: De Bruijn sweep (CAME/NICE/Holtek/Ansonic/Linear/FAAC/PT2262) and a frame dialer for framed systems the sweep cannot reach (Chamberlain/Liftmaster Security+ v1). Fixed-code only.",
+    fap_description="Fixed-code OOK gate brute-forcer. Three engines: De Bruijn sweep (CAME/NICE/Holtek/Ansonic/Linear/FAAC/PT2262), a frame dialer for framed systems (Chamberlain/Liftmaster Security+ v1), and a DIP-switch brute that enumerates tri-state PT2262/PT2260 (3^N) and binary HT12 (2^N) remotes as complete, repeated frames. Analyze RX auto-detects tri-state and recommends the brute. Fixed-code only.",
 )

@@ -33,15 +33,20 @@ struct GateDialerTx {
     bool running;
 };
 
-static uint32_t frame_bits_for(const GateDialerTxConfig* cfg) {
-    uint8_t tmp[GATE_FRAME_MAX_BITS];
-    if(cfg->kind == GateFrameChamberlain) {
-        return (uint32_t)gate_frame_chamberlain(0, cfg->nbits, tmp, sizeof(tmp));
-    }
-    return 0;
-}
-
 static size_t build_frame(GateDialerTx* tx, uint32_t code) {
+    if(tx->cfg.kind == GateFrameDip) {
+        return gate_frame_dip_runs(
+            tx->cfg.enc,
+            tx->cfg.k,
+            code,
+            tx->cfg.npos,
+            tx->cfg.te_short,
+            tx->cfg.te_long,
+            tx->cfg.sync_mult,
+            tx->runs,
+            GATE_FRAME_MAX_BITS);
+    }
+    /* Chamberlain: bit array -> run-length merge */
     uint8_t bits[GATE_FRAME_MAX_BITS];
     size_t nb = 0;
     if(tx->cfg.kind == GateFrameChamberlain) {
@@ -51,13 +56,24 @@ static size_t build_frame(GateDialerTx* tx, uint32_t code) {
     return gate_frame_merge(bits, nb, tx->te, tx->runs, GATE_FRAME_MAX_BITS);
 }
 
+/* Total airtime of one frame in microseconds. Every symbol in a given config
+ * has identical total duration (PWM: ts+tl; PT2262: 2*(ts+tl)), so building
+ * code 0 and summing is exact for all codes. */
+static uint64_t frame_us_for(GateDialerTx* tx) {
+    size_t nr = build_frame(tx, 0);
+    uint64_t us = 0;
+    for(size_t i = 0; i < nr; i++) us += tx->runs[i].duration_us;
+    /* leave tx->runs ready for the first yield (run_idx starts at 0) */
+    return us;
+}
+
 uint32_t gate_dialer_tx_codes(const GateDialerTx* tx) {
     return tx ? tx->space : 0;
 }
 
 uint32_t gate_dialer_tx_airtime_ms(const GateDialerTx* tx) {
     if(!tx) return 0;
-    uint64_t frame_us = (uint64_t)frame_bits_for(&tx->cfg) * tx->te;
+    uint64_t frame_us = frame_us_for((GateDialerTx*)tx);
     uint64_t total = frame_us * tx->cfg.repeats * tx->space * tx->cfg.passes;
     return (uint32_t)(total / 1000u);
 }
@@ -69,6 +85,9 @@ GateDialerTx* gate_dialer_tx_alloc(const GateDialerTxConfig* cfg) {
     if(cfg->kind == GateFrameChamberlain) {
         space = gate_frame_chamberlain_space(cfg->nbits);
         te = GATE_FRAME_CHAMBERLAIN_TE;
+    } else if(cfg->kind == GateFrameDip) {
+        space = gate_frame_dip_space(cfg->enc, cfg->k, cfg->npos);
+        te = cfg->te_short; /* base element; DIP runs carry explicit durations */
     }
     if(space == 0 || te == 0) return NULL;
     if(cfg->repeats == 0 || cfg->passes == 0) return NULL;

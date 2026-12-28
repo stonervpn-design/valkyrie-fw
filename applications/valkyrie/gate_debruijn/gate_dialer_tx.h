@@ -25,6 +25,14 @@ typedef struct {
     uint8_t nbits; /* code length (7/8/9 for Chamberlain) */
     uint8_t repeats; /* frames transmitted per code (>=1) */
     uint16_t passes; /* number of full sweeps of the code space */
+
+    /* GateFrameDip only (DIP-switch brute): */
+    GateEncoding enc; /* GateEncPwm (binary) or GateEncPt2262 (tri-state) */
+    uint8_t k; /* 2 (binary) or 3 (tri-state PT2262) */
+    uint8_t npos; /* number of DIP positions (symbols) */
+    uint32_t te_short; /* symbol short element, us */
+    uint32_t te_long; /* symbol long element, us */
+    uint16_t sync_mult; /* trailing low = sync_mult*te_short (0 => default) */
 } GateDialerTxConfig;
 
 typedef struct GateDialerTx GateDialerTx;

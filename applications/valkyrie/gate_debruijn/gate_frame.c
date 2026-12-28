@@ -77,3 +77,100 @@ size_t gate_frame_merge(const uint8_t* bits, size_t nbits, uint32_t te, GateRun*
     }
     return w;
 }
+
+/* --- DIP-switch brute dialer ------------------------------------------------ */
+
+static bool dip_enc_k_ok(GateEncoding enc, uint8_t k) {
+    if(enc == GateEncPwm) return k == 2u; /* binary PWM only */
+    /* PT2262: binary (k=2) or tri-state (k=3) */
+    return (k == 2u) || (k == 3u);
+}
+
+uint32_t gate_frame_dip_space(GateEncoding enc, uint8_t k, uint8_t npos) {
+    if(npos == 0u || !dip_enc_k_ok(enc, k)) return 0u;
+
+    /* must fit the dialer's run buffer: npos symbols + sync H + sync L */
+    uint32_t elems = gate_waveform_elements(enc);
+    if((uint32_t)npos * elems + 2u > GATE_FRAME_MAX_BITS) return 0u;
+
+    /* k^npos with overflow + ceiling guard */
+    uint32_t space = 1u;
+    for(uint8_t i = 0; i < npos; i++) {
+        if(space > GATE_FRAME_DIP_SPACE_MAX / k) return 0u; /* would exceed cap */
+        space *= k;
+    }
+    if(space == 0u || space > GATE_FRAME_DIP_SPACE_MAX) return 0u;
+    return space;
+}
+
+size_t gate_frame_dip_runs(
+    GateEncoding enc,
+    uint8_t k,
+    uint32_t code,
+    uint8_t npos,
+    uint32_t te_short,
+    uint32_t te_long,
+    uint16_t sync_mult,
+    GateRun* out,
+    size_t cap) {
+    if(!out || npos == 0u || te_short == 0u || te_long == 0u) return 0;
+    if(!dip_enc_k_ok(enc, k)) return 0;
+    if(sync_mult == 0u) sync_mult = GATE_FRAME_DIP_SYNC_MULT;
+
+    uint8_t elems = gate_waveform_elements(enc);
+    size_t need = (size_t)npos * elems + 2u; /* symbols + sync H + sync L */
+    if(need > cap || need > GATE_FRAME_MAX_BITS) return 0;
+
+    /* decode code into base-k digits, most-significant first */
+    uint8_t digits[GATE_FRAME_MAX_BITS];
+    uint32_t tmp = code;
+    for(uint8_t i = npos; i > 0; i--) {
+        digits[i - 1] = (uint8_t)(tmp % k);
+        tmp /= k;
+    }
+
+    size_t w = 0;
+    for(uint8_t i = 0; i < npos; i++) {
+        uint8_t sym = digits[i]; /* 0,1 (binary) or 0,1,2='F' (tri-state) */
+        for(uint8_t s = 0; s < elems; s++) {
+            bool level;
+            uint32_t dur;
+            gate_waveform_element(enc, sym, s, te_short, te_long, &level, &dur);
+            out[w].level = level;
+            out[w].duration_us = dur;
+            w++;
+        }
+    }
+    /* PT2262-style sync bit: narrow high, long inter-frame low */
+    out[w].level = true;
+    out[w].duration_us = te_short;
+    w++;
+    out[w].level = false;
+    out[w].duration_us = (uint32_t)sync_mult * te_short;
+    w++;
+    return w;
+}
+
+GateDipClassify gate_frame_dip_classify(const uint8_t* symbols, uint8_t nsym) {
+    GateDipClassify r = {false, 0};
+    if(!symbols || nsym < 2u) return r;
+
+    /* gate_analyze reads the PT2262 sync bit as one trailing short high (0);
+     * drop it so an odd stream pairs up cleanly. */
+    uint8_t nn = nsym;
+    if((nn & 1u) != 0u && symbols[nn - 1u] == 0u) nn--;
+    if(nn < 2u || (nn & 1u) != 0u) return r;
+
+    bool saw_f = false;
+    for(uint8_t j = 0; j + 1u < nn; j += 2u) {
+        uint8_t a = symbols[j] ? 1u : 0u;
+        uint8_t b = symbols[j + 1u] ? 1u : 0u;
+        if(a == 1u && b == 0u) return r; /* "10" never valid in PT2262 -> not tri-state */
+        if(a == 0u && b == 1u) saw_f = true; /* "01" == 'F' */
+        /* "00" and "11" are plain 0/1 */
+    }
+    if(!saw_f) return r; /* no 'F' seen: treat as binary, let caller sweep */
+    r.is_tristate = true;
+    r.npos = (uint8_t)(nn / 2u);
+    return r;
+}

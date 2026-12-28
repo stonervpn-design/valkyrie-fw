@@ -22,6 +22,8 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+#include "gate_waveform.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -32,12 +34,22 @@ extern "C" {
 /** Base element time for the Chamberlain / Liftmaster "code" family (us). */
 #define GATE_FRAME_CHAMBERLAIN_TE 1000u
 
+/** Default trailing inter-frame low, in multiples of te_short, for the DIP
+ * dialer. Matches a real PT2260/PT2262 word gap (~30x te_short, within the
+ * 15..72 guard window Princeton receivers accept). */
+#define GATE_FRAME_DIP_SYNC_MULT 31u
+
+/** Hard ceiling on the DIP brute code space (k^npos). 3^11 = 177147 fits;
+ * 3^12 = 531441 does not. Keeps a sweep bounded to a few hours at most. */
+#define GATE_FRAME_DIP_SPACE_MAX 300000u
+
 /**
  * Supported framed brands for the dialer. The value is the index into the
  * dialer's brand table; names/params live in gate_dialer.
  */
 typedef enum {
     GateFrameChamberlain = 0,
+    GateFrameDip = 1,
 } GateFrameKind;
 
 /**
@@ -72,6 +84,59 @@ typedef struct {
  * the merged run count exceeds cap). The total airtime equals nbits*te.
  */
 size_t gate_frame_merge(const uint8_t* bits, size_t nbits, uint32_t te, GateRun* out, size_t cap);
+
+/* --- DIP-switch brute dialer ------------------------------------------------
+ * Enumerate the full code space of a classic DIP-switch remote and transmit
+ * each candidate as a complete, correctly-framed OOK packet.
+ *
+ * Binary families (CAME/NICE FLO/Holtek HT12, k=2) and tri-state Princeton
+ * PT2262/PT2260 families (k=3: switch positions are '+','0','open', encoded
+ * 1/0/F) are both covered. Each DIP position becomes one symbol (gate_waveform
+ * GateEncPwm for binary, GateEncPt2262 for tri-state), MSB-first, followed by a
+ * PT2262-style sync bit: H(te_short) L(sync_mult * te_short). Receivers that
+ * require a framed, repeated packet (which the De Bruijn sweep cannot provide)
+ * latch on these.
+ */
+
+/** Size of the DIP code space (k^npos), or 0 if invalid / above
+ * GATE_FRAME_DIP_SPACE_MAX, or if npos is too large for the run buffer. */
+uint32_t gate_frame_dip_space(GateEncoding enc, uint8_t k, uint8_t npos);
+
+/**
+ * Build the OOK runs for one DIP candidate.
+ *   enc        : GateEncPwm (binary, k=2) or GateEncPt2262 (tri-state, k=3).
+ *   k          : alphabet size (2 or 3). Must match enc (PWM=2, PT2262=2 or 3).
+ *   code       : candidate index in 0..k^npos-1, interpreted base-k, MSB-first.
+ *   npos       : number of DIP positions (symbols).
+ *   te_short/te_long : symbol element times (us).
+ *   sync_mult  : trailing low = sync_mult * te_short (0 => GATE_FRAME_DIP_SYNC_MULT).
+ *   out, cap   : receives the runs; cap is the number of GateRun available.
+ * Returns the run count, or 0 on invalid input / insufficient cap.
+ */
+size_t gate_frame_dip_runs(
+    GateEncoding enc,
+    uint8_t k,
+    uint32_t code,
+    uint8_t npos,
+    uint32_t te_short,
+    uint32_t te_long,
+    uint16_t sync_mult,
+    GateRun* out,
+    size_t cap);
+
+/* --- analyzer helper: tri-state classification ------------------------------
+ * gate_analyze decodes a PT2262 capture highs-only, yielding 2 bits per symbol
+ * (0->"00", 1->"11", F->"01"). This inspects that decoded bit stream and, if it
+ * pairs up cleanly into valid Princeton trits, reports it as tri-state so the
+ * caller can offer the DIP dialer (k=3) instead of the binary sweep.
+ */
+typedef struct {
+    bool is_tristate; /* true: looks like PT2262 tri-state (pairs in {00,11,01}, >=1 '01') */
+    uint8_t npos; /* DIP positions = decoded_bits / 2 when is_tristate */
+} GateDipClassify;
+
+/** Classify a highs-only decoded symbol stream (symbols are 0/1). */
+GateDipClassify gate_frame_dip_classify(const uint8_t* symbols, uint8_t nsym);
 
 #ifdef __cplusplus
 }
