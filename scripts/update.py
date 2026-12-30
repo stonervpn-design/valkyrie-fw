@@ -5,6 +5,7 @@ import os
 import shutil
 import tarfile
 import zlib
+import struct
 from os.path import exists, join
 
 from flipper.app import App
@@ -33,6 +34,7 @@ class Main(App):
     )
 
     FLASH_BASE = 0x8000000
+    FLASH_TOP = FLASH_BASE + 0x00200000  # 2 MiB internal flash
     FLASH_PAGE_SIZE = 4 * 1024
     MIN_GAP_PAGES = 0
 
@@ -138,7 +140,7 @@ class Main(App):
 
         dfu_size = 0
         if self.args.dfu:
-            dfu_size = os.stat(self.args.dfu).st_size
+            dfu_size = self._dfu_flashed_size(self.args.dfu)
             shutil.copyfile(self.args.dfu, join(self.args.directory, dfu_basename))
         if radiobin_basename:
             shutil.copyfile(
@@ -202,6 +204,28 @@ class Main(App):
         file.save(join(self.args.directory, self.UPDATE_MANIFEST_NAME))
 
         return 0
+
+    def _dfu_flashed_size(self, path):
+        # Actual flashed footprint in bytes (from FLASH_BASE), parsed from the
+        # DfuSe elements. Unlike the raw .dfu file size this EXCLUDES the DfuSe
+        # container prefix/target/element headers and suffix, which are metadata
+        # and are never written to flash. Mirrors flash_budget.py's _dfu_flash_end.
+        with open(path, "rb") as fh:
+            blob = fh.read()
+        if blob[:5] != b"DfuSe":
+            return len(blob)  # not a DfuSe container: conservative fallback
+        pos, end = 11, self.FLASH_BASE
+        for _ in range(blob[10]):
+            if blob[pos:pos + 6] != b"Target":
+                break
+            nelem = struct.unpack_from("<I", blob, pos + 270)[0]
+            pos += 274
+            for _e in range(nelem):
+                addr, size = struct.unpack_from("<II", blob, pos)
+                pos += 8 + size
+                if self.FLASH_BASE <= addr < self.FLASH_TOP:
+                    end = max(end, addr + size)
+        return end - self.FLASH_BASE
 
     def layout_check(self, stage_size, fw_size, radio_addr):
         if stage_size > self.UPDATER_SIZE_THRESHOLD:
