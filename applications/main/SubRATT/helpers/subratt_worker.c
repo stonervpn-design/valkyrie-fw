@@ -558,22 +558,29 @@ bool subratt_worker_subghz_transmit(SubRattWorker* instance, FlipperFormat* flip
 
     subghz_transmitter_deserialize(instance->transmitter, flipper_format);
 
-    subghz_devices_reset(instance->radio_device);
-    subghz_devices_idle(instance->radio_device);
-    subghz_devices_load_preset(instance->radio_device, instance->preset, NULL);
-    subghz_devices_set_frequency(
-        instance->radio_device, instance->frequency);
+    // Turbo Sweep: when the attack loop has pre-armed the radio, the frequency and
+    // preset are already loaded and never change between candidates, so skip the
+    // per-code CC1101 reset/preset/retune - the dominant brute-force dead time.
+    if(!instance->radio_armed) {
+        subghz_devices_reset(instance->radio_device);
+        subghz_devices_idle(instance->radio_device);
+        subghz_devices_load_preset(instance->radio_device, instance->preset, NULL);
+        subghz_devices_set_frequency(instance->radio_device, instance->frequency);
+    }
 
+    const uint8_t poll = instance->radio_armed ? 1 : timeout;
     if(subghz_devices_set_tx(instance->radio_device)) {
         subghz_devices_start_async_tx(
             instance->radio_device, subghz_transmitter_yield, instance->transmitter);
         while(!subghz_devices_is_async_complete_tx(instance->radio_device)) {
-            furi_delay_ms(timeout);
+            furi_delay_ms(poll);
         }
         subghz_devices_stop_async_tx(instance->radio_device);
     }
 
-    subghz_devices_idle(instance->radio_device);
+    if(!instance->radio_armed) {
+        subghz_devices_idle(instance->radio_device);
+    }
 
     subghz_transmitter_stop(instance->transmitter);
     subghz_transmitter_free(instance->transmitter);
@@ -622,6 +629,15 @@ int32_t subratt_worker_thread(void* context) {
     FlipperFormat* flipper_format = flipper_format_string_alloc();
     Stream* stream = flipper_format_get_raw_stream(flipper_format);
     FuriString* replay_line = instance->replay_mode ? furi_string_alloc() : NULL;
+
+    // Turbo Sweep: arm the radio once for the entire attack. Frequency and preset
+    // are constant across every candidate, so tuning here (not per code) collapses
+    // the inter-code dead time from ~12ms of CC1101 reprogramming to zero.
+    subghz_devices_reset(instance->radio_device);
+    subghz_devices_idle(instance->radio_device);
+    subghz_devices_load_preset(instance->radio_device, instance->preset, NULL);
+    subghz_devices_set_frequency(instance->radio_device, instance->frequency);
+    instance->radio_armed = true;
 
     while(instance->worker_running) {
         if(instance->replay_mode) {
@@ -714,7 +730,15 @@ int32_t subratt_worker_thread(void* context) {
             }
         }
 
-        furi_delay_ms(instance->tx_timeout_ms);
+        if(!instance->radio_armed) furi_delay_ms(instance->tx_timeout_ms);
+    }
+
+    // Turbo Sweep: park the radio once the sweep ends.
+    if(instance->radio_armed) {
+        subghz_devices_idle(instance->radio_device);
+        subghz_devices_reset(instance->radio_device);
+        subghz_custom_btns_reset();
+        instance->radio_armed = false;
     }
 
     if(replay_line != NULL) {
