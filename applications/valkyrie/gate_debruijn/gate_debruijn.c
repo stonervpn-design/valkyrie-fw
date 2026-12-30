@@ -31,6 +31,15 @@
 #include <gui/modules/variable_item_list.h>
 #include <notification/notification_messages.h>
 
+#include <lib/subghz/receiver.h>
+#include <lib/subghz/transmitter.h>
+#include <lib/subghz/environment.h>
+#include <lib/subghz/subghz_worker.h>
+#include <lib/subghz/types.h>
+#include <lib/subghz/protocols/base.h>
+#include <lib/subghz/protocols/protocol_items.h>
+#include <flipper_format/flipper_format.h>
+
 extern const uint8_t subghz_device_cc1101_preset_ook_650khz_async_regs[];
 
 #define RX_BUF_PULSES 4096u
@@ -115,6 +124,13 @@ static const Preset PRESETS[] = {
     {"Chamberln 8 390", 390000000, 0, 8, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
     {"Chamberln 7 390", 390000000, 0, 7, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
     {"Chamberln 9 315", 315000000, 0, 9, 1000, 3000, PMODE_DIAL, GateFrameChamberlain},
+    /* --- DIP-switch brute (framed + repeated; defeats real PT2262/HT12
+     *     receivers the frame-less sweep cannot latch). enc 2 = tri-state
+     *     (3^N), enc 0 = binary (2^N). N = DIP positions. --- */
+    {"PT2262 DIP 8 /F", 433920000, 2, 8, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"PT2262 DIP 10 /F", 433920000, 2, 10, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"PT2262 DIP 8 /F 390", 390000000, 2, 8, 390, 1170, PMODE_DIAL, GateFrameDip},
+    {"HT12 DIP 8 bin", 433920000, 0, 8, 320, 640, PMODE_DIAL, GateFrameDip},
 };
 #define PRESET_COUNT (sizeof(PRESETS) / sizeof(PRESETS[0]))
 
@@ -157,6 +173,11 @@ typedef struct {
     uint8_t n;
     AnStatus status;
     char code[20];
+    bool tristate; /* looks like PT2262 tri-state -> offer DIP brute */
+    uint8_t npos; /* DIP positions when tri-state */
+    char proto[28]; /* decoded protocol name */
+    bool decoded; /* a registry protocol recognized the frame */
+    bool rolling; /* decoder says rolling */
 } AnModel;
 
 typedef struct {
@@ -185,6 +206,17 @@ typedef struct {
     uint32_t found_te_long;
     uint8_t found_n;
     bool found_valid;
+    bool found_tristate; /* decoded frame looks like PT2262 tri-state */
+    uint8_t found_npos; /* DIP positions when tri-state */
+
+    /* full-registry decode running alongside the raw pulse capture */
+    SubGhzEnvironment* an_env;
+    SubGhzReceiver* an_rx;
+    SubGhzWorker* an_worker;
+    FlipperFormat* found_fff; /* replayable capture of a decoded fixed frame */
+    char found_proto[32]; /* decoded protocol name, "" if none */
+    bool found_decoded; /* a registry protocol recognized the frame */
+    bool found_rolling_decoded; /* decoder says the frame is a rolling code */
 
     /* item handles, for preset application */
     VariableItem* it_freq;
@@ -212,6 +244,19 @@ static void set_n_text(VariableItem* item, uint8_t n_idx) {
     char buf[8];
     snprintf(buf, sizeof(buf), "%u", (unsigned)(N_MIN + n_idx));
     variable_item_set_current_value_text(item, buf);
+}
+
+/* Tri-state (k=3) blows past GATE_DEBRUIJN_MAX_SYMBOLS beyond N=10
+ * (3^11 = 177k > 70k), so clamp the selected N when F-encoding is active. */
+#define DEBRUIJN_K3_N_MAX 10u
+static void clamp_n_for_enc(App* app) {
+    if(enc_k(app->enc_idx) == 3u && (uint8_t)(N_MIN + app->n_idx) > DEBRUIJN_K3_N_MAX) {
+        app->n_idx = (uint8_t)(DEBRUIJN_K3_N_MAX - N_MIN);
+        if(app->it_n) {
+            variable_item_set_current_value_index(app->it_n, app->n_idx);
+            set_n_text(app->it_n, app->n_idx);
+        }
+    }
 }
 
 static uint8_t nearest_idx(const uint32_t* arr, uint8_t count, uint32_t v) {
@@ -272,11 +317,13 @@ static void cfg_enc_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
     app->enc_idx = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, ENC_LABELS[app->enc_idx]);
+    clamp_n_for_enc(app);
 }
 static void cfg_n_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
     app->n_idx = variable_item_get_current_value_index(item);
     set_n_text(item, app->n_idx);
+    clamp_n_for_enc(app);
 }
 static void cfg_tes_cb(VariableItem* item) {
     App* app = variable_item_get_context(item);
@@ -483,6 +530,13 @@ static void start_dialer(App* app) {
         .nbits = app->dial_nbits,
         .repeats = 3, /* real remotes burst each frame ~3x */
         .passes = PASSES[app->passes_idx],
+        /* DIP dialer reads the live encoding / N / te selectors */
+        .enc = enc_encoding(app->enc_idx),
+        .k = enc_k(app->enc_idx),
+        .npos = (uint8_t)(N_MIN + app->n_idx),
+        .te_short = TES_SHORT[app->tes_idx],
+        .te_long = TES_LONG[app->tel_idx],
+        .sync_mult = 0, /* default PT2262 word gap */
     };
 
     app->dialer = gate_dialer_tx_alloc(&cfg);
@@ -492,7 +546,15 @@ static void start_dialer(App* app) {
     uint32_t codes = 0, airtime = 0;
     if(!app->dialer) {
         error = true;
-        snprintf(err, sizeof(err), "Bad dial params\n(nbits=%u)", (unsigned)cfg.nbits);
+        if(cfg.kind == GateFrameDip) {
+            snprintf(
+                err,
+                sizeof(err),
+                "DIP N=%u too big\nor bad params",
+                (unsigned)cfg.npos);
+        } else {
+            snprintf(err, sizeof(err), "Bad dial params\n(nbits=%u)", (unsigned)cfg.nbits);
+        }
     } else {
         codes = gate_dialer_tx_codes(app->dialer);
         airtime = gate_dialer_tx_airtime_ms(app->dialer);
@@ -507,8 +569,8 @@ static void start_dialer(App* app) {
             m->passes = cfg.passes;
             m->codes = codes;
             m->freq = cfg.frequency;
-            m->k = 2;
-            m->n = cfg.nbits;
+            m->k = (cfg.kind == GateFrameDip) ? cfg.k : 2;
+            m->n = (cfg.kind == GateFrameDip) ? cfg.npos : cfg.nbits;
             m->airtime_ms = airtime;
             m->done = false;
             m->error = error;
@@ -537,6 +599,91 @@ static void start_dialer(App* app) {
 }
 
 /* ---------- analyze (RX) ---------- */
+
+/* Runs on the SubGhzWorker thread. The worker is stopped and joined before an_finish
+ * reads these fields, so no lock is needed. Last recognized frame wins. */
+static void an_decode_cb(SubGhzReceiver* receiver, SubGhzProtocolDecoderBase* base, void* ctx) {
+    UNUSED(receiver);
+    App* app = ctx;
+    if(!base || !base->protocol || !base->protocol->name) return;
+
+    bool rolling = (base->protocol->type == SubGhzProtocolTypeDynamic);
+
+    /* keep a replayable copy of the exact frame we heard */
+    FlipperFormat* fff = flipper_format_string_alloc();
+    SubGhzRadioPreset preset = {
+        .name = furi_string_alloc_set("AM650"),
+        .frequency = FREQS[app->freq_idx],
+        .data = NULL,
+        .data_size = 0,
+    };
+    bool ok =
+        (subghz_protocol_decoder_base_serialize(base, fff, &preset) == SubGhzProtocolStatusOk);
+    furi_string_free(preset.name);
+    if(!ok) {
+        flipper_format_free(fff);
+        return;
+    }
+
+    if(app->found_fff) flipper_format_free(app->found_fff);
+    app->found_fff = fff;
+    strncpy(app->found_proto, base->protocol->name, sizeof(app->found_proto) - 1);
+    app->found_proto[sizeof(app->found_proto) - 1] = 0;
+    app->found_rolling_decoded = rolling;
+    app->found_decoded = true;
+}
+
+/* Re-transmit the exact frame we decoded - the fastest open for a fixed-code gate.
+ * Blocks briefly in the input handler, like any one-shot TX; three bursts cover a
+ * receiver that debounces. */
+static void an_replay(App* app) {
+    if(!app->found_fff) return;
+
+    const SubGhzDevice* dev = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!dev) return;
+
+    subghz_devices_reset(dev);
+    subghz_devices_idle(dev);
+    subghz_devices_load_preset(
+        dev,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(dev, FREQS[app->freq_idx]);
+
+    SubGhzEnvironment* env = subghz_environment_alloc();
+    subghz_environment_set_protocol_registry(env, (void*)&subghz_protocol_registry);
+    SubGhzTransmitter* tx = subghz_transmitter_alloc_init(env, app->found_proto);
+
+    bool sent = false;
+    if(tx && subghz_devices_set_tx(dev)) {
+        notification_message(app->notif, &sequence_blink_start_magenta);
+        for(uint8_t rep = 0; rep < 3; rep++) {
+            flipper_format_rewind(app->found_fff);
+            subghz_transmitter_deserialize(tx, app->found_fff);
+            subghz_devices_start_async_tx(dev, subghz_transmitter_yield, tx);
+            while(!subghz_devices_is_async_complete_tx(dev)) furi_delay_ms(2);
+            subghz_devices_stop_async_tx(dev);
+        }
+        sent = true;
+    }
+    if(tx) {
+        subghz_transmitter_stop(tx);
+        subghz_transmitter_free(tx);
+    }
+    subghz_environment_free(env);
+    subghz_devices_idle(dev);
+    subghz_devices_sleep(dev);
+    radio_device_loader_end(dev);
+    notification_message(app->notif, &sequence_reset_rgb);
+
+    with_view_model(
+        app->an_view,
+        AnModel * m,
+        { snprintf(m->code, sizeof(m->code), "%s", sent ? "replayed x3" : "replay failed"); },
+        true);
+    if(sent) notification_message(app->notif, &sequence_success);
+}
+
 static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
     App* app = ctx;
     size_t i = app->rxlen;
@@ -545,11 +692,26 @@ static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
         app->rxbuf[i].duration = duration;
         app->rxlen = i + 1;
     }
+    /* fork the same edge stream into the full-registry decoder */
+    if(app->an_worker) subghz_worker_rx_callback(level, duration, app->an_worker);
 }
 
 static void an_stop_rx(App* app) {
     if(!app->rx_running) return;
     subghz_devices_stop_async_rx(app->rx_device);
+    if(app->an_worker) {
+        subghz_worker_stop(app->an_worker);
+        subghz_worker_free(app->an_worker);
+        app->an_worker = NULL;
+    }
+    if(app->an_rx) {
+        subghz_receiver_free(app->an_rx);
+        app->an_rx = NULL;
+    }
+    if(app->an_env) {
+        subghz_environment_free(app->an_env);
+        app->an_env = NULL;
+    }
     subghz_devices_idle(app->rx_device);
     subghz_devices_sleep(app->rx_device);
     radio_device_loader_end(app->rx_device);
@@ -601,10 +763,23 @@ static void an_finish(App* app) {
     }
     code[pos] = '\0';
 
+    /* Tri-state classify: if the decoded highs pair into valid PT2262 trits
+     * with at least one 'open' (F), recommend the DIP brute (k=3). */
+    GateDipClassify dc = gate_frame_dip_classify(fr[0].symbols, fr[0].n);
+
     app->found_valid = (status != AnRolling);
     app->found_te_short = fr[0].te_short;
     app->found_te_long = fr[0].te_long;
     app->found_n = fr[0].n;
+    app->found_tristate = dc.is_tristate;
+    app->found_npos = dc.npos;
+
+    /* when a registry protocol recognized the frame it is authoritative about fixed vs
+     * rolling and hands us a name plus a replayable capture */
+    if(app->found_decoded) {
+        status = app->found_rolling_decoded ? AnRolling : AnFixed;
+        app->found_valid = !app->found_rolling_decoded;
+    }
 
     with_view_model(
         app->an_view,
@@ -615,6 +790,12 @@ static void an_finish(App* app) {
             m->te_long = fr[0].te_long;
             m->n = fr[0].n;
             m->status = status;
+            m->tristate = dc.is_tristate;
+            m->npos = dc.npos;
+            m->decoded = app->found_decoded;
+            m->rolling = app->found_rolling_decoded;
+            strncpy(m->proto, app->found_proto, sizeof(m->proto) - 1);
+            m->proto[sizeof(m->proto) - 1] = 0;
             strncpy(m->code, code, sizeof(m->code) - 1);
             m->code[sizeof(m->code) - 1] = '\0';
         },
@@ -649,10 +830,11 @@ static void an_draw_cb(Canvas* canvas, void* model) {
             "Listen %lu.%02lu MHz",
             (unsigned long)(m->freq / 1000000UL),
             (unsigned long)((m->freq % 1000000UL) / 10000UL));
-        canvas_draw_str(canvas, 2, 24, line);
-        canvas_draw_str(canvas, 2, 36, "Press remote 2-3x");
+        canvas_draw_str(canvas, 2, 22, line);
+        canvas_draw_str(canvas, 2, 32, "PWM + PT2262 tri");
+        canvas_draw_str(canvas, 2, 42, "Press remote 2-3x");
         snprintf(line, sizeof(line), "pulses: %lu", (unsigned long)m->pulses);
-        canvas_draw_str(canvas, 2, 48, line);
+        canvas_draw_str(canvas, 2, 52, line);
         canvas_draw_str(canvas, 2, 62, "Back to cancel");
         return;
     }
@@ -666,13 +848,31 @@ static void an_draw_cb(Canvas* canvas, void* model) {
     snprintf(line, sizeof(line), "te %lu/%lu N=%u", (unsigned long)m->te_short, (unsigned long)m->te_long, (unsigned)m->n);
     canvas_draw_str(canvas, 2, 24, line);
     const char* st = (m->status == AnFixed) ? "FIXED code" :
-                     (m->status == AnRolling) ? "ROLLING (no brute)" :
+                     (m->status == AnRolling) ? "ROLLING" :
                                                 "FIXED? (1 frame)";
     canvas_draw_str(canvas, 2, 36, st);
-    snprintf(line, sizeof(line), "code: %s", m->code);
-    canvas_draw_str(canvas, 2, 48, line);
-    canvas_draw_str(
-        canvas, 2, 62, (m->status == AnRolling) ? "Back to return" : "OK=load  Back=exit");
+    if(m->decoded) {
+        snprintf(line, sizeof(line), "%.20s", m->proto);
+        canvas_draw_str(canvas, 2, 48, line);
+    } else if(m->tristate) {
+        snprintf(line, sizeof(line), "PT2262 tri %u DIP", (unsigned)m->npos);
+        canvas_draw_str(canvas, 2, 48, line);
+    } else {
+        snprintf(line, sizeof(line), "code: %s", m->code);
+        canvas_draw_str(canvas, 2, 48, line);
+    }
+    const char* hint;
+    if(m->decoded && m->rolling)
+        hint = "Rolling: RollJam/clone";
+    else if(m->decoded)
+        hint = "OK=REPLAY  Back";
+    else if(m->status == AnRolling)
+        hint = "Back to return";
+    else if(m->tristate)
+        hint = "OK=DIP brute  Back";
+    else
+        hint = "OK=load  Back=exit";
+    canvas_draw_str(canvas, 2, 62, hint);
 }
 
 static bool an_input_cb(InputEvent* event, void* ctx) {
@@ -685,15 +885,33 @@ static bool an_input_cb(InputEvent* event, void* ctx) {
         view_dispatcher_switch_to_view(app->vd, ViewConfig);
         return true;
     }
+    if(event->key == InputKeyOk && app->found_decoded && !app->found_rolling_decoded &&
+       app->found_fff) {
+        an_replay(app);
+        return true;
+    }
     if(event->key == InputKeyOk && app->found_valid) {
-        /* load inferred params into the sweeper config (PWM binary) */
-        app->enc_idx = 0;
-        uint8_t n = app->found_n;
-        if(n < N_MIN) n = N_MIN;
-        if(n > N_MAX) n = N_MAX;
-        app->n_idx = (uint8_t)(n - N_MIN);
         app->tes_idx = nearest_idx(TES_SHORT, TES_SHORT_COUNT, app->found_te_short);
         app->tel_idx = nearest_idx(TES_LONG, TES_LONG_COUNT, app->found_te_long);
+        if(app->found_tristate) {
+            /* recommend the tri-state DIP brute (k=3) for the detected N */
+            uint8_t n = app->found_npos;
+            if(n < N_MIN) n = N_MIN;
+            if(n > N_MAX) n = N_MAX;
+            app->enc_idx = 2; /* PT 0/1/F */
+            app->n_idx = (uint8_t)(n - N_MIN);
+            app->is_dialer = true;
+            app->dial_kind = GateFrameDip;
+            app->dial_nbits = n;
+        } else {
+            /* binary fixed code: load into the PWM sweeper as before */
+            uint8_t n = app->found_n;
+            if(n < N_MIN) n = N_MIN;
+            if(n > N_MAX) n = N_MAX;
+            app->enc_idx = 0;
+            app->n_idx = (uint8_t)(n - N_MIN);
+            app->is_dialer = false;
+        }
         refresh_config_items(app);
         view_dispatcher_switch_to_view(app->vd, ViewConfig);
         return true;
@@ -705,6 +923,13 @@ static void start_analyze(App* app) {
     app->rxlen = 0;
     app->rx_elapsed_ms = 0;
     app->found_valid = false;
+    app->found_decoded = false;
+    app->found_rolling_decoded = false;
+    app->found_proto[0] = 0;
+    if(app->found_fff) {
+        flipper_format_free(app->found_fff);
+        app->found_fff = NULL;
+    }
 
     with_view_model(
         app->an_view,
@@ -733,6 +958,20 @@ static void start_analyze(App* app) {
         (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
     subghz_devices_set_frequency(app->rx_device, FREQS[app->freq_idx]);
     subghz_devices_flush_rx(app->rx_device);
+
+    app->an_env = subghz_environment_alloc();
+    subghz_environment_set_protocol_registry(app->an_env, (void*)&subghz_protocol_registry);
+    app->an_rx = subghz_receiver_alloc_init(app->an_env);
+    subghz_receiver_set_filter(app->an_rx, SubGhzProtocolFlag_Decodable);
+    subghz_receiver_set_rx_callback(app->an_rx, an_decode_cb, app);
+    app->an_worker = subghz_worker_alloc();
+    subghz_worker_set_overrun_callback(
+        app->an_worker, (SubGhzWorkerOverrunCallback)subghz_receiver_reset);
+    subghz_worker_set_pair_callback(
+        app->an_worker, (SubGhzWorkerPairCallback)subghz_receiver_decode);
+    subghz_worker_set_context(app->an_worker, app->an_rx);
+    subghz_worker_start(app->an_worker);
+
     subghz_devices_start_async_rx(app->rx_device, an_rx_cb, app);
     app->rx_running = true;
     notification_message(app->notif, &sequence_blink_start_cyan);
@@ -839,6 +1078,7 @@ static void app_free(App* app) {
     furi_timer_stop(app->timer);
     furi_timer_stop(app->an_timer);
     an_stop_rx(app);
+    if(app->found_fff) flipper_format_free(app->found_fff);
     furi_timer_free(app->timer);
     furi_timer_free(app->an_timer);
     txl_free(app);
