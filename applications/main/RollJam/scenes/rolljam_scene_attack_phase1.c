@@ -1,6 +1,7 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_cc1101_ext.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 #include <stdio.h>
 
 // Gates the "PRESS KEYFOB" prompt on seed completion (see Phase 2) so a fast
@@ -67,7 +68,8 @@ void rolljam_scene_attack_phase1_on_enter(void* context) {
         FontSecondary, "[BACK] cancel");
     view_dispatcher_switch_to_view(app->view_dispatcher, RollJamViewWidget);
 
-    rolljam_ext_set_flux_capacitor(app->hw_index == HwIndex_FluxCapacitor);
+    rolljam_ext_set_flux_capacitor(
+        app->hw_index == HwIndex_FluxCapacitor || app->hw_index == HwIndex_Horizon);
 
     // Resolve the capture radio first so the jammer can pick the OTHER radio.
     rolljam_radio_open(app);
@@ -91,7 +93,7 @@ void rolljam_scene_attack_phase1_on_enter(void* context) {
 
     FuriTimer* timer = furi_timer_alloc(
         phase1_timer_callback, FuriTimerTypePeriodic, app);
-    furi_timer_start(timer, 30); // fast enough to sample a fob's RSSI burst
+    furi_timer_start(timer, 10); // fast enough to catch a brief fob RSSI burst
 
     scene_manager_set_scene_state(
         app->scene_manager, RollJamSceneAttackPhase1, (uint32_t)timer);
@@ -117,12 +119,18 @@ bool rolljam_scene_attack_phase1_on_event(void* context, SceneManagerEvent event
                 return true;
             }
 
+            // Decode-verify BEFORE cleanup quantises the timing (slot 0).
+            rolljam_decode_describe(
+                &app->signal_first, app->decode_info[0], sizeof(app->decode_info[0]),
+                &app->decode_cnt[0], &app->decode_has_cnt[0]);
+
             rolljam_signal_cleanup(&app->signal_first);
             app->signal_first.valid = true;
 
             notification_message(app->notification, &sequence_success);
-            FURI_LOG_I(TAG, "Phase1: 1st signal captured! size=%d",
-                       (int)app->signal_first.size);
+            FURI_LOG_I(TAG, "Phase1: 1st signal captured! size=%d decode=%s",
+                       (int)app->signal_first.size,
+                       app->decode_info[0][0] ? app->decode_info[0] : "raw");
 
             scene_manager_next_scene(app->scene_manager, RollJamSceneAttackPhase2);
             return true;

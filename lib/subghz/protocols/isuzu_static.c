@@ -27,6 +27,7 @@
 #include "../blocks/decoder.h"
 #include "../blocks/encoder.h"
 #include "../blocks/generic.h"
+#include "../blocks/custom_btn.h"
 
 #include <string.h>
 
@@ -38,6 +39,11 @@
 #define ISUZU_REPEAT_COUNT 10u
 #define ISUZU_HALF_CAP   168u
 #define ISUZU_UPLOAD_CAPACITY 160u
+// KAT false-positive gate: a frame is only reported when the *previous* burst held the
+// identical 64-bit frame less than this long ago. A real fob repeats the same frame every
+// ~70 ms while held; noise, a carrier or a jammer tone decodes once (if at all) and never
+// repeats identically, so it is rejected. (KAT isuzu_static.rs COPY_WITHIN_US.)
+#define ISUZU_COPY_WITHIN_US 200000u
 
 struct SubGhzProtocolDecoderIsuzuStatic {
     SubGhzProtocolDecoderBase base;
@@ -46,6 +52,12 @@ struct SubGhzProtocolDecoderIsuzuStatic {
 
     bool halves[ISUZU_HALF_CAP];
     uint16_t nhalves;
+
+    // Duplicate-frame gate state (microsecond clock + last frame seen).
+    uint64_t clock;
+    uint64_t last_time;
+    uint64_t last_data;
+    bool have_last;
 };
 
 struct SubGhzProtocolEncoderIsuzuStatic {
@@ -90,6 +102,57 @@ const SubGhzProtocol subghz_protocol_isuzu_static = {
 static void isuzu_parse_fields(SubGhzBlockGeneric* instance) {
     instance->btn = (uint8_t)((instance->data >> 28) & 0xF);
     instance->data_count_bit = ISUZU_DATA_BITS;
+}
+
+// ---- Custom d-pad button (Lock/Unlock) switching on the TX screen ----
+//
+// The fob has two buttons: Lock (byte 4 high nibble 0x2, e.g. 25/27) and Unlock
+// (0x4, e.g. 41/43). KAT shows byte 4's low nibble carries a per-press toggle in
+// bit 1 and bit 0 = 1, while bit 2 tracks the button (set for Lock, clear for
+// Unlock). To synthesise the other button from a captured frame we rewrite byte 4
+// only: swap the high nibble and bit 2, and keep the captured toggle/low bits, so
+// Lock<->Unlock reproduce KAT's observed 25/27 <-> 41/43 pairs. Everything else in
+// the 64-bit frame (the fob ID and fixed tail) is preserved from the capture.
+// [UNVERIFIED on a real truck: emitting a button that was not itself captured.]
+
+static uint8_t isuzu_nibble_to_custom(uint8_t nib) {
+    switch(nib) {
+    case 0x2:
+        return SUBGHZ_CUSTOM_BTN_UP; // Lock
+    case 0x4:
+        return SUBGHZ_CUSTOM_BTN_DOWN; // Unlock
+    default:
+        return 0;
+    }
+}
+
+static uint8_t isuzu_byte4_for_custom(uint8_t sel, uint8_t cur_b4) {
+    uint8_t low = cur_b4 & 0x03u; // keep bit1 (toggle) + bit0
+    switch(sel) {
+    case SUBGHZ_CUSTOM_BTN_UP:
+        return (uint8_t)(0x20u | low | 0x04u); // Lock  -> 0x2(5/7)
+    case SUBGHZ_CUSTOM_BTN_DOWN:
+        return (uint8_t)(0x40u | low); // Unlock -> 0x4(1/3)
+    default:
+        return cur_b4;
+    }
+}
+
+// Apply the active custom-button selection to the 64-bit frame (byte 4 = bits 31..24).
+static uint64_t isuzu_apply_custom_btn(uint64_t data) {
+    uint8_t orig_nib = (uint8_t)((data >> 28) & 0xF);
+    uint8_t orig_custom = isuzu_nibble_to_custom(orig_nib);
+    if(orig_custom && subghz_custom_btn_get_original() == 0) {
+        subghz_custom_btn_set_original(orig_custom);
+    }
+    subghz_custom_btn_set_max(2);
+    uint8_t sel = (subghz_custom_btn_get() == SUBGHZ_CUSTOM_BTN_OK) ?
+                      subghz_custom_btn_get_original() :
+                      subghz_custom_btn_get();
+    if(sel == 0) return data; // unknown original button: leave the frame unchanged
+    uint8_t cur_b4 = (uint8_t)((data >> 24) & 0xFF);
+    uint8_t new_b4 = isuzu_byte4_for_custom(sel, cur_b4);
+    return (data & ~((uint64_t)0xFF << 24)) | ((uint64_t)new_b4 << 24);
 }
 
 // Decode a half-bit array as Manchester from phase 0. On success writes the 64-bit
@@ -215,6 +278,8 @@ SubGhzProtocolStatus
     if(instance->generic.data_count_bit != ISUZU_DATA_BITS) {
         return SubGhzProtocolStatusErrorValueBitCount;
     }
+    // Re-encode for the d-pad-selected button (Lock/Unlock) before building the upload.
+    instance->generic.data = isuzu_apply_custom_btn(instance->generic.data);
     isuzu_parse_fields(&instance->generic);
     flipper_format_read_uint32(flipper_format, "Repeat", (uint32_t*)&instance->encoder.repeat, 1);
     instance->encoder.front = 0;
@@ -267,7 +332,12 @@ static void isuzu_reset_soft(SubGhzProtocolDecoderIsuzuStatic* instance) {
 
 void subghz_protocol_decoder_isuzu_static_reset(void* context) {
     furi_check(context);
-    isuzu_reset_soft(context);
+    SubGhzProtocolDecoderIsuzuStatic* instance = context;
+    isuzu_reset_soft(instance);
+    instance->clock = 0;
+    instance->last_time = 0;
+    instance->last_data = 0;
+    instance->have_last = false;
 }
 
 static void isuzu_push_halves(SubGhzProtocolDecoderIsuzuStatic* instance, bool level, int n) {
@@ -282,13 +352,22 @@ static void isuzu_finalize(SubGhzProtocolDecoderIsuzuStatic* instance) {
     uint64_t data = 0;
     if(instance->nhalves >= (int)ISUZU_FRAME_BITS * 2 - 2 &&
        isuzu_try_all(instance->halves, instance->nhalves, &data)) {
-        instance->generic.data = data;
-        instance->generic.data_count_bit = ISUZU_DATA_BITS;
-        isuzu_parse_fields(&instance->generic);
-        instance->decoder.decode_data = data;
-        instance->decoder.decode_count_bit = ISUZU_DATA_BITS;
-        if(instance->base.callback) {
-            instance->base.callback(&instance->base, instance->base.context);
+        // Only report when the previous burst held the identical frame < 200 ms ago.
+        bool is_copy = instance->have_last && instance->last_data == data &&
+                       (instance->clock - instance->last_time) < ISUZU_COPY_WITHIN_US;
+        instance->last_data = data;
+        instance->last_time = instance->clock;
+        instance->have_last = true;
+
+        if(is_copy) {
+            instance->generic.data = data;
+            instance->generic.data_count_bit = ISUZU_DATA_BITS;
+            isuzu_parse_fields(&instance->generic);
+            instance->decoder.decode_data = data;
+            instance->decoder.decode_count_bit = ISUZU_DATA_BITS;
+            if(instance->base.callback) {
+                instance->base.callback(&instance->base, instance->base.context);
+            }
         }
     }
     instance->nhalves = 0;
@@ -316,6 +395,7 @@ void subghz_protocol_decoder_isuzu_static_feed(void* context, bool level, uint32
     }
 
     instance->decoder.te_last = duration;
+    instance->clock += (uint64_t)duration;
 }
 
 uint8_t subghz_protocol_decoder_isuzu_static_get_hash_data(void* context) {
@@ -342,6 +422,8 @@ SubGhzProtocolStatus
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize(&instance->generic, flipper_format);
     if(ret == SubGhzProtocolStatusOk) {
         if(instance->generic.data_count_bit == ISUZU_DATA_BITS) {
+            // Reflect the d-pad-selected button so the TX screen shows Lock/Unlock.
+            instance->generic.data = isuzu_apply_custom_btn(instance->generic.data);
             isuzu_parse_fields(&instance->generic);
         } else {
             ret = SubGhzProtocolStatusErrorValueBitCount;
@@ -368,11 +450,12 @@ void subghz_protocol_decoder_isuzu_static_get_string(void* context, FuriString* 
         break;
     }
 
+    // Btn in [brackets] so the TX screen (txsc_btn_label) extracts the button name.
     furi_string_cat_printf(
         output,
         "%s 64bit\r\n"
         "Data:%08lX%08lX\r\n"
-        "Btn:%s",
+        "Btn:[%s]",
         instance->generic.protocol_name,
         (unsigned long)(instance->generic.data >> 32),
         (unsigned long)(instance->generic.data & 0xFFFFFFFF),

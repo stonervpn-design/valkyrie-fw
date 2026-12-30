@@ -65,11 +65,28 @@ const char* hw_names[] = {
     "Pingequa",
     "AIO v1.4",
     "Flux Cap",
+    "Horizon",
 };
 
 const char* attack_mode_names[] = {
     "RollJam",
     "RollingPWN",
+    "RollBack",
+};
+
+const char* rb_order_names[] = {
+    "Forward",
+    "Reverse",
+};
+
+const uint8_t rb_repeat_values[] = {1, 2, 3, 4, 5};
+
+const char* rb_repeat_names[] = {
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
 };
 
 const char* cap_radio_names[] = {
@@ -86,6 +103,32 @@ const char* pwn_count_names[] = {
     "5",
 };
 
+const uint8_t burst_values[] = {1, 2, 3, 4, 5};
+
+const char* burst_names[] = {
+    "1x",
+    "2x",
+    "3x",
+    "4x",
+    "5x",
+};
+
+const uint32_t gap_values[] = {10, 20, 40, 60, 100, 150};
+
+const char* gap_names[] = {
+    "10ms",
+    "20ms",
+    "40ms",
+    "60ms",
+    "100ms",
+    "150ms",
+};
+
+const char* cont_names[] = {
+    "Off",
+    "On",
+};
+
 void (*const rolljam_scene_on_enter_handlers[])(void*) = {
     rolljam_scene_menu_on_enter,
     rolljam_scene_attack_phase1_on_enter,
@@ -94,6 +137,9 @@ void (*const rolljam_scene_on_enter_handlers[])(void*) = {
     rolljam_scene_result_on_enter,
     rolljam_scene_rollingpwn_capture_on_enter,
     rolljam_scene_rollingpwn_replay_on_enter,
+    rolljam_scene_rollback_capture_on_enter,
+    rolljam_scene_rollback_replay_on_enter,
+    rolljam_scene_continuous_on_enter,
 };
 
 bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
@@ -104,6 +150,9 @@ bool (*const rolljam_scene_on_event_handlers[])(void*, SceneManagerEvent) = {
     rolljam_scene_result_on_event,
     rolljam_scene_rollingpwn_capture_on_event,
     rolljam_scene_rollingpwn_replay_on_event,
+    rolljam_scene_rollback_capture_on_event,
+    rolljam_scene_rollback_replay_on_event,
+    rolljam_scene_continuous_on_event,
 };
 
 void (*const rolljam_scene_on_exit_handlers[])(void*) = {
@@ -114,6 +163,9 @@ void (*const rolljam_scene_on_exit_handlers[])(void*) = {
     rolljam_scene_result_on_exit,
     rolljam_scene_rollingpwn_capture_on_exit,
     rolljam_scene_rollingpwn_replay_on_exit,
+    rolljam_scene_rollback_capture_on_exit,
+    rolljam_scene_rollback_replay_on_exit,
+    rolljam_scene_continuous_on_exit,
 };
 
 const SceneManagerHandlers rolljam_scene_handlers = {
@@ -148,6 +200,14 @@ static RollJamApp* rolljam_app_alloc(void) {
     app->pwn_count_index = PwnCountIndex_3;
     app->pwn_target = pwn_count_values[PwnCountIndex_3];
     app->pwn_captured = 0;
+    app->rb_order_index = RBOrder_Forward;
+    app->rb_repeat_index = RBRepeat_2;
+    app->burst_index = BurstIndex_3;
+    app->tx_burst = burst_values[BurstIndex_3];
+    app->gap_index = GapIndex_40;
+    app->tx_gap_ms = gap_values[GapIndex_40];
+    app->cont_index = ContIndex_Off;
+    app->rb_hold_slot = 0;
     app->radio_device = NULL;
 
     app->pwn_seq = malloc(sizeof(RawSignal) * ROLLJAM_PWN_MAX);

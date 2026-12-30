@@ -102,6 +102,7 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_psa2,
     &subghz_protocol_opel_v1,
     &subghz_protocol_bmw_cas3,
+    &subghz_protocol_bmw_v4,
 #endif /* VALKYRIE_INCLUDE_AUTO */
 
 #ifdef VALKYRIE_INCLUDE_GATES

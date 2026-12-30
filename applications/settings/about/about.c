@@ -104,56 +104,6 @@ static DialogMessageButton valkyrie_info_screen2(DialogsApp* dialogs, DialogMess
     return result;
 }
 
-static DialogMessageButton valkyrie_info_screen3(DialogsApp* dialogs, DialogMessage* message) {
-     DialogMessageButton result;
-
-    const char* screen_header = "        Special Thanks\n";
-
-    const char* screen_text = "         Adam Alioa  (z4men)\n"
-                              "For his tireless support,\ncontributions and patience\nYou rock, Adam!";
-    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, screen_text, 0, 11, AlignLeft, AlignTop);
-    result = dialog_message_show(dialogs, message);
-    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
-
-    return result;
-
-}
-
-static DialogMessageButton valkyrie_info_screen4(DialogsApp* dialogs, DialogMessage* message) {
-     DialogMessageButton result;
-
-    const char* screen_header = " Friends of Valkyrie Team\n";
-
-    const char* screen_text = "@VYNKO @Baguanfa @777\n   @MitchMalik  @Greml1n\n@ArthurK @rrboys795 @MOB";
-    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, screen_text, 0, 11, AlignLeft, AlignTop);
-    result = dialog_message_show(dialogs, message);
-    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
-
-    return result;
-
-}
-
-static DialogMessageButton valkyrie_info_screen5(DialogsApp* dialogs, DialogMessage* message) {
-     DialogMessageButton result;
-
-    const char* screen_header = "      TO MY LOVE\n";
-
-    const char* screen_text = "Samantha $ammyB Bloomfield\n"
-                              "You are my One,\nThank you for loving me!\n''I'm Almost finished I swear!''";
-    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, screen_text, 0, 11, AlignLeft, AlignTop);
-    result = dialog_message_show(dialogs, message);
-    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
-
-    return result;
-
-}
-
 static DialogMessageButton hw_version_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
     FuriString* buffer;
@@ -227,9 +177,6 @@ static DialogMessageButton fw_version_screen(DialogsApp* dialogs, DialogMessage*
 const AboutDialogScreen about_screens[] = {
     valkyrie_info_screen,
     valkyrie_info_screen2,
-    valkyrie_info_screen3,
-    valkyrie_info_screen4,
-    valkyrie_info_screen5,
     product_screen,
     compliance_screen,
     address_screen,

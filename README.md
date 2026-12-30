@@ -332,8 +332,7 @@ README.md            ← This file
 
 <div align="center">
   <sub>Valkyrie v2.0 &nbsp;·&nbsp; valkyriecustomfirmware@gmail.com<br>
-Michael Joyce, also known as <b>AussieMike86</b><br>
-Adam Alioa, also known as <b>z4men</b>
+Michael Joyce, also known as <b>AussieMike86</b>
   </sub>
 </div>
 

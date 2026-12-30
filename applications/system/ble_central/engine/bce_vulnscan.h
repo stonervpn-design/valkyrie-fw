@@ -28,7 +28,8 @@ typedef enum {
 typedef struct {
     BceVulnSeverity sev;
     uint16_t handle; /* 0 = device/link-level finding */
-    char text[64];
+    char text[64]; /* the finding (what) */
+    const char* detail; /* static one-line "why it matters" (never NULL) */
 } BceVulnFinding;
 
 /* Fills up to `max` findings (sorted High -> Info) and returns how many were

@@ -115,8 +115,27 @@ static void test_long_value_truncates(void) {
     bce_device_free(d);
 }
 
+static void test_findings_have_detail(void) {
+    uint8_t uu[2];
+    u16(uu, 0xFE59);
+    BceDevice* d = bce_device_alloc(ADDR, 0);
+    bce_device_add_service(d, 0x0010, 0x0020, uu, 2);
+    BceVulnFinding out[16];
+    BceLinkFacts lf = {.addr_type = 0, .has_name = true};
+    size_t n = bce_vulnscan_run(d, lf, out, 16);
+    CHECK(n >= 2, "detail: multiple findings produced");
+    for(size_t i = 0; i < n; i++) {
+        CHECK(out[i].detail != NULL, "detail: every finding has a non-NULL detail");
+        CHECK(out[i].detail && strlen(out[i].detail) > 0, "detail: non-empty");
+    }
+    /* the DFU finding (High, sorted first) explains the OTA/firmware risk */
+    CHECK(out[0].detail && strstr(out[0].detail, "firmware") != NULL, "detail: DFU names firmware risk");
+    bce_device_free(d);
+}
+
 int main(void) {
     test_dfu_service_high();
+    test_findings_have_detail();
     test_vendor_writable_high();
     test_dis_disclosure_value();
     test_empty_tree();

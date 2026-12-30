@@ -1,6 +1,10 @@
 #include "rolljam_scene.h"
 #include "../helpers/rolljam_receiver.h"
+#include "../helpers/rolljam_decode.h"
 #include <stdio.h>
+
+// Persists while DialogEx shows it.
+static char s_pwn_text[128];
 
 static void rollingpwn_replay_dialog_callback(DialogExResult result, void* context) {
     RollJamApp* app = context;
@@ -12,16 +16,23 @@ static void rollingpwn_replay_dialog_callback(DialogExResult result, void* conte
 }
 
 static void rollingpwn_replay_show_menu(RollJamApp* app) {
-    char text[96];
+    // Decode-verify: decode any slot not already decoded (e.g. a loaded
+    // sequence) and show whether the captured counters are consecutive.
+    for(uint8_t i = 0; i < app->pwn_captured && i < ROLLJAM_PWN_MAX; i++) {
+        if(app->decode_info[i][0] == '\0') rolljam_decode_slot(app, i);
+    }
+    char summary[32];
+    rolljam_decode_sequence_summary(app, summary, sizeof(summary));
+
     snprintf(
-        text,
-        sizeof(text),
-        "%d consecutive codes ready.\nReplay in order to roll\nthe counter window.",
-        (int)app->pwn_captured);
+        s_pwn_text,
+        sizeof(s_pwn_text),
+        "%d codes ready.\n%s\nReplay to roll the window.",
+        (int)app->pwn_captured, summary);
 
     dialog_ex_reset(app->dialog_ex);
     dialog_ex_set_header(app->dialog_ex, "RollingPWN", 64, 2, AlignCenter, AlignTop);
-    dialog_ex_set_text(app->dialog_ex, text, 64, 18, AlignCenter, AlignTop);
+    dialog_ex_set_text(app->dialog_ex, s_pwn_text, 64, 18, AlignCenter, AlignTop);
     dialog_ex_set_left_button_text(app->dialog_ex, "Save");
     dialog_ex_set_right_button_text(app->dialog_ex, "Replay");
     dialog_ex_set_result_callback(app->dialog_ex, rollingpwn_replay_dialog_callback);

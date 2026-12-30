@@ -45,8 +45,15 @@ bool rolljam_scene_attack_phase3_on_event(void* context, SceneManagerEvent event
 
     if(event.type == SceneManagerEventTypeCustom) {
         if(event.event == RollJamEventPhase3Done) {
-            scene_manager_next_scene(
-                app->scene_manager, RollJamSceneResult);
+            // Continuous RollJam: loop (keep jamming + roll the held code
+            // forward on each further press) instead of ending at Result.
+            if(app->cont_index == ContIndex_On) {
+                scene_manager_next_scene(
+                    app->scene_manager, RollJamSceneContinuous);
+            } else {
+                scene_manager_next_scene(
+                    app->scene_manager, RollJamSceneResult);
+            }
             return true;
         }
     }
