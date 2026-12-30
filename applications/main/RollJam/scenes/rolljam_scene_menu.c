@@ -2,8 +2,8 @@
 #include "../helpers/rolljam_receiver.h"
 #include <dialogs/dialogs.h>
 
-#define ROLLJAM_MENU_START_INDEX 12
-#define ROLLJAM_MENU_LOAD_INDEX  13
+#define ROLLJAM_MENU_START_INDEX 13
+#define ROLLJAM_MENU_LOAD_INDEX  14
 
 // Browse /ext/subghz for a .sub and load it as a RollBack sequence.
 static bool rolljam_rb_browse_and_load(RollJamApp* app) {
@@ -83,6 +83,13 @@ static void menu_hw_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     app->hw_index = index;
     variable_item_set_current_value_text(item, hw_names[index]);
+}
+
+static void menu_ext_pa_changed(VariableItem* item) {
+    RollJamApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->ext_pa_index = index;
+    variable_item_set_current_value_text(item, ext_pa_names[index]);
 }
 
 static void menu_attack_changed(VariableItem* item) {
@@ -287,6 +294,17 @@ void rolljam_scene_menu_on_enter(void* context) {
         app);
     variable_item_set_current_value_index(hw_item, app->hw_index);
     variable_item_set_current_value_text(hw_item, hw_names[app->hw_index]);
+
+    // External module PA (TX_EN on PC3). Auto uses the board default; On/Off force
+    // it so any amp-capable CC1101 module keys its PA on jam + replay.
+    VariableItem* ext_pa_item = variable_item_list_add(
+        app->var_item_list,
+        "Ext PA",
+        ExtPa_COUNT,
+        menu_ext_pa_changed,
+        app);
+    variable_item_set_current_value_index(ext_pa_item, app->ext_pa_index);
+    variable_item_set_current_value_text(ext_pa_item, ext_pa_names[app->ext_pa_index]);
 
     variable_item_list_add(
         app->var_item_list,

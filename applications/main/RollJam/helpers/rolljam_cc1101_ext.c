@@ -545,6 +545,11 @@ void rolljam_int_jammer_stop(RollJamApp* app) {
 void rolljam_jammer_start(RollJamApp* app) {
     if(app->jamming_active) return;
 
+    // Resolve the external PA (TX_EN/PC3) for THIS jam regardless of which scene
+    // started it (RollJam phase1, Continuous, RollBack re-arm). Keeps the amp
+    // correct even if the board / Ext PA setting changed since the radio opened.
+    rolljam_ext_set_flux_capacitor(rolljam_pa_enabled(app->hw_index, app->ext_pa_index));
+
     // Jam on whichever radio is NOT capturing. Keyed on the ACTUAL resolved radio
     // so an absent external module (fallback to internal) never jams and captures
     // on the same chip.

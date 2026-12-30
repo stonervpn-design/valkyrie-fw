@@ -88,6 +88,22 @@ typedef enum {
 
 extern const char* hw_names[];
 
+// External module PA control (TX_EN on PC3). Auto = use the selected board's
+// default (on for amp modules: Horizon, Flux Cap, Pingequa high-gain). On/Off
+// force the PA line regardless of board, so any CC1101 module with a PA works.
+typedef enum {
+    ExtPa_Auto = 0,
+    ExtPa_On,
+    ExtPa_Off,
+    ExtPa_COUNT,
+} ExtPaIndex;
+
+extern const char* ext_pa_names[];
+
+// Resolve whether the external module PA (TX_EN/PC3) should be driven high for
+// TX & jam: the Ext PA override wins, otherwise the selected board's default.
+bool rolljam_pa_enabled(HwIndex hw, ExtPaIndex pa);
+
 // Which attack the app runs.
 typedef enum {
     AttackMode_RollJam = 0, // jam + capture 2 codes + replay the 1st
@@ -243,6 +259,7 @@ typedef struct {
     ModIndex mod_index;
     JamOffIndex jam_offset_index;
     HwIndex hw_index;
+    ExtPaIndex ext_pa_index;
     AttackMode attack_mode;
     CapRadioIndex cap_radio_index;
     PwnCountIndex pwn_count_index;

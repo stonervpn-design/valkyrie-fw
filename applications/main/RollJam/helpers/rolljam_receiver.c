@@ -560,8 +560,7 @@ void rolljam_radio_open(RollJamApp* app) {
     // PC3). Flux Capacitor and Horizon 433 Pro both expose the E07-433M20S TX_EN
     // line. This gates the replay-TX amp in rolljam_tx_one for ALL modes (RollJam,
     // RollingPWN, RollBack) — not just the RollJam attack scene, which sets it too.
-    rolljam_ext_set_flux_capacitor(
-        app->hw_index == HwIndex_FluxCapacitor || app->hw_index == HwIndex_Horizon);
+    rolljam_ext_set_flux_capacitor(rolljam_pa_enabled(app->hw_index, app->ext_pa_index));
     subghz_devices_reset(app->radio_device);
     subghz_devices_idle(app->radio_device);
     FURI_LOG_I(TAG, "Radio open: %s", app->radio_is_external ? "EXTERNAL" : "INTERNAL");

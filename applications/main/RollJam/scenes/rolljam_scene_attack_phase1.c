@@ -68,8 +68,7 @@ void rolljam_scene_attack_phase1_on_enter(void* context) {
         FontSecondary, "[BACK] cancel");
     view_dispatcher_switch_to_view(app->view_dispatcher, RollJamViewWidget);
 
-    rolljam_ext_set_flux_capacitor(
-        app->hw_index == HwIndex_FluxCapacitor || app->hw_index == HwIndex_Horizon);
+    rolljam_ext_set_flux_capacitor(rolljam_pa_enabled(app->hw_index, app->ext_pa_index));
 
     // Resolve the capture radio first so the jammer can pick the OTHER radio.
     rolljam_radio_open(app);

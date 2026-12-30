@@ -68,6 +68,31 @@ const char* hw_names[] = {
     "Horizon",
 };
 
+const char* ext_pa_names[] = {
+    "Auto",
+    "On",
+    "Off",
+};
+
+// Default PA (TX_EN on PC3) per board. The E07-433M20S PA/LNA modules (Flux
+// Capacitor, Horizon 433 Pro) and the Pingequa high-gain boards key their PA via
+// PC3 driven high on TX; driving PC3 on a board that doesn't use it is harmless.
+static const bool hw_default_pa[HwIndex_COUNT] = {
+    [HwIndex_CC1101]        = false,
+    [HwIndex_BFFB]          = false,
+    [HwIndex_Pingequa]      = true,
+    [HwIndex_AIO]           = false,
+    [HwIndex_FluxCapacitor] = true,
+    [HwIndex_Horizon]       = true,
+};
+
+bool rolljam_pa_enabled(HwIndex hw, ExtPaIndex pa) {
+    if(pa == ExtPa_On) return true;
+    if(pa == ExtPa_Off) return false;
+    if((unsigned)hw >= (unsigned)HwIndex_COUNT) return false;
+    return hw_default_pa[hw];
+}
+
 const char* attack_mode_names[] = {
     "RollJam",
     "RollingPWN",
@@ -195,6 +220,7 @@ static RollJamApp* rolljam_app_alloc(void) {
     app->jam_offset_index = JamOffIndex_700k;
     app->jam_offset_hz = jam_offset_values[JamOffIndex_700k];
     app->hw_index = HwIndex_CC1101;
+    app->ext_pa_index = ExtPa_Auto;
     app->attack_mode = AttackMode_RollJam;
     app->cap_radio_index = CapRadio_Internal;
     app->pwn_count_index = PwnCountIndex_3;
