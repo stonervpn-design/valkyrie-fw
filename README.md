@@ -247,6 +247,32 @@ install, no GitHub account or login needed.
 
 ## Installing Valkyrie
 
+> ### ⚠️ Flash the right file — do this and you will not brick your Flipper
+>
+> Valkyrie ships in two builds — **`auto`** (automotive) and **`gates`** (gate/garage). Pick **one**. Within that build, **which package you flash depends on whether your Flipper is already on Valkyrie's Full BLE stack:**
+>
+> | Your situation | Flash this | Why |
+> |---|---|---|
+> | **First Valkyrie install**, or coming from stock / Momentum / Unleashed / any other firmware | **`valkyrie-v2.1-<build>-fullble.tgz`** | Installs the firmware **and** swaps your BLE radio to the Full stack Valkyrie needs. Do this **once**. |
+> | **Already running Valkyrie v2.1.x** (so you're already on the Full stack) | **`valkyrie-v2.1-<build>.tgz`** | Radio-less update — firmware only, never touches the radio. Faster, zero stack-swap risk. **This is most updates.** |
+> | qFlipper **DFU recovery**, or you know you're on the Full stack | `valkyrie-v2.1-<build>.dfu` | Raw core image, radio-less. |
+> | Just the Full BLE stack on its own | `valkyrie-fullble-stack.tgz` | Standalone Light → Full stack swap. |
+>
+> Replace `<build>` with `auto` or `gates`. **Not sure which stack you're on?** Check **Settings → System → Device Info** (or qFlipper's info panel): a **Full** radio stack reads ~**152 KB**. If in doubt, flash the **`-fullble`** file — it is safe and puts you in the right state.
+>
+> #### The don't-brick checklist (matters most for a `-fullble` / stack-swap flash)
+>
+> 1. **Battery ≥ 50%, and keep the Flipper on USB power for the whole flash.** A BLE-stack swap runs through the radio's FUS and **must not lose power or be interrupted** — that is the one thing that genuinely bricks a device.
+> 2. **Don't touch it during the update.** A `-fullble` flash reboots into FUS and back; the screen can look frozen for **1–2 minutes**. Leave it alone until it reboots to the Valkyrie desktop on its own.
+> 3. **Don't unplug, press buttons, or let it sleep / power off** mid-update.
+> 4. **Use a current tool** — the Web Installer, or **qFlipper v1.3.3+**.
+> 5. **One build only** — flash `auto` **or** `gates`; never mix packages from both.
+> 6. **Let the download finish** — a truncated `.tgz` fails the update; re-download if unsure.
+>
+> ⚠️ **Do not flash the `-fullble` / `fullble-stack` bundles from v2.1.4 or earlier** — they could brick on the Light → Full swap. Use **v2.1.5 or later** (the radio-less `.tgz` / `.dfu` from older releases were never affected).
+>
+> **If a flash ever goes wrong, your Flipper is recoverable** — see [If your Flipper won't boot after flashing](#if-your-flipper-wont-boot-after-flashing).
+
 ### Via Web Installer (recommended)
 
 Install Valkyrie directly from your browser — no software required.
@@ -267,8 +293,8 @@ Install Valkyrie directly from your browser — no software required.
 
 1. Connect your Flipper to your computer via USB.
 2. Open **qFlipper** (v1.3.3 or later).
-3. Click **Install from file** and select the Valkyrie `.tgz` update package.
-4. qFlipper flashes the firmware and copies resources automatically.
+3. Click **Install from file** and select the Valkyrie `.tgz` for your build — `-fullble` for a first install / coming from another firmware, or the plain radio-less `.tgz` if you're already on Valkyrie v2.1.x (see the table above).
+4. qFlipper flashes the firmware and copies resources automatically. **Leave it on USB power and don't touch it until it reboots** — a `-fullble` flash swaps the BLE stack and can look frozen for a minute or two.
 5. The Flipper reboots. On first boot the Valkyrie Setup Wizard runs.
 
 ### Via SD card (Valkyrie File Browser)
@@ -290,6 +316,18 @@ a new Valkyrie release entirely on-device — no PC or SD card swap needed.
 
 > **After an update:** The Valkyrie Setup Wizard runs once on the first boot.
 > Your PIN, name, settings, and saved files are all preserved.
+
+---
+
+### If your Flipper won't boot after flashing
+
+A failed flash is **recoverable** — the USB bootloader is always intact (the firmware never locks it). If the screen stays black, Bluetooth is dead, or it won't boot past the logo:
+
+1. **Enter DFU mode:** hold **LEFT + BACK** together for ~30 seconds, then release **BACK** while still holding **LEFT**, until the screen shows the blue DFU state.
+2. Open **qFlipper** — it detects the device and offers **Repair**. Let it reinstall the bootloader, radio stack, and firmware (keep it on USB power; don't interrupt).
+3. Once it boots again, flash **v2.1.5 or later** using the table above.
+
+> If qFlipper doesn't see the device, use a known-good **data** USB cable (not charge-only) and a different port, then repeat the DFU button hold.
 
 ---
 
