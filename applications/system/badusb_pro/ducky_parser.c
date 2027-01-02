@@ -577,6 +577,16 @@ bool ducky_parser_parse_line(const char* raw_line, ScriptToken* token, char* err
     return false;
 }
 
+/** True if the (already whitespace-trimmed) line's first word is exactly `kw`
+ *  (followed by end-of-line or whitespace). Used for the REM_BLOCK/END_REM
+ *  multi-line comment, which older builds treated as unknown commands. */
+static bool ducky_line_is_kw(const char* line, const char* kw) {
+    size_t kl = strlen(kw);
+    if(strncmp(line, kw, kl) != 0) return false;
+    char c = line[kl];
+    return c == '\0' || c == ' ' || c == '\t';
+}
+
 /* ════════════════════════════════════════════════════════════════════════════
  *  Parse an entire file
  * ════════════════════════════════════════════════════════════════════════════ */
@@ -602,6 +612,7 @@ bool ducky_parser_parse_file(
     FuriString* line_buf = furi_string_alloc();
     uint16_t line_no = 0;
     bool success = true;
+    bool in_rem_block = false;
 
     while(stream_read_line(stream, line_buf)) {
         line_no++;
@@ -614,6 +625,17 @@ bool ducky_parser_parse_file(
         ducky_strip_trailing(trimmed);
         const char* tp = ducky_skip_ws(trimmed);
         if(*tp == '\0') continue;
+
+        /* Multi-line comment block: REM_BLOCK ... END_REM (DuckyScript 3). Everything
+         * between is ignored so it no longer aborts the load as an unknown command. */
+        if(in_rem_block) {
+            if(ducky_line_is_kw(tp, "END_REM")) in_rem_block = false;
+            continue;
+        }
+        if(ducky_line_is_kw(tp, "REM_BLOCK")) {
+            in_rem_block = true;
+            continue;
+        }
 
         if(*out_count >= max_tokens) {
             snprintf(err_msg, 128, "Too many commands (max %d)", max_tokens);

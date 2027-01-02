@@ -72,6 +72,10 @@ static void app_alloc(BadUsbProApp* app) {
     app->settings_default_delay = 100; /* 100 ms between commands — sane default */
     app->usb_restored = false;
 
+    /* Picker starts at the scripts root; subfolders are navigable from there. */
+    strncpy(app->current_dir, BADUSB_PRO_SCRIPTS_PATH, sizeof(app->current_dir) - 1);
+    app->current_dir[sizeof(app->current_dir) - 1] = '\0';
+
     script_engine_init(&app->engine);
 
     /* ── GUI ─────────────────────────────────────────────── */
@@ -175,36 +179,65 @@ static void scan_script_files(BadUsbProApp* app) {
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
 
-    /* Ensure directory exists */
+    /* Ensure the scripts root exists (never the subfolder — those are user-made). */
     if(!storage_dir_exists(storage, BADUSB_PRO_SCRIPTS_PATH)) {
         storage_simply_mkdir(storage, BADUSB_PRO_SCRIPTS_PATH);
     }
 
+    /* If we're inside a subfolder, entry 0 is the "up one level" link. */
+    if(strcmp(app->current_dir, BADUSB_PRO_SCRIPTS_PATH) != 0 &&
+       app->file_count < BADUSB_PRO_MAX_FILES) {
+        strncpy(app->file_list[app->file_count], "..", 63);
+        app->file_list[app->file_count][63] = '\0';
+        app->file_is_dir[app->file_count] = true;
+        app->file_count++;
+    }
+
+    /* Pass 1: read the current directory. Keep subfolders AND .ds/.txt scripts.
+     * (Older builds passed NULL for FileInfo, so they could not see folders at all
+     * and ignored the common .txt payload extension — both fixed here.) */
     File* dir = storage_file_alloc(storage);
-    if(storage_dir_open(dir, BADUSB_PRO_SCRIPTS_PATH)) {
+    if(storage_dir_open(dir, app->current_dir)) {
         char name[64];
+        FileInfo finfo;
 
-        while(storage_dir_read(dir, NULL, name, sizeof(name)) &&
-              app->file_count < BADUSB_PRO_MAX_FILES) {
-            /* Check .ds extension */
-            size_t len = strlen(name);
-            if(len >= 3 && strcmp(name + len - 3, ".ds") == 0) {
-                strncpy(app->file_list[app->file_count], name, 63);
-                app->file_list[app->file_count][63] = '\0';
+        while(app->file_count < BADUSB_PRO_MAX_FILES &&
+              storage_dir_read(dir, &finfo, name, sizeof(name))) {
+            if(name[0] == '\0') continue;
 
-                submenu_add_item(
-                    app->file_browser,
-                    app->file_list[app->file_count],
-                    app->file_count,
-                    file_browser_cb,
-                    app);
-
-                app->file_count++;
+            bool is_dir = file_info_is_dir(&finfo);
+            if(!is_dir) {
+                size_t len = strlen(name);
+                bool is_script = (len >= 3 && strcmp(name + len - 3, ".ds") == 0) ||
+                                 (len >= 4 && strcmp(name + len - 4, ".txt") == 0);
+                if(!is_script) continue;
             }
+
+            strncpy(app->file_list[app->file_count], name, 63);
+            app->file_list[app->file_count][63] = '\0';
+            app->file_is_dir[app->file_count] = is_dir;
+            app->file_count++;
         }
     }
     storage_dir_close(dir);
     storage_file_free(dir);
+
+    /* Pass 2: list folders first (trailing "/"), then scripts. The submenu index is
+     * always the file_list index, so folders-first display keeps callbacks correct. */
+    char label[72];
+    for(uint8_t i = 0; i < app->file_count; i++) {
+        if(!app->file_is_dir[i]) continue;
+        if(strcmp(app->file_list[i], "..") == 0) {
+            submenu_add_item(app->file_browser, "[ .. ]", i, file_browser_cb, app);
+        } else {
+            snprintf(label, sizeof(label), "%s/", app->file_list[i]);
+            submenu_add_item(app->file_browser, label, i, file_browser_cb, app);
+        }
+    }
+    for(uint8_t i = 0; i < app->file_count; i++) {
+        if(app->file_is_dir[i]) continue;
+        submenu_add_item(app->file_browser, app->file_list[i], i, file_browser_cb, app);
+    }
 
     /* Add settings entry at the bottom */
     submenu_add_item(app->file_browser, "[Settings]", 0xFF, file_browser_cb, app);
@@ -227,12 +260,36 @@ static void file_browser_cb(void* ctx, uint32_t index) {
 
     if(index >= app->file_count) return;
 
-    /* Build full path */
+    /* Directory entry → navigate instead of loading a script. */
+    if(app->file_is_dir[index]) {
+        if(strcmp(app->file_list[index], "..") == 0) {
+            /* Up one level, but never above the scripts root. */
+            char* slash = strrchr(app->current_dir, '/');
+            if(slash && slash != app->current_dir) *slash = '\0';
+            if(strlen(app->current_dir) < strlen(BADUSB_PRO_SCRIPTS_PATH)) {
+                strncpy(app->current_dir, BADUSB_PRO_SCRIPTS_PATH, sizeof(app->current_dir) - 1);
+                app->current_dir[sizeof(app->current_dir) - 1] = '\0';
+            }
+        } else {
+            size_t cur = strlen(app->current_dir);
+            snprintf(
+                app->current_dir + cur,
+                sizeof(app->current_dir) - cur,
+                "/%s",
+                app->file_list[index]);
+        }
+        scan_script_files(app); /* refresh the submenu in place */
+        view_dispatcher_switch_to_view(app->view_dispatcher, ViewFileBrowser);
+        return;
+    }
+
+    /* Build full path from the directory we're currently browsing. Field widths are
+     * bounded (191 + '/' + 63 = 255) so it always fits script_path[256]. */
     snprintf(
         app->script_path,
         sizeof(app->script_path),
-        "%s/%s",
-        BADUSB_PRO_SCRIPTS_PATH,
+        "%.191s/%.63s",
+        app->current_dir,
         app->file_list[index]);
     strncpy(app->script_name, app->file_list[index], sizeof(app->script_name) - 1);
     app->script_name[sizeof(app->script_name) - 1] = '\0';

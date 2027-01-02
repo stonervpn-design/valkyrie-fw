@@ -253,7 +253,10 @@ typedef struct {
     uint16_t script_line_count;
 
     char file_list[BADUSB_PRO_MAX_FILES][64];
+    bool file_is_dir[BADUSB_PRO_MAX_FILES]; /* parallel to file_list: true = subfolder or ".." */
     uint8_t file_count;
+
+    char current_dir[256]; /* directory currently shown in the picker (starts at scripts root) */
 
     FuriThread* worker_thread;
     volatile bool worker_running;
