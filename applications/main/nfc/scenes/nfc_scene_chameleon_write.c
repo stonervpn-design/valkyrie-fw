@@ -95,7 +95,7 @@ bool nfc_scene_chameleon_write_on_event(void* context, SceneManagerEvent event) 
         bool ok =
             chameleon_ble_exchange(
                 nfc->chameleon, CU_CMD_EM410X_WRITE_TO_T55XX, req, sizeof(req), &st, NULL, 0, NULL, 4000) &&
-            st == CU_STATUS_SUCCESS;
+            st == CU_STATUS_LF_TAG_OK; // T5577 write is an LF op: CU returns LF_TAG_OK, not SUCCESS
         if(ok) {
             cu_popup(nfc, "T5577 written", "EM410x cloned");
         } else {

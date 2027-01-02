@@ -4,7 +4,8 @@
 #include <string.h>
 
 #define CHAMELEON_BLE_BUF_MAX 512u
-#define TAG                   "ChameleonBle"
+#define CHAMELEON_BLE_TX_CHUNK 20u // (minimum ATT_MTU 23) - 3: the largest WoR payload any link accepts
+#define TAG                    "ChameleonBle"
 
 // Nordic UART Service, 128-bit UUIDs in little-endian (controller) order.
 // Service 6E400001-..., RX(write) ...0002..., TX(notify) ...0003...; they
@@ -35,6 +36,13 @@ static void chameleon_notify_cb(uint16_t handle, const uint8_t* data, uint16_t l
 
     bool ready = false;
     furi_mutex_acquire(c->lock, FuriWaitForever);
+    // A legitimate response frame (<= ~490 B) always fits; overflowing the
+    // buffer means the accumulation has desynchronised (stale/garbage bytes),
+    // so drop what we have and resync from this notification rather than
+    // wedging every subsequent decode until the next exchange resets state.
+    if(c->buf_len + len > CHAMELEON_BLE_BUF_MAX) {
+        c->buf_len = 0;
+    }
     if(c->buf_len + len <= CHAMELEON_BLE_BUF_MAX) {
         memcpy(c->buf + c->buf_len, data, len);
         c->buf_len += len;
@@ -123,19 +131,40 @@ bool chameleon_ble_exchange(
 
     uint8_t frame[CHAMELEON_BLE_BUF_MAX];
     size_t flen = chameleon_frame_encode(cmd, req, req_len, frame, sizeof(frame));
-    if(!flen || flen > 255) return false; // one GATT write per command
+    if(!flen) return false;
 
-    // Reset reassembly state and drain any stale completion token.
+    // Reset reassembly state and drain any stale completion token together
+    // under the lock: the notify callback also takes c->lock, so holding it
+    // here stops a late notification from refilling the buffer or re-posting
+    // the semaphore in the window between the drain and the reset.
     furi_mutex_acquire(c->lock, FuriWaitForever);
+    while(furi_semaphore_acquire(c->resp_sem, 0) == FuriStatusOk) {
+    }
     c->buf_len = 0;
     c->frame_ready = false;
     furi_mutex_release(c->lock);
-    while(furi_semaphore_acquire(c->resp_sem, 0) == FuriStatusOk) {
-    }
 
-    if(!ble_central_write(c->rx_handle, frame, (uint8_t)flen, false, timeout_ms)) {
-        FURI_LOG_W(TAG, "write cmd %u failed", cmd);
-        return false;
+    // Send the frame in small chunks. A Write-Without-Response longer than
+    // (ATT_MTU - 3) is rejected by the controller, and the MTU may never have
+    // been raised past the 23-byte BLE minimum, so a single unchunked write
+    // silently drops every data-carrying command (key-check, set-emu-id,
+    // block-write, anti-coll push) while tiny status reads still squeak
+    // through. 20 bytes = (minimum ATT_MTU 23) - 3, which every link supports,
+    // so it is always accepted; the CU reassembles the NUS byte stream, so a
+    // command may span several writes.
+    for(size_t off = 0; off < flen;) {
+        uint16_t n = (flen - off > CHAMELEON_BLE_TX_CHUNK) ? CHAMELEON_BLE_TX_CHUNK :
+                                                             (uint16_t)(flen - off);
+        bool w = false;
+        for(int attempt = 0; attempt < 5 && !w; attempt++) {
+            w = ble_central_write(c->rx_handle, frame + off, (uint8_t)n, false, timeout_ms);
+            if(!w) furi_delay_ms(5); // controller TX queue full; let it drain
+        }
+        if(!w) {
+            FURI_LOG_W(TAG, "write cmd %u chunk@%u failed", cmd, (unsigned)off);
+            return false;
+        }
+        off += n;
     }
 
     if(furi_semaphore_acquire(c->resp_sem, timeout_ms) != FuriStatusOk) {

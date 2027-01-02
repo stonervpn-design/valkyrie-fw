@@ -91,12 +91,14 @@ static void nfc_scene_chameleon_hitag2_sweep(NfcApp* nfc) {
     bool have_uid = false;
 
     // CU must be in reader mode to read a fob (it boots emulating, and a prior
-    // crack attempt leaves it emulating).
+    // crack attempt leaves it emulating). Let the reader field power up after
+    // the switch, or the first read races an un-powered front-end.
     {
         uint16_t st = 0, rl = 0;
         uint8_t reader = 1;
         chameleon_ble_exchange(
             nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1, &st, NULL, 0, &rl, 3000);
+        furi_delay_ms(200);
     }
 
     for(size_t i = 0; i < CU_HITAG2_DEFAULT_PWD_COUNT; i++) {

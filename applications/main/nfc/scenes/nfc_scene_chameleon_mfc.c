@@ -57,10 +57,23 @@ static uint64_t cu_mfc_key_to_u64(const uint8_t* k) {
 static bool cu_mfc_run(NfcApp* nfc, char* summary, size_t summary_cap) {
     uint16_t st = 0, rl = 0;
 
-    // 1) reader mode
+    // 1) reader mode. The CU boots/returns in tag-emulate mode; a MIFARE scan
+    // returns nothing unless it is switched to reader mode first. Verify the
+    // switch actually took (retry once -- the first switch right after
+    // emulation can be dropped), then let the reader field power up before
+    // scanning, or the scan races an un-powered front-end and the CU reports no
+    // card even though one is present.
     uint8_t reader = 1;
-    chameleon_ble_exchange(
-        nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1, &st, NULL, 0, &rl, 2500);
+    bool mode_ok = chameleon_ble_exchange(
+                       nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1, &st, NULL, 0, &rl,
+                       2500) &&
+                   st == CU_STATUS_SUCCESS;
+    if(!mode_ok) {
+        furi_delay_ms(100);
+        chameleon_ble_exchange(
+            nfc->chameleon, CU_CMD_CHANGE_DEVICE_MODE, &reader, 1, &st, NULL, 0, &rl, 2500);
+    }
+    furi_delay_ms(200);
 
     // 2) scan: uidlen|uid|atqa[2]|sak|atslen|ats
     uint8_t scan[32];
