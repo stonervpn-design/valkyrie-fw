@@ -15,6 +15,7 @@ struct SubRattWorker {
     volatile bool worker_running;
     volatile bool initiated;
     volatile bool transmit_mode;
+    volatile bool radio_armed;
 
     uint64_t step;
 

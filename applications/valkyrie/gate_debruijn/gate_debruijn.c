@@ -31,6 +31,15 @@
 #include <gui/modules/variable_item_list.h>
 #include <notification/notification_messages.h>
 
+#include <lib/subghz/receiver.h>
+#include <lib/subghz/transmitter.h>
+#include <lib/subghz/environment.h>
+#include <lib/subghz/subghz_worker.h>
+#include <lib/subghz/types.h>
+#include <lib/subghz/protocols/base.h>
+#include <lib/subghz/protocols/protocol_items.h>
+#include <flipper_format/flipper_format.h>
+
 extern const uint8_t subghz_device_cc1101_preset_ook_650khz_async_regs[];
 
 #define RX_BUF_PULSES 4096u
@@ -166,6 +175,9 @@ typedef struct {
     char code[20];
     bool tristate; /* looks like PT2262 tri-state -> offer DIP brute */
     uint8_t npos; /* DIP positions when tri-state */
+    char proto[28]; /* decoded protocol name */
+    bool decoded; /* a registry protocol recognized the frame */
+    bool rolling; /* decoder says rolling */
 } AnModel;
 
 typedef struct {
@@ -196,6 +208,15 @@ typedef struct {
     bool found_valid;
     bool found_tristate; /* decoded frame looks like PT2262 tri-state */
     uint8_t found_npos; /* DIP positions when tri-state */
+
+    /* full-registry decode running alongside the raw pulse capture */
+    SubGhzEnvironment* an_env;
+    SubGhzReceiver* an_rx;
+    SubGhzWorker* an_worker;
+    FlipperFormat* found_fff; /* replayable capture of a decoded fixed frame */
+    char found_proto[32]; /* decoded protocol name, "" if none */
+    bool found_decoded; /* a registry protocol recognized the frame */
+    bool found_rolling_decoded; /* decoder says the frame is a rolling code */
 
     /* item handles, for preset application */
     VariableItem* it_freq;
@@ -578,6 +599,91 @@ static void start_dialer(App* app) {
 }
 
 /* ---------- analyze (RX) ---------- */
+
+/* Runs on the SubGhzWorker thread. The worker is stopped and joined before an_finish
+ * reads these fields, so no lock is needed. Last recognized frame wins. */
+static void an_decode_cb(SubGhzReceiver* receiver, SubGhzProtocolDecoderBase* base, void* ctx) {
+    UNUSED(receiver);
+    App* app = ctx;
+    if(!base || !base->protocol || !base->protocol->name) return;
+
+    bool rolling = (base->protocol->type == SubGhzProtocolTypeDynamic);
+
+    /* keep a replayable copy of the exact frame we heard */
+    FlipperFormat* fff = flipper_format_string_alloc();
+    SubGhzRadioPreset preset = {
+        .name = furi_string_alloc_set("AM650"),
+        .frequency = FREQS[app->freq_idx],
+        .data = NULL,
+        .data_size = 0,
+    };
+    bool ok =
+        (subghz_protocol_decoder_base_serialize(base, fff, &preset) == SubGhzProtocolStatusOk);
+    furi_string_free(preset.name);
+    if(!ok) {
+        flipper_format_free(fff);
+        return;
+    }
+
+    if(app->found_fff) flipper_format_free(app->found_fff);
+    app->found_fff = fff;
+    strncpy(app->found_proto, base->protocol->name, sizeof(app->found_proto) - 1);
+    app->found_proto[sizeof(app->found_proto) - 1] = 0;
+    app->found_rolling_decoded = rolling;
+    app->found_decoded = true;
+}
+
+/* Re-transmit the exact frame we decoded - the fastest open for a fixed-code gate.
+ * Blocks briefly in the input handler, like any one-shot TX; three bursts cover a
+ * receiver that debounces. */
+static void an_replay(App* app) {
+    if(!app->found_fff) return;
+
+    const SubGhzDevice* dev = radio_device_loader_set(NULL, SubGhzRadioDeviceTypeExternalCC1101);
+    if(!dev) return;
+
+    subghz_devices_reset(dev);
+    subghz_devices_idle(dev);
+    subghz_devices_load_preset(
+        dev,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
+    subghz_devices_set_frequency(dev, FREQS[app->freq_idx]);
+
+    SubGhzEnvironment* env = subghz_environment_alloc();
+    subghz_environment_set_protocol_registry(env, (void*)&subghz_protocol_registry);
+    SubGhzTransmitter* tx = subghz_transmitter_alloc_init(env, app->found_proto);
+
+    bool sent = false;
+    if(tx && subghz_devices_set_tx(dev)) {
+        notification_message(app->notif, &sequence_blink_start_magenta);
+        for(uint8_t rep = 0; rep < 3; rep++) {
+            flipper_format_rewind(app->found_fff);
+            subghz_transmitter_deserialize(tx, app->found_fff);
+            subghz_devices_start_async_tx(dev, subghz_transmitter_yield, tx);
+            while(!subghz_devices_is_async_complete_tx(dev)) furi_delay_ms(2);
+            subghz_devices_stop_async_tx(dev);
+        }
+        sent = true;
+    }
+    if(tx) {
+        subghz_transmitter_stop(tx);
+        subghz_transmitter_free(tx);
+    }
+    subghz_environment_free(env);
+    subghz_devices_idle(dev);
+    subghz_devices_sleep(dev);
+    radio_device_loader_end(dev);
+    notification_message(app->notif, &sequence_reset_rgb);
+
+    with_view_model(
+        app->an_view,
+        AnModel * m,
+        { snprintf(m->code, sizeof(m->code), "%s", sent ? "replayed x3" : "replay failed"); },
+        true);
+    if(sent) notification_message(app->notif, &sequence_success);
+}
+
 static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
     App* app = ctx;
     size_t i = app->rxlen;
@@ -586,11 +692,26 @@ static void an_rx_cb(bool level, uint32_t duration, void* ctx) {
         app->rxbuf[i].duration = duration;
         app->rxlen = i + 1;
     }
+    /* fork the same edge stream into the full-registry decoder */
+    if(app->an_worker) subghz_worker_rx_callback(level, duration, app->an_worker);
 }
 
 static void an_stop_rx(App* app) {
     if(!app->rx_running) return;
     subghz_devices_stop_async_rx(app->rx_device);
+    if(app->an_worker) {
+        subghz_worker_stop(app->an_worker);
+        subghz_worker_free(app->an_worker);
+        app->an_worker = NULL;
+    }
+    if(app->an_rx) {
+        subghz_receiver_free(app->an_rx);
+        app->an_rx = NULL;
+    }
+    if(app->an_env) {
+        subghz_environment_free(app->an_env);
+        app->an_env = NULL;
+    }
     subghz_devices_idle(app->rx_device);
     subghz_devices_sleep(app->rx_device);
     radio_device_loader_end(app->rx_device);
@@ -653,6 +774,13 @@ static void an_finish(App* app) {
     app->found_tristate = dc.is_tristate;
     app->found_npos = dc.npos;
 
+    /* when a registry protocol recognized the frame it is authoritative about fixed vs
+     * rolling and hands us a name plus a replayable capture */
+    if(app->found_decoded) {
+        status = app->found_rolling_decoded ? AnRolling : AnFixed;
+        app->found_valid = !app->found_rolling_decoded;
+    }
+
     with_view_model(
         app->an_view,
         AnModel * m,
@@ -664,6 +792,10 @@ static void an_finish(App* app) {
             m->status = status;
             m->tristate = dc.is_tristate;
             m->npos = dc.npos;
+            m->decoded = app->found_decoded;
+            m->rolling = app->found_rolling_decoded;
+            strncpy(m->proto, app->found_proto, sizeof(m->proto) - 1);
+            m->proto[sizeof(m->proto) - 1] = 0;
             strncpy(m->code, code, sizeof(m->code) - 1);
             m->code[sizeof(m->code) - 1] = '\0';
         },
@@ -716,19 +848,30 @@ static void an_draw_cb(Canvas* canvas, void* model) {
     snprintf(line, sizeof(line), "te %lu/%lu N=%u", (unsigned long)m->te_short, (unsigned long)m->te_long, (unsigned)m->n);
     canvas_draw_str(canvas, 2, 24, line);
     const char* st = (m->status == AnFixed) ? "FIXED code" :
-                     (m->status == AnRolling) ? "ROLLING (no brute)" :
+                     (m->status == AnRolling) ? "ROLLING" :
                                                 "FIXED? (1 frame)";
     canvas_draw_str(canvas, 2, 36, st);
-    if(m->tristate) {
+    if(m->decoded) {
+        snprintf(line, sizeof(line), "%.20s", m->proto);
+        canvas_draw_str(canvas, 2, 48, line);
+    } else if(m->tristate) {
         snprintf(line, sizeof(line), "PT2262 tri %u DIP", (unsigned)m->npos);
         canvas_draw_str(canvas, 2, 48, line);
     } else {
         snprintf(line, sizeof(line), "code: %s", m->code);
         canvas_draw_str(canvas, 2, 48, line);
     }
-    const char* hint = (m->status == AnRolling) ? "Back to return" :
-                       m->tristate               ? "OK=DIP brute  Back" :
-                                                    "OK=load  Back=exit";
+    const char* hint;
+    if(m->decoded && m->rolling)
+        hint = "Rolling: RollJam/clone";
+    else if(m->decoded)
+        hint = "OK=REPLAY  Back";
+    else if(m->status == AnRolling)
+        hint = "Back to return";
+    else if(m->tristate)
+        hint = "OK=DIP brute  Back";
+    else
+        hint = "OK=load  Back=exit";
     canvas_draw_str(canvas, 2, 62, hint);
 }
 
@@ -740,6 +883,11 @@ static bool an_input_cb(InputEvent* event, void* ctx) {
         furi_timer_stop(app->an_timer);
         an_stop_rx(app);
         view_dispatcher_switch_to_view(app->vd, ViewConfig);
+        return true;
+    }
+    if(event->key == InputKeyOk && app->found_decoded && !app->found_rolling_decoded &&
+       app->found_fff) {
+        an_replay(app);
         return true;
     }
     if(event->key == InputKeyOk && app->found_valid) {
@@ -775,6 +923,13 @@ static void start_analyze(App* app) {
     app->rxlen = 0;
     app->rx_elapsed_ms = 0;
     app->found_valid = false;
+    app->found_decoded = false;
+    app->found_rolling_decoded = false;
+    app->found_proto[0] = 0;
+    if(app->found_fff) {
+        flipper_format_free(app->found_fff);
+        app->found_fff = NULL;
+    }
 
     with_view_model(
         app->an_view,
@@ -803,6 +958,20 @@ static void start_analyze(App* app) {
         (uint8_t*)subghz_device_cc1101_preset_ook_650khz_async_regs);
     subghz_devices_set_frequency(app->rx_device, FREQS[app->freq_idx]);
     subghz_devices_flush_rx(app->rx_device);
+
+    app->an_env = subghz_environment_alloc();
+    subghz_environment_set_protocol_registry(app->an_env, (void*)&subghz_protocol_registry);
+    app->an_rx = subghz_receiver_alloc_init(app->an_env);
+    subghz_receiver_set_filter(app->an_rx, SubGhzProtocolFlag_Decodable);
+    subghz_receiver_set_rx_callback(app->an_rx, an_decode_cb, app);
+    app->an_worker = subghz_worker_alloc();
+    subghz_worker_set_overrun_callback(
+        app->an_worker, (SubGhzWorkerOverrunCallback)subghz_receiver_reset);
+    subghz_worker_set_pair_callback(
+        app->an_worker, (SubGhzWorkerPairCallback)subghz_receiver_decode);
+    subghz_worker_set_context(app->an_worker, app->an_rx);
+    subghz_worker_start(app->an_worker);
+
     subghz_devices_start_async_rx(app->rx_device, an_rx_cb, app);
     app->rx_running = true;
     notification_message(app->notif, &sequence_blink_start_cyan);
@@ -909,6 +1078,7 @@ static void app_free(App* app) {
     furi_timer_stop(app->timer);
     furi_timer_stop(app->an_timer);
     an_stop_rx(app);
+    if(app->found_fff) flipper_format_free(app->found_fff);
     furi_timer_free(app->timer);
     furi_timer_free(app->an_timer);
     txl_free(app);
