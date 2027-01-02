@@ -10,7 +10,7 @@ PY=toolchain/x86_64-linux/bin/python3.11
 OUT=dist/release_v2.1
 RADIO=lib/stm32wb_copro/firmware/stm32wb5x_BLE_Stack_full_fw.bin
 RADIOADDR=0x080CE000
-OBDATA=scripts/ob.data
+OBDATA=scripts/ob_custradio.data
 rm -rf "$OUT"; mkdir -p "$OUT"
 
 pkg_variant() {
